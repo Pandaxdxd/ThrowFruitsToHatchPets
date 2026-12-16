@@ -303,6 +303,7 @@ local function buildThrowButtons(root: ScreenGui)
 	local function refreshAuto()
 		local settings = DataController:Get("Settings") or {}
 		autoButton.Visible = DataController:HasPass("AutoThrow")
+			or Players.LocalPlayer:GetAttribute("IsAdmin") == true
 		autoButton.Text = if settings.AutoThrow then T("HUD_AutoOn") else T("HUD_AutoOff")
 		Components.SetButtonColor(autoButton, if settings.AutoThrow then Theme.Success else Theme.PanelLight)
 	end

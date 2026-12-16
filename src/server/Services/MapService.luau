@@ -379,12 +379,13 @@ local function islandBase(
 ): number
 	local cell = 6
 	local topY = Zones.WaterLevel + 3
-	local n = math.floor(radius / cell)
+	-- Ilhas maiores (cabe a vilinha) com praia em volta do platô
+	local n = math.floor(radius * 1.5 / cell)
 	for ix = -n, n do
 		for iz = -n, n do
-			local d = math.sqrt(ix * ix + iz * iz) / n + rng:NextNumber(-0.12, 0.12)
+			local d = math.sqrt(ix * ix + iz * iz) / n + rng:NextNumber(-0.08, 0.08)
 			if d <= 1 then
-				local height = if d < 0.6 then 2 else 1
+				local height = if d < 0.72 then 2 else 1
 				local x, z = center.X + ix * cell, center.Z + iz * cell
 				local y0 = -6
 				local y1 = topY + (height - 1) * 2
@@ -406,6 +407,237 @@ local function islandBase(
 		end
 	end
 	return topY + 2
+end
+
+---------------------------------------------------------------------
+-- Vilinha de cada ilha: casas voxel no estilo da zona, lanternas, cerca, barris e um píer
+---------------------------------------------------------------------
+
+type VillageTheme = {
+	wall: string,
+	roof: string,
+	trim: string,
+	window: string,
+	kind: string?, -- "house" (padrão) | "dome" | "mushroom" | "flat" | "stilts"
+}
+
+local VILLAGES: { [string]: VillageTheme } = {
+	sakura = { wall = "#FFF3E0", roof = "#E53935", trim = "#6D4C41", window = "#FFE082" },
+	bamboo = { wall = "#D7CCC8", roof = "#2E7D32", trim = "#5D4037", window = "#FFF59D" },
+	volcano = { wall = "#4E342E", roof = "#212121", trim = "#BF360C", window = "#FF6D00" },
+	neon = { wall = "#1F1B33", roof = "#311B92", trim = "#00E5FF", window = "#FF4FD8", kind = "flat" },
+	coral = { wall = "#FFE0B2", roof = "#FF6F61", trim = "#FFFFFF", window = "#80DEEA" },
+	ice = { wall = "#FFFFFF", roof = "#E1F5FE", trim = "#81D4FA", window = "#FFE082", kind = "dome" },
+	desert = { wall = "#F5DEB3", roof = "#E0B26F", trim = "#1E88E5", window = "#FFCA28", kind = "flat" },
+	swamp = { wall = "#5D4037", roof = "#827717", trim = "#3E2723", window = "#B2FF59", kind = "stilts" },
+	mushroom = { wall = "#FFF3E0", roof = "#E53935", trim = "#FFFFFF", window = "#FFE082", kind = "mushroom" },
+	candy = { wall = "#A1662F", roof = "#FF80AB", trim = "#FFFFFF", window = "#FFEB3B" },
+	sky = { wall = "#FFFFFF", roof = "#FFC107", trim = "#64B5F6", window = "#FFF59D" },
+	abyss = { wall = "#263238", roof = "#1A237E", trim = "#00E5FF", window = "#00E5FF", kind = "dome" },
+	crystal = { wall = "#4A3B6B", roof = "#EA80FC", trim = "#B388FF", window = "#EA80FC" },
+	cosmic = { wall = "#ECEFF1", roof = "#7C4DFF", trim = "#FFD54F", window = "#00E5FF", kind = "dome" },
+}
+
+local function house(parent: Instance, base: Vector3, theme: VillageTheme, facing: Vector3, rng: Random)
+	local wall, roof, trim =
+		Color3.fromHex(theme.wall), Color3.fromHex(theme.roof), Color3.fromHex(theme.trim)
+	local glow = Color3.fromHex(theme.window)
+	local kind = theme.kind or "house"
+	local w, d, h = 8 + rng:NextInteger(0, 2), 7, 6 + rng:NextInteger(0, 2)
+	local front = base + facing * (d / 2 + 0.1)
+	if kind == "stilts" then
+		for _, o in
+			{ Vector3.new(-3, 0, -3), Vector3.new(3, 0, -3), Vector3.new(-3, 0, 3), Vector3.new(3, 0, 3) }
+		do
+			cube(parent, "Stilt", Vector3.new(1, 4, 1), base + o + Vector3.new(0, 2, 0), trim)
+		end
+		base += Vector3.new(0, 4, 0)
+		front += Vector3.new(0, 4, 0)
+	end
+	if kind == "dome" then
+		for i = 0, 3 do
+			local s = 10 - i * 2.2
+			cube(
+				parent,
+				"Dome",
+				Vector3.new(s, 2, s),
+				base + Vector3.new(0, 1 + i * 2, 0),
+				if i % 2 == 0 then wall else roof
+			)
+		end
+		cube(parent, "Door", Vector3.new(2.6, 3.4, 0.4), base + facing * 5 + Vector3.new(0, 1.7, 0), trim)
+		local lamp = cube(
+			parent,
+			"Window",
+			Vector3.new(1.2, 1.2, 1.2),
+			base + Vector3.new(0, 8.6, 0),
+			glow,
+			Enum.Material.Neon
+		)
+		pointLight(lamp, glow, 16, 1.2)
+		return
+	end
+	if kind == "mushroom" then
+		cube(parent, "Stem", Vector3.new(6, h, 6), base + Vector3.new(0, h / 2, 0), wall)
+		cube(parent, "Cap", Vector3.new(12, 3, 12), base + Vector3.new(0, h + 1.5, 0), roof)
+		cube(parent, "Cap", Vector3.new(8, 2, 8), base + Vector3.new(0, h + 4, 0), roof)
+		for _, o in { Vector3.new(3, 0, 3), Vector3.new(-4, 0, 1), Vector3.new(1, 0, -4) } do
+			cube(parent, "CapDot", Vector3.new(1.4, 0.4, 1.4), base + o + Vector3.new(0, h + 3.1, 0), trim)
+		end
+		cube(
+			parent,
+			"Door",
+			Vector3.new(2.4, 3.2, 0.4),
+			base + facing * 3.1 + Vector3.new(0, 1.6, 0),
+			Color3.fromHex("#8D6E63")
+		)
+		cube(
+			parent,
+			"Window",
+			Vector3.new(1.4, 1.4, 0.3),
+			base + facing * 3.1 + Vector3.new(0, 4.5, 0),
+			glow,
+			Enum.Material.Neon
+		)
+		return
+	end
+	-- casa comum: paredes, faixa, porta, janelas acesas, telhado em degraus e chaminé
+	local alongX = math.abs(facing.Z) > 0.5
+	local size = if alongX then Vector3.new(w, h, d) else Vector3.new(d, h, w)
+	cube(parent, "Wall", size, base + Vector3.new(0, h / 2, 0), wall, nil, true)
+	cube(parent, "WallBase", size + Vector3.new(0.4, -h + 1, 0.4), base + Vector3.new(0, 0.5, 0), trim)
+	local side = if alongX then Vector3.new(1, 0, 0) else Vector3.new(0, 0, 1)
+	cube(
+		parent,
+		"Door",
+		(if alongX then Vector3.new(2.2, 3.6, 0.4) else Vector3.new(0.4, 3.6, 2.2)),
+		front + Vector3.new(0, 1.8, 0),
+		trim
+	)
+	for _, sgn in { -1, 1 } do
+		local win = cube(
+			parent,
+			"Window",
+			(if alongX then Vector3.new(1.6, 1.6, 0.3) else Vector3.new(0.3, 1.6, 1.6)),
+			front + side * sgn * (w / 2 - 1.8) + Vector3.new(0, h * 0.6, 0),
+			glow,
+			Enum.Material.Neon
+		)
+		if sgn == 1 then
+			pointLight(win, glow, 12, 0.8)
+		end
+	end
+	if kind == "flat" then
+		cube(parent, "Roof", size + Vector3.new(0.8, -h + 1, 0.8), base + Vector3.new(0, h + 0.5, 0), roof)
+		cube(
+			parent,
+			"RoofTrim",
+			size + Vector3.new(1, -h + 0.4, 1),
+			base + Vector3.new(0, h + 1.2, 0),
+			trim,
+			if theme.kind == "flat" and theme.trim == "#00E5FF" then Enum.Material.Neon else nil
+		)
+		return
+	end
+	for i = 0, 2 do
+		local shrink = i * 2.2
+		local roofSize = if alongX
+			then Vector3.new(w + 1.4, 1.2, d + 1.4 - shrink)
+			else Vector3.new(d + 1.4 - shrink, 1.2, w + 1.4)
+		cube(
+			parent,
+			"Roof",
+			roofSize,
+			base + Vector3.new(0, h + 0.6 + i * 1.2, 0),
+			if i % 2 == 0 then roof else roof:Lerp(Color3.new(0, 0, 0), 0.15)
+		)
+	end
+	cube(
+		parent,
+		"Chimney",
+		Vector3.new(1.4, 3, 1.4),
+		base + side * (w / 2 - 2) + Vector3.new(0, h + 3, 0),
+		trim
+	)
+end
+
+local function village(parent: Instance, center: Vector3, zoneId: string, rng: Random)
+	local theme = VILLAGES[zoneId]
+	if not theme then
+		return
+	end
+	local topY = Zones.WaterLevel + 5
+	-- casas viradas para o meio do mar (onde os jogadores pescam)
+	local toSea = if center.X > 0 then Vector3.new(-1, 0, 0) else Vector3.new(1, 0, 0)
+	local along = Vector3.new(0, 0, 1)
+	for i = -1, 1 do
+		local base = Vector3.new(center.X, topY, center.Z)
+			+ toSea * 16
+			+ along * (i * 14)
+			- toSea * (if i == 0 then 4 else 0)
+		house(parent, base, theme, toSea, rng)
+	end
+	-- lanternas, cerca e barris na frente das casas
+	local trim = Color3.fromHex(theme.trim)
+	local glow = Color3.fromHex(theme.window)
+	for i = -2, 2 do
+		local p = Vector3.new(center.X, topY, center.Z) + toSea * 25 + along * (i * 9)
+		cube(parent, "LampPost", Vector3.new(0.8, 5, 0.8), p + Vector3.new(0, 2.5, 0), trim)
+		local lamp = cube(
+			parent,
+			"Lamp",
+			Vector3.new(1.4, 1.4, 1.4),
+			p + Vector3.new(0, 5.6, 0),
+			glow,
+			Enum.Material.Neon
+		)
+		if i % 2 == 0 then
+			pointLight(lamp, glow, 14, 1)
+		end
+		cube(parent, "Fence", Vector3.new(0.6, 1.6, 0.6), p + along * 4.5 + Vector3.new(0, 0.8, 0), trim)
+	end
+	cube(
+		parent,
+		"FenceRail",
+		Vector3.new(0.4, 0.4, 44),
+		Vector3.new(center.X, topY + 1.2, center.Z) + toSea * 25,
+		trim
+	)
+	for _ = 1, 3 do
+		local p = Vector3.new(center.X, topY, center.Z) + toSea * 21 + along * rng:NextInteger(-16, 16)
+		cube(parent, "Barrel", Vector3.new(1.6, 2, 1.6), p + Vector3.new(0, 1, 0), Color3.fromHex("#8D6E63"))
+	end
+	-- píer saindo da ilha em direção ao mar aberto
+	for k = 0, 6 do
+		local p = Vector3.new(center.X, Zones.WaterLevel + 1.6, center.Z) + toSea * (40 + k * 3)
+		cube(
+			parent,
+			"Pier",
+			Vector3.new(3, 0.6, 5),
+			p,
+			if k % 2 == 0 then Color3.fromHex("#A0754F") else Color3.fromHex("#8D6E63")
+		)
+		if k % 2 == 0 then
+			for _, sgn in { -1, 1 } do
+				cube(
+					parent,
+					"PierPost",
+					Vector3.new(0.8, 5, 0.8),
+					p + along * sgn * 2.2 + Vector3.new(0, -1.5, 0),
+					Color3.fromHex("#5D4037")
+				)
+			end
+		end
+	end
+	local boat = Vector3.new(center.X, Zones.WaterLevel + 0.6, center.Z) + toSea * 52 + along * 6
+	cube(parent, "Boat", Vector3.new(4, 1.4, 8), boat, Color3.fromHex(theme.roof))
+	cube(
+		parent,
+		"BoatSeat",
+		Vector3.new(3.4, 0.4, 1),
+		boat + Vector3.new(0, 0.6, 0),
+		Color3.fromHex("#FFFFFF")
+	)
 end
 
 local function sakuraIsland(parent: Instance, center: Vector3, rng: Random)
@@ -555,11 +787,436 @@ local function neonIsland(parent: Instance, center: Vector3, rng: Random)
 	end
 end
 
+local function pick(rng: Random, list: { Color3 }): Color3
+	return list[rng:NextInteger(1, #list)]
+end
+
+local function around(rng: Random, center: Vector3, r: number): (number, number)
+	return center.X + rng:NextInteger(-r, r), center.Z + rng:NextInteger(-r, r)
+end
+
+local function coralIsland(parent: Instance, center: Vector3, rng: Random)
+	local topY = islandBase(parent, center, 30, Color3.fromHex("#FFE0B2"), Color3.fromHex("#E8C590"), rng)
+	local corals = {
+		Color3.fromHex("#FF6F61"),
+		Color3.fromHex("#FF8A80"),
+		Color3.fromHex("#BA68C8"),
+		Color3.fromHex("#FFB74D"),
+	}
+	for _ = 1, 14 do
+		local x, z = around(rng, center, 22)
+		local color = pick(rng, corals)
+		local h = rng:NextInteger(3, 8)
+		cube(parent, "Coral", Vector3.new(1.6, h, 1.6), Vector3.new(x, topY + h / 2, z), color)
+		cube(parent, "Coral", Vector3.new(3.2, 1.4, 1.2), Vector3.new(x + 1, topY + h * 0.7, z), color)
+		cube(parent, "Coral", Vector3.new(1.2, 1.4, 3.2), Vector3.new(x, topY + h * 0.5, z - 1), color)
+	end
+	for _ = 1, 3 do
+		local x, z = around(rng, center, 18)
+		cube(
+			parent,
+			"Shell",
+			Vector3.new(3, 1.6, 2.4),
+			Vector3.new(x, topY + 0.8, z),
+			Color3.fromHex("#FFF3E0")
+		)
+		cube(
+			parent,
+			"Pearl",
+			Vector3.one * 1.2,
+			Vector3.new(x, topY + 1.8, z),
+			Color3.fromHex("#FFFFFF"),
+			Enum.Material.Neon
+		)
+	end
+end
+
+local function iceIsland(parent: Instance, center: Vector3, rng: Random)
+	local topY = islandBase(parent, center, 34, Color3.fromHex("#FFFFFF"), Color3.fromHex("#B3E5FC"), rng)
+	for i = 0, 5 do
+		local w = 30 - i * 5
+		cube(
+			parent,
+			"Iceberg",
+			Vector3.new(w, 4, w * 0.8),
+			Vector3.new(center.X + 4, topY + i * 4 + 2, center.Z),
+			if i % 2 == 0 then Color3.fromHex("#E1F5FE") else Color3.fromHex("#B3E5FC")
+		)
+	end
+	for _ = 1, 6 do
+		local x, z = around(rng, center, 26)
+		local h = rng:NextInteger(5, 12)
+		cube(
+			parent,
+			"IceSpike",
+			Vector3.new(2, h, 2),
+			Vector3.new(x, topY + h / 2, z),
+			Color3.fromHex("#80DEEA"),
+			Enum.Material.Glass
+		)
+	end
+	for _ = 1, 4 do
+		local x, z = around(rng, center, 24)
+		cube(parent, "Snowman", Vector3.new(4, 4, 4), Vector3.new(x, topY + 2, z), Color3.fromHex("#FFFFFF"))
+		cube(
+			parent,
+			"Snowman",
+			Vector3.new(3, 3, 3),
+			Vector3.new(x, topY + 5.5, z),
+			Color3.fromHex("#FFFFFF")
+		)
+		cube(
+			parent,
+			"Carrot",
+			Vector3.new(0.5, 0.5, 1.4),
+			Vector3.new(x, topY + 5.5, z - 2),
+			Color3.fromHex("#FF9800")
+		)
+	end
+end
+
+local function desertIsland(parent: Instance, center: Vector3, rng: Random)
+	local topY = islandBase(parent, center, 36, Color3.fromHex("#FFD27F"), Color3.fromHex("#E0A84E"), rng)
+	for i = 0, 7 do
+		local w = 26 - i * 3.2
+		cube(
+			parent,
+			"Pyramid",
+			Vector3.new(w, 3, w),
+			Vector3.new(center.X - 6, topY + i * 3 + 1.5, center.Z - 4),
+			if i % 2 == 0 then Color3.fromHex("#E8B96A") else Color3.fromHex("#D9A55A")
+		)
+	end
+	cube(
+		parent,
+		"PyramidTop",
+		Vector3.new(2, 2, 2),
+		Vector3.new(center.X - 6, topY + 25, center.Z - 4),
+		Color3.fromHex("#FFD54F"),
+		Enum.Material.Neon
+	)
+	cube(
+		parent,
+		"Oasis",
+		Vector3.new(12, 0.6, 10),
+		Vector3.new(center.X + 14, topY + 0.3, center.Z + 12),
+		Color3.fromHex("#4FC3F7"),
+		Enum.Material.Glass
+	)
+	for _, d in { Vector3.new(-6, 0, -5), Vector3.new(6, 0, 5) } do
+		palmTree(parent, Vector3.new(center.X + 14, topY, center.Z + 12) + d, rng)
+	end
+	for _ = 1, 4 do
+		local x, z = around(rng, center, 26)
+		local h = rng:NextInteger(4, 8)
+		cube(
+			parent,
+			"Cactus",
+			Vector3.new(1.6, h, 1.6),
+			Vector3.new(x, topY + h / 2, z),
+			Color3.fromHex("#43A047")
+		)
+		cube(
+			parent,
+			"CactusArm",
+			Vector3.new(3, 1.2, 1.2),
+			Vector3.new(x + 1.4, topY + h * 0.6, z),
+			Color3.fromHex("#43A047")
+		)
+	end
+end
+
+local function swampIsland(parent: Instance, center: Vector3, rng: Random)
+	local topY = islandBase(parent, center, 32, Color3.fromHex("#4E6B3A"), Color3.fromHex("#3E2723"), rng)
+	for _ = 1, 6 do
+		local x, z = around(rng, center, 22)
+		local h = rng:NextInteger(10, 18)
+		cube(
+			parent,
+			"DeadTree",
+			Vector3.new(2, h, 2),
+			Vector3.new(x, topY + h / 2, z),
+			Color3.fromHex("#4E342E")
+		)
+		cube(
+			parent,
+			"DeadBranch",
+			Vector3.new(6, 1, 1),
+			Vector3.new(x + 2, topY + h * 0.7, z),
+			Color3.fromHex("#4E342E")
+		)
+		cube(
+			parent,
+			"Moss",
+			Vector3.new(1, 3, 1),
+			Vector3.new(x + 4, topY + h * 0.7 - 2, z),
+			Color3.fromHex("#827717")
+		)
+	end
+	for _ = 1, 10 do
+		local x, z = around(rng, center, 26)
+		local glow = cube(
+			parent,
+			"Wisp",
+			Vector3.one * 1,
+			Vector3.new(x, topY + rng:NextInteger(3, 9), z),
+			Color3.fromHex("#B2FF59"),
+			Enum.Material.Neon
+		)
+		if rng:NextNumber() < 0.3 then
+			pointLight(glow, Color3.fromHex("#B2FF59"), 10, 1)
+		end
+	end
+	cube(
+		parent,
+		"Bog",
+		Vector3.new(14, 0.6, 10),
+		Vector3.new(center.X, topY + 0.3, center.Z + 10),
+		Color3.fromHex("#33691E"),
+		Enum.Material.Glass
+	)
+end
+
+local function mushroomIsland(parent: Instance, center: Vector3, rng: Random)
+	local topY = islandBase(parent, center, 32, Color3.fromHex("#7CB342"), Color3.fromHex("#6D4C41"), rng)
+	local caps = { Color3.fromHex("#E53935"), Color3.fromHex("#8E24AA"), Color3.fromHex("#FB8C00") }
+	for i = 1, 7 do
+		local x, z = around(rng, center, 22)
+		local h = if i <= 2 then rng:NextInteger(16, 24) else rng:NextInteger(5, 11)
+		local w = if i <= 2 then 16 else 7
+		local cap = pick(rng, caps)
+		cube(
+			parent,
+			"Stem",
+			Vector3.new(w * 0.3, h, w * 0.3),
+			Vector3.new(x, topY + h / 2, z),
+			Color3.fromHex("#FFF3E0")
+		)
+		cube(parent, "Cap", Vector3.new(w, w * 0.3, w), Vector3.new(x, topY + h + w * 0.15, z), cap)
+		cube(
+			parent,
+			"CapTop",
+			Vector3.new(w * 0.6, w * 0.2, w * 0.6),
+			Vector3.new(x, topY + h + w * 0.35, z),
+			cap
+		)
+		for _ = 1, 3 do
+			cube(
+				parent,
+				"Dot",
+				Vector3.one * (w * 0.12),
+				Vector3.new(
+					x + rng:NextNumber(-w, w) * 0.3,
+					topY + h + w * 0.32,
+					z + rng:NextNumber(-w, w) * 0.3
+				),
+				Color3.new(1, 1, 1)
+			)
+		end
+	end
+end
+
+local function candyIsland(parent: Instance, center: Vector3, rng: Random)
+	local topY = islandBase(parent, center, 32, Color3.fromHex("#F8BBD0"), Color3.fromHex("#FFFFFF"), rng)
+	local sweets = {
+		Color3.fromHex("#FF4081"),
+		Color3.fromHex("#40C4FF"),
+		Color3.fromHex("#FFEB3B"),
+		Color3.fromHex("#69F0AE"),
+	}
+	for _ = 1, 6 do
+		local x, z = around(rng, center, 22)
+		local h = rng:NextInteger(8, 14)
+		cube(
+			parent,
+			"LollipopStick",
+			Vector3.new(0.8, h, 0.8),
+			Vector3.new(x, topY + h / 2, z),
+			Color3.new(1, 1, 1)
+		)
+		cube(parent, "Lollipop", Vector3.new(6, 6, 1.2), Vector3.new(x, topY + h + 2, z), pick(rng, sweets))
+		cube(
+			parent,
+			"LollipopSwirl",
+			Vector3.new(3, 3, 1.4),
+			Vector3.new(x, topY + h + 2, z),
+			Color3.new(1, 1, 1)
+		)
+	end
+	for _ = 1, 4 do
+		local x, z = around(rng, center, 24)
+		for k = 0, 5 do
+			cube(
+				parent,
+				"CandyCane",
+				Vector3.new(1.4, 2, 1.4),
+				Vector3.new(x, topY + k * 2 + 1, z),
+				if k % 2 == 0 then Color3.fromHex("#E53935") else Color3.new(1, 1, 1)
+			)
+		end
+	end
+	for _ = 1, 6 do
+		local x, z = around(rng, center, 26)
+		cube(parent, "Gumdrop", Vector3.new(3, 2.4, 3), Vector3.new(x, topY + 1.2, z), pick(rng, sweets))
+	end
+end
+
+local function skyIsland(parent: Instance, center: Vector3, rng: Random)
+	-- Ilhas flutuantes de grama sobre nuvens, com um arco-íris de blocos
+	for i = 1, 3 do
+		local c = center + Vector3.new(rng:NextInteger(-24, 24), 14 + i * 9, rng:NextInteger(-24, 24))
+		cube(parent, "SkyIsland", Vector3.new(16, 3, 14), c, Color3.fromHex("#8BD46E"))
+		cube(
+			parent,
+			"SkyIslandRock",
+			Vector3.new(12, 4, 10),
+			c + Vector3.new(0, -3.5, 0),
+			Color3.fromHex("#A1887F")
+		)
+		cube(
+			parent,
+			"SkyIslandRock",
+			Vector3.new(6, 4, 5),
+			c + Vector3.new(0, -7, 0),
+			Color3.fromHex("#8D6E63")
+		)
+		cloud(parent, c + Vector3.new(0, -12, 0), rng)
+		cherryTree(parent, c + Vector3.new(3, 1.5, 0), rng, 0.8)
+	end
+	local rainbow = { "#E53935", "#FB8C00", "#FDD835", "#43A047", "#1E88E5", "#8E24AA" }
+	for band, hex in rainbow do
+		local r = 34 - band * 2
+		for step = 0, 12 do
+			local a = step / 12 * math.pi
+			cube(
+				parent,
+				"Rainbow",
+				Vector3.new(4, 2, 2),
+				center + Vector3.new(math.cos(a) * r, math.sin(a) * r, -30),
+				Color3.fromHex(hex)
+			)
+		end
+	end
+end
+
+local function abyssIsland(parent: Instance, center: Vector3, rng: Random)
+	local topY = islandBase(parent, center, 30, Color3.fromHex("#1A237E"), Color3.fromHex("#0D1135"), rng)
+	for _ = 1, 8 do
+		local x, z = around(rng, center, 22)
+		local h = rng:NextInteger(6, 20)
+		cube(
+			parent,
+			"AbyssRock",
+			Vector3.new(4, h, 4),
+			Vector3.new(x, topY + h / 2, z),
+			Color3.fromHex("#151B3B")
+		)
+		local tip = cube(
+			parent,
+			"Glow",
+			Vector3.new(1.4, 1.4, 1.4),
+			Vector3.new(x, topY + h + 0.7, z),
+			pick(rng, { Color3.fromHex("#00E5FF"), Color3.fromHex("#E040FB") }),
+			Enum.Material.Neon
+		)
+		if rng:NextNumber() < 0.4 then
+			pointLight(tip, tip.Color, 14, 1.5)
+		end
+	end
+	-- Tentáculo gigante saindo da água
+	for i = 0, 8 do
+		cube(
+			parent,
+			"Tentacle",
+			Vector3.new(4 - i * 0.3, 4, 4 - i * 0.3),
+			center + Vector3.new(22 + math.sin(i * 0.5) * 4, i * 3.5, -20),
+			if i % 2 == 0 then Color3.fromHex("#4527A0") else Color3.fromHex("#5E35B1")
+		)
+	end
+end
+
+local function crystalIsland(parent: Instance, center: Vector3, rng: Random)
+	local topY = islandBase(parent, center, 32, Color3.fromHex("#4A3B6B"), Color3.fromHex("#2E2346"), rng)
+	local gems = {
+		Color3.fromHex("#EA80FC"),
+		Color3.fromHex("#80DEEA"),
+		Color3.fromHex("#B388FF"),
+		Color3.fromHex("#FF80AB"),
+	}
+	for i = 1, 12 do
+		local x, z = around(rng, center, 24)
+		local h = if i <= 3 then rng:NextInteger(16, 28) else rng:NextInteger(5, 12)
+		local w = if i <= 3 then 4 else 2
+		local color = pick(rng, gems)
+		cube(
+			parent,
+			"Crystal",
+			Vector3.new(w, h, w),
+			Vector3.new(x, topY + h / 2, z),
+			color,
+			Enum.Material.Glass
+		)
+		cube(
+			parent,
+			"CrystalTip",
+			Vector3.new(w * 0.6, w, w * 0.6),
+			Vector3.new(x, topY + h + w / 2, z),
+			color,
+			Enum.Material.Neon
+		)
+	end
+end
+
+local function cosmicIsland(parent: Instance, center: Vector3, rng: Random)
+	-- Base de rocha lunar (onde fica a vilinha de cúpulas) + planetas de blocos flutuando e estrelas
+	islandBase(parent, center, 30, Color3.fromHex("#B0BEC5"), Color3.fromHex("#455A64"), rng)
+	local planets = { { 18, "#7C4DFF" }, { 10, "#FF6D00" }, { 7, "#00BFA5" } }
+	for i, planet in planets do
+		local size, hex = planet[1], planet[2]
+		local c = center + Vector3.new((i - 2) * 30, 20 + i * 6, rng:NextInteger(-10, 10))
+		cube(parent, "Planet", Vector3.new(size, size, size), c, Color3.fromHex(hex))
+		cube(parent, "Planet", Vector3.new(size * 1.2, size * 0.6, size * 0.6), c, Color3.fromHex(hex))
+		cube(parent, "Planet", Vector3.new(size * 0.6, size * 0.6, size * 1.2), c, Color3.fromHex(hex))
+		if i == 1 then
+			cube(
+				parent,
+				"Ring",
+				Vector3.new(size * 2, 0.6, size * 2),
+				c,
+				Color3.fromHex("#FFD54F"),
+				Enum.Material.Neon
+			)
+			cube(parent, "RingHole", Vector3.new(size * 1.5, 0.7, size * 1.5), c, Color3.fromHex(hex))
+		end
+	end
+	for _ = 1, 30 do
+		local x, z = around(rng, center, 50)
+		cube(
+			parent,
+			"Star",
+			Vector3.one * 1.2,
+			Vector3.new(x, rng:NextInteger(10, 70), z),
+			Color3.new(1, 1, 1),
+			Enum.Material.Neon
+		)
+	end
+end
+
 local ISLAND_BUILDERS: { [string]: (Instance, Vector3, Random) -> () } = {
 	sakura = sakuraIsland,
 	bamboo = bambooIsland,
 	volcano = volcanoIsland,
 	neon = neonIsland,
+	coral = coralIsland,
+	ice = iceIsland,
+	desert = desertIsland,
+	swamp = swampIsland,
+	mushroom = mushroomIsland,
+	candy = candyIsland,
+	sky = skyIsland,
+	abyss = abyssIsland,
+	crystal = crystalIsland,
+	cosmic = cosmicIsland,
 }
 
 ---------------------------------------------------------------------
@@ -629,7 +1286,7 @@ local function buildSea(map: Instance)
 
 		-- Linha de boias marcando o começo da área + placa flutuante com a força necessária
 		if zone.MinDistance > 0 then
-			for x = -360, 360, 24 do
+			for x = -600, 600, 30 do
 				buoy(sea, Vector3.new(x, Zones.WaterLevel, zStart), zone.ThemeColor)
 			end
 		end
@@ -683,8 +1340,16 @@ local function buildSea(map: Instance)
 			local mid = (zone.MinDistance + math.min(zone.MaxDistance, Zones.SeaEndDistance)) / 2
 			local islands = folder("Islands_" .. zone.Id, sea)
 			for _, side in { -1, 1 } do
-				local x = side * (Zones.EggHalfWidth + mid * 0.25 + 70 + rng:NextInteger(0, 30))
-				builder(islands, Vector3.new(x, 0, Zones.DockTipZ - mid + rng:NextInteger(-15, 15)), rng)
+				local x = side
+					* math.min(
+						Zones.EggHalfWidth + mid * 0.25 + 70 + rng:NextInteger(0, 30),
+						Zones.SeaHalfWidth - 70
+					)
+				local islandCenter = Vector3.new(x, 0, Zones.DockTipZ - mid + rng:NextInteger(-15, 15))
+				builder(islands, islandCenter, rng)
+				if zone.Id ~= "sky" then -- o Reino das Nuvens tem ilhas flutuantes, sem chão para a vila
+					village(islands, islandCenter, zone.Id, rng)
+				end
 			end
 		end
 	end

@@ -10,6 +10,7 @@ local Fruits = require(Shared.Fruits)
 local Localization = require(Shared.Localization)
 
 local Components = require(script.Parent.Components)
+local PixelIcons = require(script.Parent.PixelIcons)
 local Theme = require(script.Parent.Theme)
 local DataController = require(script.Parent.Parent.Controllers.DataController)
 
@@ -51,15 +52,25 @@ function ShopWindow.Create(track: (any) -> ()): Components.Window
 		aspect.DominantAxis = Enum.DominantAxis.Width
 		aspect.Parent = row
 
-		local ball = Instance.new("Frame")
-		ball.AnchorPoint = Vector2.new(0, 0.5)
-		ball.Position = UDim2.fromScale(0.02, 0.5)
-		ball.Size = UDim2.fromScale(0.7, 0.7)
-		ball.SizeConstraint = Enum.SizeConstraint.RelativeYY
-		ball.BackgroundColor3 = fruit.Color
-		ball.Parent = row
-		Theme.corner(ball, 0.5)
-		Theme.stroke(ball, 2)
+		-- Ícone em pixel art (fundo quadrado escuro); se faltar desenho, cai na bolinha de cor
+		local iconHolder = Instance.new("Frame")
+		iconHolder.AnchorPoint = Vector2.new(0, 0.5)
+		iconHolder.Position = UDim2.fromScale(0.02, 0.5)
+		iconHolder.Size = UDim2.fromScale(0.82, 0.82)
+		iconHolder.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		iconHolder.BackgroundColor3 = Theme.Background
+		iconHolder.Parent = row
+		Theme.corner(iconHolder, 0.2)
+		Theme.stroke(iconHolder, 2)
+		local icon = PixelIcons.Create(fruit.Id)
+		if icon then
+			icon.AnchorPoint = Vector2.new(0.5, 0.5)
+			icon.Position = UDim2.fromScale(0.5, 0.5)
+			icon.Size = UDim2.fromScale(0.84, 0.84)
+			icon.Parent = iconHolder
+		else
+			iconHolder.BackgroundColor3 = fruit.Color
+		end
 
 		Components.Label({
 			Text = T(fruit.NameKey),

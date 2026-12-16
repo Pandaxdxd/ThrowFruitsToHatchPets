@@ -24,14 +24,21 @@ function IndexWindow.Create(track: (any) -> ()): Components.Window
 	local window = Components.Window(T("Index_Title"), Color3.fromHex("#FFB300"))
 	local content = window.Content
 
-	local tabs = Instance.new("Frame")
+	-- Abas roláveis na horizontal (15 zonas não cabem lado a lado): cada aba ocupa 1/5 da largura
+	local tabCount = #Formulas.indexZoneIds()
+	local tabs = Instance.new("ScrollingFrame")
 	tabs.BackgroundTransparency = 1
+	tabs.BorderSizePixel = 0
 	tabs.Size = UDim2.fromScale(1, 0.11)
+	tabs.CanvasSize = UDim2.fromScale(tabCount / 5, 0)
+	tabs.ScrollingDirection = Enum.ScrollingDirection.X
+	tabs.ScrollBarThickness = 5
+	tabs.ScrollBarImageColor3 = Theme.Accent
 	tabs.Parent = content
 	local tabLayout = Instance.new("UIListLayout")
 	tabLayout.FillDirection = Enum.FillDirection.Horizontal
 	tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	tabLayout.Padding = UDim.new(0.01, 0)
+	tabLayout.Padding = UDim.new(0.002, 0)
 	tabLayout.Parent = tabs
 
 	local progress = Components.ProgressBar(Theme.Coins)
@@ -140,7 +147,7 @@ function IndexWindow.Create(track: (any) -> ()): Components.Window
 			end
 		)
 		button.LayoutOrder = order
-		button.Size = UDim2.fromScale(0.192, 1)
+		button.Size = UDim2.fromScale(0.96 / tabCount, 0.88)
 		button.Parent = tabs
 		tabButtons[zoneId] = button
 	end

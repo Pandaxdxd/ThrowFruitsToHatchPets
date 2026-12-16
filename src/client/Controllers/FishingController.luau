@@ -100,7 +100,9 @@ end
 
 function FishingController:IsAutoEnabled(): boolean
 	local settings = DataController:Get("Settings")
-	return DataController:HasPass("AutoThrow") and settings ~= nil and settings.AutoThrow == true
+	-- Passe "AutoThrow" ou admin (o painel de admin liga a pesca automática)
+	local allowed = DataController:HasPass("AutoThrow") or player:GetAttribute("IsAdmin") == true
+	return allowed and settings ~= nil and settings.AutoThrow == true
 end
 
 local function refreshCastSpots()

@@ -13,6 +13,9 @@
         "Client": { "$path": "src/client" }
       }
     },
+    "Workspace": {
+      "$properties": { "StreamingEnabled": false }
+    },
     "SoundService": {
       "$properties": { "RespectFilteringEnabled": true }
     }

@@ -179,7 +179,7 @@ local function buildBillboard(shell: BasePart, scale: number, isEvent: boolean):
 		bar.Visible = false
 		local zoneId = shell.Parent and shell.Parent.Name or ""
 		local zone = Zones.get((string.gsub(zoneId, "^Egg_", "")))
-		local stars = if zone then math.clamp(zone.Order, 1, 4) else 1
+		local stars = if zone then zone.Order else 1
 		local starLabel = Instance.new("TextLabel")
 		starLabel.Name = "Stars"
 		starLabel.BackgroundTransparency = 1
@@ -190,7 +190,7 @@ local function buildBillboard(shell: BasePart, scale: number, isEvent: boolean):
 		starLabel.TextScaled = true
 		starLabel.TextColor3 = Color3.fromHex("#FFD54F")
 		starLabel.TextStrokeTransparency = 0.3
-		starLabel.Text = "🎣 " .. string.rep("★", stars) .. string.rep("☆", 4 - stars)
+		starLabel.Text = "🎣 ★ " .. stars
 		starLabel.Parent = gui
 	end
 

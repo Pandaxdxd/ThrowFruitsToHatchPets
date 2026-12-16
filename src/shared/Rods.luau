@@ -76,6 +76,32 @@ local List: { Rod } = {
 	},
 }
 
+-- Varas das zonas novas (cada uma alcança mais uma ou duas zonas). (id, preço, força, cor, detalhe, neon)
+local MORE: { { any } } = {
+	{ "coral", 1e9, 900, "#FF8A80", "#4DD0E1", false },
+	{ "frost", 1.5e10, 1150, "#B3E5FC", "#FFFFFF", true },
+	{ "solar", 2e11, 1450, "#FFB300", "#FF6D00", true },
+	{ "phantom", 3e12, 1750, "#80CBC4", "#B2FF59", true },
+	{ "spore", 4e13, 2100, "#E53935", "#FFFFFF", false },
+	{ "sugar", 6e14, 2450, "#FF80AB", "#FFFFFF", false },
+	{ "storm", 9e15, 2800, "#90CAF9", "#FFEB3B", true },
+	{ "abyss", 1.3e17, 3150, "#1A237E", "#00E5FF", true },
+	{ "prism", 2e18, 3450, "#E1BEE7", "#EA80FC", true },
+	{ "galaxy", 3e19, 3700, "#311B92", "#FFD54F", true },
+}
+for _, entry in MORE do
+	table.insert(List, {
+		Id = entry[1],
+		Order = #List + 1,
+		NameKey = "Rod_" .. entry[1],
+		Price = entry[2],
+		Power = entry[3],
+		Color = Color3.fromHex(entry[4]),
+		Accent = Color3.fromHex(entry[5]),
+		Neon = entry[6],
+	})
+end
+
 local ById: { [string]: Rod } = {}
 for _, rod in List do
 	ById[rod.Id] = rod

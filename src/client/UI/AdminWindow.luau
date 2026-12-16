@@ -18,6 +18,7 @@ local ACTIONS = {
 	{ id = "maxRods", key = "Admin_MaxRods", color = "#1E88E5" },
 	{ id = "maxUpgrades", key = "Admin_MaxUpgrades", color = "#3FA9F5" },
 	{ id = "allPets", key = "Admin_AllPets", color = "#A64DFF" },
+	{ id = "autoFish", key = "Admin_AutoFish", color = "#00BFA5" },
 	{ id = "event", key = "Admin_Event", color = "#FFB300" },
 	{ id = "reset", key = "Admin_Reset", color = "#6B6680" },
 }
@@ -61,8 +62,8 @@ function AdminWindow.Create(_track: (any) -> ()): Components.Window
 	grid.Size = UDim2.fromScale(1, 0.78)
 	grid.Parent = content
 	local layout = Instance.new("UIGridLayout")
-	layout.CellSize = UDim2.fromScale(0.485, 0.22)
-	layout.CellPadding = UDim2.fromScale(0.03, 0.035)
+	layout.CellSize = UDim2.fromScale(0.485, 0.2)
+	layout.CellPadding = UDim2.fromScale(0.03, 0.03)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = grid
 	for order, action in ACTIONS do

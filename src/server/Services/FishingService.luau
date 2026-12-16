@@ -193,6 +193,12 @@ local function castBait(player: Player, clickTime: any, aim: any)
 	local power = Formulas.playerPower(data)
 	local distance = Formulas.castDistance(power, meter)
 	local direction = castDirection(root, aim)
+	-- Em lançamentos muito longos, fecha o ângulo para a isca não cair fora do mar pelos lados
+	local lateralMax = Zones.SeaHalfWidth - 150
+	if math.abs(direction.X * distance) > lateralMax then
+		local sideX = math.sign(direction.X) * lateralMax / distance
+		direction = Vector3.new(sideX, 0, -math.sqrt(1 - sideX * sideX))
+	end
 	local tip = Vector3.new(spot.X, Zones.WaterLevel, Zones.DockTipZ)
 	local target = tip + direction * distance
 	target = Vector3.new(target.X, Zones.WaterLevel, target.Z)
@@ -328,34 +334,82 @@ local function attachRod(player: Player, character: Model)
 
 	local base = hand.CFrame * CFrame.new(0, -hand.Size.Y / 2, -0.1)
 	local direction = (hand.CFrame:VectorToWorldSpace(Vector3.new(0, 0.55, -1))).Unit
-	local poleLength = 5.5 + rod.Order * 0.5
-	local material = if rod.Neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	-- Vara em blocos (estilo voxel): cabo com faixas, molinete com manivela, vara em 3 gomos que afinam,
+	-- passadores quadrados e uma joia na ponta (brilha e ilumina nas varas neon). Varas melhores são maiores.
+	local poleLength = 5 + math.min(rod.Order, 12) * 0.35
+	local axis = CFrame.lookAt(base.Position, base.Position + direction) * CFrame.Angles(-math.pi / 2, 0, 0)
+	local darkAccent = rod.Accent:Lerp(Color3.new(0, 0, 0), 0.35)
 
-	local grip = rodPart("Grip", Vector3.new(0.38, 1.3, 0.38), rod.Accent)
-	grip.CFrame = CFrame.lookAt(base.Position, base.Position + direction) * CFrame.Angles(-math.pi / 2, 0, 0)
+	local grip = rodPart("Grip", Vector3.new(0.42, 1.4, 0.42), rod.Accent)
+	grip.CFrame = axis
 	grip.Parent = model
+	for i = -1, 1 do
+		local wrap = rodPart("GripWrap", Vector3.new(0.48, 0.16, 0.48), darkAccent)
+		wrap.CFrame = axis * CFrame.new(0, i * 0.42, 0)
+		wrap.Parent = model
+	end
+	local butt = rodPart("ButtCap", Vector3.new(0.52, 0.22, 0.52), darkAccent)
+	butt.CFrame = axis * CFrame.new(0, -0.8, 0)
+	butt.Parent = model
 
-	local pole = rodPart("Pole", Vector3.new(0.18, poleLength, 0.18), rod.Color, material)
-	local poleCenter = base.Position + direction * (poleLength / 2 + 0.4)
-	pole.CFrame = CFrame.lookAt(poleCenter, poleCenter + direction) * CFrame.Angles(-math.pi / 2, 0, 0)
-	pole.Parent = model
+	local reel = rodPart("Reel", Vector3.new(0.5, 0.55, 0.62), Color3.fromHex("#B0BEC5"), Enum.Material.Metal)
+	reel.CFrame = axis * CFrame.new(0.42, 0.25, 0)
+	reel.Parent = model
+	local crank =
+		rodPart("Crank", Vector3.new(0.12, 0.12, 0.5), Color3.fromHex("#78909C"), Enum.Material.Metal)
+	crank.CFrame = reel.CFrame * CFrame.new(0.3, 0, 0.2)
+	crank.Parent = model
+	local knob = rodPart("Knob", Vector3.new(0.2, 0.2, 0.2), rod.Accent)
+	knob.CFrame = crank.CFrame * CFrame.new(0.12, 0, 0.25)
+	knob.Parent = model
+
+	-- Gomos da vara (o último se chama "Pole" e guarda o ponto de onde sai a linha)
+	local widths = { 0.26, 0.2, 0.15 }
+	local start = 0.7
+	local segment = poleLength / #widths
+	local pole: BasePart = grip
+	for i, width in widths do
+		local isLast = i == #widths
+		local color = if i % 2 == 0 then rod.Color:Lerp(Color3.new(1, 1, 1), 0.18) else rod.Color
+		local part = rodPart(
+			if isLast then "Pole" else "PoleSegment",
+			Vector3.new(width, segment + 0.05, width),
+			color,
+			if rod.Neon and i % 2 == 0 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		)
+		part.CFrame = axis * CFrame.new(0, start + segment * (i - 0.5), 0)
+		part.Parent = model
+		local joint = rodPart("Joint", Vector3.new(width + 0.1, 0.14, width + 0.1), darkAccent)
+		joint.CFrame = axis * CFrame.new(0, start + segment * (i - 1), 0)
+		joint.Parent = model
+		local guide =
+			rodPart("Guide", Vector3.new(0.3, 0.06, 0.3), Color3.fromHex("#ECEFF1"), Enum.Material.Metal)
+		guide.CFrame = axis * CFrame.new(width / 2 + 0.12, start + segment * (i - 0.3), 0)
+		guide.Parent = model
+		pole = part
+	end
 	local tip = Instance.new("Attachment")
 	tip.Name = "RodTip"
-	tip.Position = Vector3.new(0, poleLength / 2, 0)
+	tip.Position = Vector3.new(0, segment / 2, 0)
 	tip.Parent = pole
 
-	-- Anéis-guia ao longo da vara
-	for i = 1, 3 do
-		local ring = rodPart("Guide", Vector3.new(0.12, 0.32, 0.32), rod.Accent, Enum.Material.Metal)
-		ring.Shape = Enum.PartType.Cylinder
-		ring.CFrame = pole.CFrame * CFrame.new(0, -poleLength / 2 + poleLength * (i / 4), 0)
-		ring.Parent = model
+	local gem = rodPart(
+		"TipGem",
+		Vector3.new(0.34, 0.34, 0.34),
+		rod.Accent,
+		if rod.Neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	)
+	gem.CFrame = axis
+		* CFrame.new(0, start + poleLength + 0.12, 0)
+		* CFrame.Angles(0, math.rad(45), math.rad(45))
+	gem.Parent = model
+	if rod.Neon then
+		local light = Instance.new("PointLight")
+		light.Color = rod.Accent
+		light.Range = 8
+		light.Brightness = 1.4
+		light.Parent = gem
 	end
-
-	local reel = rodPart("Reel", Vector3.new(0.5, 0.5, 0.5), Color3.fromHex("#B0BEC5"), Enum.Material.Metal)
-	reel.Shape = Enum.PartType.Ball
-	reel.CFrame = grip.CFrame * CFrame.new(0.32, 0.3, 0)
-	reel.Parent = model
 
 	for _, part in model:GetChildren() do
 		if part:IsA("BasePart") then

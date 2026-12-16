@@ -1,0 +1,1962 @@
+{
+"volcano_brasa_Body": [
+"#FF7043",
+false
+],
+"volcano_brasa_Belly": [
+"#FFCC80",
+false
+],
+"volcano_brasa_Spike": [
+"#BF360C",
+false
+],
+"volcano_brasa_Eye": [
+"#1C1C24",
+false
+],
+"volcano_brasa_White": [
+"#FFFFFF",
+false
+],
+"volcano_brasa_Flame": [
+"#FFAB00",
+true
+],
+"volcano_fagulha_Body": [
+"#4E342E",
+false
+],
+"volcano_fagulha_Wing": [
+"#3E2723",
+false
+],
+"volcano_fagulha_Belly": [
+"#8D6E63",
+false
+],
+"volcano_fagulha_Eye": [
+"#1C1C24",
+false
+],
+"volcano_fagulha_White": [
+"#FFFFFF",
+false
+],
+"volcano_fagulha_Inner": [
+"#FF6D00",
+true
+],
+"volcano_fagulha_Nose": [
+"#1C1C24",
+false
+],
+"volcano_carvao_Body": [
+"#424242",
+false
+],
+"volcano_carvao_Belly": [
+"#EEEEEE",
+false
+],
+"volcano_carvao_Ember": [
+"#FF6D00",
+true
+],
+"volcano_carvao_Eye": [
+"#1C1C24",
+false
+],
+"volcano_carvao_White": [
+"#FFFFFF",
+false
+],
+"volcano_carvao_Nose": [
+"#1C1C24",
+false
+],
+"volcano_rubi_Body": [
+"#8D6E63",
+false
+],
+"volcano_rubi_Hoof": [
+"#3E2723",
+false
+],
+"volcano_rubi_Crack": [
+"#FF3D00",
+true
+],
+"volcano_rubi_Eye": [
+"#1C1C24",
+false
+],
+"volcano_rubi_White": [
+"#FFFFFF",
+false
+],
+"volcano_rubi_Horn": [
+"#FFD54F",
+false
+],
+"volcano_ignis_Body": [
+"#B71C1C",
+false
+],
+"volcano_ignis_Wing": [
+"#FF6D00",
+true
+],
+"volcano_ignis_Belly": [
+"#FFAB00",
+false
+],
+"volcano_ignis_Pink": [
+"#FF9EB5",
+false
+],
+"volcano_ignis_Eye": [
+"#1C1C24",
+false
+],
+"volcano_ignis_White": [
+"#FFFFFF",
+false
+],
+"volcano_ignis_Horn": [
+"#212121",
+false
+],
+"volcano_ignis_Flame": [
+"#FFD600",
+true
+],
+"volcano_fenix_Body": [
+"#D50000",
+false
+],
+"volcano_fenix_Wing": [
+"#FF6D00",
+true
+],
+"volcano_fenix_Belly": [
+"#FFAB00",
+false
+],
+"volcano_fenix_Pink": [
+"#FF9EB5",
+false
+],
+"volcano_fenix_Eye": [
+"#1C1C24",
+false
+],
+"volcano_fenix_White": [
+"#FFFFFF",
+false
+],
+"volcano_fenix_Beak": [
+"#FFD54F",
+false
+],
+"volcano_fenix_Leg": [
+"#FFD54F",
+false
+],
+"volcano_fenix_Crest": [
+"#FFD54F",
+true
+],
+"volcano_fenix_Flame": [
+"#FFAB00",
+true
+],
+"neon_pixel_Body": [
+"#263238",
+false
+],
+"neon_pixel_Glow": [
+"#00E5FF",
+true
+],
+"neon_pixel_Belly": [
+"#37474F",
+false
+],
+"neon_pixel_Eye": [
+"#1C1C24",
+false
+],
+"neon_pixel_White": [
+"#FFFFFF",
+false
+],
+"neon_pixel_Nose": [
+"#1C1C24",
+false
+],
+"neon_byte_Body": [
+"#B0BEC5",
+false
+],
+"neon_byte_Belly": [
+"#ECEFF1",
+false
+],
+"neon_byte_Eye": [
+"#1C1C24",
+false
+],
+"neon_byte_White": [
+"#FFFFFF",
+false
+],
+"neon_byte_Glow": [
+"#FF4FD8",
+true
+],
+"neon_byte_Nose": [
+"#1C1C24",
+false
+],
+"neon_glitch_Body": [
+"#4527A0",
+false
+],
+"neon_glitch_Wing": [
+"#00E5FF",
+true
+],
+"neon_glitch_Belly": [
+"#7C4DFF",
+false
+],
+"neon_glitch_Pink": [
+"#FF9EB5",
+false
+],
+"neon_glitch_Eye": [
+"#1C1C24",
+false
+],
+"neon_glitch_White": [
+"#FFFFFF",
+false
+],
+"neon_glitch_Beak": [
+"#FFEB3B",
+false
+],
+"neon_glitch_Leg": [
+"#FFEB3B",
+false
+],
+"neon_holo_Pink": [
+"#FF9EB5",
+false
+],
+"neon_holo_Body": [
+"#00BCD4",
+false
+],
+"neon_holo_Eye": [
+"#1C1C24",
+false
+],
+"neon_holo_Belly": [
+"#B2EBF2",
+false
+],
+"neon_holo_White": [
+"#FFFFFF",
+false
+],
+"neon_holo_Mouth": [
+"#006064",
+false
+],
+"neon_holo_Fin": [
+"#FF4FD8",
+true
+],
+"neon_mecha_Body": [
+"#607D8B",
+false
+],
+"neon_mecha_Belly": [
+"#90A4AE",
+false
+],
+"neon_mecha_Hoof": [
+"#263238",
+false
+],
+"neon_mecha_Glow": [
+"#FF1744",
+true
+],
+"neon_mecha_Eye": [
+"#1C1C24",
+false
+],
+"neon_mecha_White": [
+"#FFFFFF",
+false
+],
+"neon_mecha_Nose": [
+"#1C1C24",
+false
+],
+"neon_dragao_Body": [
+"#7C4DFF",
+false
+],
+"neon_dragao_Wing": [
+"#00E5FF",
+true
+],
+"neon_dragao_Belly": [
+"#18FFFF",
+false
+],
+"neon_dragao_Pink": [
+"#FF9EB5",
+false
+],
+"neon_dragao_Eye": [
+"#1C1C24",
+false
+],
+"neon_dragao_White": [
+"#FFFFFF",
+false
+],
+"neon_dragao_Horn": [
+"#FF4FD8",
+true
+],
+"coral_bolota_Pink": [
+"#FF9EB5",
+false
+],
+"coral_bolota_Body": [
+"#FFD54F",
+false
+],
+"coral_bolota_Eye": [
+"#1C1C24",
+false
+],
+"coral_bolota_Belly": [
+"#FFF8E1",
+false
+],
+"coral_bolota_White": [
+"#FFFFFF",
+false
+],
+"coral_bolota_Mouth": [
+"#E65100",
+false
+],
+"coral_bolota_Spike": [
+"#FFFFFF",
+false
+],
+"coral_bolota_Fin": [
+"#FF8A65",
+false
+],
+"coral_estrela_Body": [
+"#FF7043",
+false
+],
+"coral_estrela_Eye": [
+"#1C1C24",
+false
+],
+"coral_estrela_White": [
+"#FFFFFF",
+false
+],
+"coral_estrela_Pink": [
+"#FF9EB5",
+false
+],
+"coral_pinca_Body": [
+"#E53935",
+false
+],
+"coral_pinca_Pink": [
+"#FF9EB5",
+false
+],
+"coral_pinca_Mouth": [
+"#7F0000",
+false
+],
+"coral_pinca_White": [
+"#FFFFFF",
+false
+],
+"coral_pinca_Eye": [
+"#1C1C24",
+false
+],
+"coral_pinca_Claw": [
+"#FF8A80",
+false
+],
+"coral_tuga_Shell": [
+"#66BB6A",
+false
+],
+"coral_tuga_Body": [
+"#A5D6A7",
+false
+],
+"coral_tuga_Pink": [
+"#FF9EB5",
+false
+],
+"coral_tuga_Eye": [
+"#1C1C24",
+false
+],
+"coral_tuga_White": [
+"#FFFFFF",
+false
+],
+"coral_tuga_Pattern": [
+"#2E7D32",
+false
+],
+"coral_tintas_Body": [
+"#AB47BC",
+false
+],
+"coral_tintas_Pink": [
+"#FF9EB5",
+false
+],
+"coral_tintas_Eye": [
+"#1C1C24",
+false
+],
+"coral_tintas_White": [
+"#FFFFFF",
+false
+],
+"coral_tintas_Spot": [
+"#F8BBD0",
+false
+],
+"coral_leviata_Body": [
+"#FF6F61",
+false
+],
+"coral_leviata_Eye": [
+"#1C1C24",
+false
+],
+"coral_leviata_Fin": [
+"#4DD0E1",
+true
+],
+"coral_leviata_White": [
+"#FFFFFF",
+false
+],
+"coral_leviata_Pink": [
+"#FF9EB5",
+false
+],
+"coral_leviata_Gold": [
+"#FFD54F",
+true
+],
+"ice_pingo_Body": [
+"#263238",
+false
+],
+"ice_pingo_Wing": [
+"#263238",
+false
+],
+"ice_pingo_Belly": [
+"#FFFFFF",
+false
+],
+"ice_pingo_Pink": [
+"#FF9EB5",
+false
+],
+"ice_pingo_Scarf": [
+"#E53935",
+false
+],
+"ice_pingo_Eye": [
+"#1C1C24",
+false
+],
+"ice_pingo_Beak": [
+"#FF9800",
+false
+],
+"ice_pingo_Leg": [
+"#FF9800",
+false
+],
+"ice_floco_Body": [
+"#ECEFF1",
+false
+],
+"ice_floco_Belly": [
+"#FFFFFF",
+false
+],
+"ice_floco_Eye": [
+"#1C1C24",
+false
+],
+"ice_floco_White": [
+"#FFFFFF",
+false
+],
+"ice_floco_Nose": [
+"#1C1C24",
+false
+],
+"ice_neve_Body": [
+"#FFFFFF",
+false
+],
+"ice_neve_Belly": [
+"#F5F5F5",
+false
+],
+"ice_neve_Eye": [
+"#1C1C24",
+false
+],
+"ice_neve_White": [
+"#FFFFFF",
+false
+],
+"ice_neve_Inner": [
+"#B3E5FC",
+false
+],
+"ice_neve_Nose": [
+"#1C1C24",
+false
+],
+"ice_neve_Tip": [
+"#B3E5FC",
+false
+],
+"ice_gelida_Body": [
+"#FAFAFA",
+false
+],
+"ice_gelida_Wing": [
+"#CFD8DC",
+false
+],
+"ice_gelida_Belly": [
+"#ECEFF1",
+false
+],
+"ice_gelida_Pink": [
+"#FF9EB5",
+false
+],
+"ice_gelida_Eye": [
+"#1C1C24",
+false
+],
+"ice_gelida_White": [
+"#FFFFFF",
+false
+],
+"ice_gelida_Beak": [
+"#37474F",
+false
+],
+"ice_gelida_Leg": [
+"#37474F",
+false
+],
+"ice_iceberg_Body": [
+"#F5F5F5",
+false
+],
+"ice_iceberg_Belly": [
+"#FFFFFF",
+false
+],
+"ice_iceberg_Scarf": [
+"#4FC3F7",
+false
+],
+"ice_iceberg_Eye": [
+"#1C1C24",
+false
+],
+"ice_iceberg_White": [
+"#FFFFFF",
+false
+],
+"ice_iceberg_Nose": [
+"#1C1C24",
+false
+],
+"ice_aurora_Body": [
+"#B2EBF2",
+false
+],
+"ice_aurora_Glow": [
+"#69F0AE",
+true
+],
+"ice_aurora_Belly": [
+"#E0F7FA",
+false
+],
+"ice_aurora_Hoof": [
+"#80DEEA",
+false
+],
+"ice_aurora_Eye": [
+"#1C1C24",
+false
+],
+"ice_aurora_White": [
+"#FFFFFF",
+false
+],
+"ice_aurora_Nose": [
+"#1C1C24",
+false
+],
+"desert_areia_Body": [
+"#FFCC80",
+false
+],
+"desert_areia_Belly": [
+"#FFF3E0",
+false
+],
+"desert_areia_Eye": [
+"#1C1C24",
+false
+],
+"desert_areia_White": [
+"#FFFFFF",
+false
+],
+"desert_areia_Inner": [
+"#FFAB91",
+false
+],
+"desert_areia_Nose": [
+"#1C1C24",
+false
+],
+"desert_sol_Body": [
+"#FFB74D",
+false
+],
+"desert_sol_Belly": [
+"#FFE0B2",
+false
+],
+"desert_sol_Spike": [
+"#E65100",
+false
+],
+"desert_sol_Eye": [
+"#1C1C24",
+false
+],
+"desert_sol_White": [
+"#FFFFFF",
+false
+],
+"desert_duna_Body": [
+"#D7A86E",
+false
+],
+"desert_duna_Belly": [
+"#EFD9B4",
+false
+],
+"desert_duna_Hoof": [
+"#6D4C41",
+false
+],
+"desert_duna_Eye": [
+"#1C1C24",
+false
+],
+"desert_duna_White": [
+"#FFFFFF",
+false
+],
+"desert_duna_Snout": [
+"#EFD9B4",
+false
+],
+"desert_duna_Nose": [
+"#1C1C24",
+false
+],
+"desert_ferrao_Body": [
+"#8D6E63",
+false
+],
+"desert_ferrao_Pink": [
+"#FF9EB5",
+false
+],
+"desert_ferrao_Mouth": [
+"#3E2723",
+false
+],
+"desert_ferrao_White": [
+"#FFFFFF",
+false
+],
+"desert_ferrao_Eye": [
+"#1C1C24",
+false
+],
+"desert_ferrao_Claw": [
+"#A1887F",
+false
+],
+"desert_ferrao_Stinger": [
+"#FFC107",
+true
+],
+"desert_falcao_Body": [
+"#FFD54F",
+false
+],
+"desert_falcao_Wing": [
+"#8D6E63",
+false
+],
+"desert_falcao_Belly": [
+"#FFF8E1",
+false
+],
+"desert_falcao_Pink": [
+"#FF9EB5",
+false
+],
+"desert_falcao_Eye": [
+"#1C1C24",
+false
+],
+"desert_falcao_White": [
+"#FFFFFF",
+false
+],
+"desert_falcao_Beak": [
+"#5D4037",
+false
+],
+"desert_falcao_Leg": [
+"#5D4037",
+false
+],
+"desert_falcao_Crest": [
+"#FFB300",
+false
+],
+"desert_esfinge_Body": [
+"#FFE082",
+false
+],
+"desert_esfinge_Belly": [
+"#FFF8E1",
+false
+],
+"desert_esfinge_Eye": [
+"#1C1C24",
+false
+],
+"desert_esfinge_White": [
+"#FFFFFF",
+false
+],
+"desert_esfinge_Inner": [
+"#1E88E5",
+false
+],
+"desert_esfinge_Gold": [
+"#FFD54F",
+true
+],
+"desert_esfinge_Nose": [
+"#1C1C24",
+false
+],
+"desert_esfinge_Stripe": [
+"#1E88E5",
+false
+],
+"swamp_lodo_Body": [
+"#689F38",
+false
+],
+"swamp_lodo_Mud": [
+"#5D4037",
+false
+],
+"swamp_lodo_Belly": [
+"#C5E1A5",
+false
+],
+"swamp_lodo_Eye": [
+"#1C1C24",
+false
+],
+"swamp_lodo_White": [
+"#FFFFFF",
+false
+],
+"swamp_lodo_Nose": [
+"#1C1C24",
+false
+],
+"swamp_pisca_Body": [
+"#33691E",
+false
+],
+"swamp_pisca_Wing": [
+"#DCEDC8",
+false
+],
+"swamp_pisca_Glow": [
+"#EEFF41",
+true
+],
+"swamp_pisca_Eye": [
+"#1C1C24",
+false
+],
+"swamp_pisca_White": [
+"#FFFFFF",
+false
+],
+"swamp_pisca_Antenna": [
+"#1B5E20",
+false
+],
+"swamp_cocao_Body": [
+"#558B2F",
+false
+],
+"swamp_cocao_Belly": [
+"#DCEDC8",
+false
+],
+"swamp_cocao_Spike": [
+"#33691E",
+false
+],
+"swamp_cocao_Eye": [
+"#1C1C24",
+false
+],
+"swamp_cocao_White": [
+"#FFFFFF",
+false
+],
+"swamp_cocao_Nose": [
+"#1C1C24",
+false
+],
+"swamp_musgo_Shell": [
+"#827717",
+false
+],
+"swamp_musgo_Body": [
+"#AED581",
+false
+],
+"swamp_musgo_Pink": [
+"#FF9EB5",
+false
+],
+"swamp_musgo_Eye": [
+"#1C1C24",
+false
+],
+"swamp_musgo_White": [
+"#FFFFFF",
+false
+],
+"swamp_musgo_Pattern": [
+"#33691E",
+false
+],
+"swamp_musgo_Leaf": [
+"#7CB342",
+false
+],
+"swamp_garca_Body": [
+"#E0F2F1",
+false
+],
+"swamp_garca_Wing": [
+"#80CBC4",
+false
+],
+"swamp_garca_Belly": [
+"#B2DFDB",
+false
+],
+"swamp_garca_Pink": [
+"#FF9EB5",
+false
+],
+"swamp_garca_Eye": [
+"#1C1C24",
+false
+],
+"swamp_garca_White": [
+"#FFFFFF",
+false
+],
+"swamp_garca_Beak": [
+"#FFB300",
+false
+],
+"swamp_garca_Leg": [
+"#FFB300",
+false
+],
+"swamp_garca_Crest": [
+"#B2FF59",
+true
+],
+"swamp_espectro_Body": [
+"#4DB6AC",
+false
+],
+"swamp_espectro_Glow": [
+"#B2FF59",
+true
+],
+"swamp_espectro_Belly": [
+"#B2FF59",
+false
+],
+"swamp_espectro_Eye": [
+"#1C1C24",
+false
+],
+"swamp_espectro_White": [
+"#FFFFFF",
+false
+],
+"swamp_espectro_Nose": [
+"#1C1C24",
+false
+],
+"swamp_espectro_Gold": [
+"#FFD54F",
+true
+],
+"mushroom_cogu_Body": [
+"#BCAAA4",
+false
+],
+"mushroom_cogu_Shell": [
+"#E53935",
+false
+],
+"mushroom_cogu_Eye": [
+"#1C1C24",
+false
+],
+"mushroom_cogu_White": [
+"#FFFFFF",
+false
+],
+"mushroom_cogu_Detail": [
+"#FFFFFF",
+false
+],
+"mushroom_espinho_Body": [
+"#8D6E63",
+false
+],
+"mushroom_espinho_Belly": [
+"#FFE0B2",
+false
+],
+"mushroom_espinho_Eye": [
+"#1C1C24",
+false
+],
+"mushroom_espinho_White": [
+"#FFFFFF",
+false
+],
+"mushroom_espinho_Nose": [
+"#1C1C24",
+false
+],
+"mushroom_espinho_Spike": [
+"#5D4037",
+false
+],
+"mushroom_avela_Body": [
+"#A1887F",
+false
+],
+"mushroom_avela_Belly": [
+"#FFE0B2",
+false
+],
+"mushroom_avela_Eye": [
+"#1C1C24",
+false
+],
+"mushroom_avela_White": [
+"#FFFFFF",
+false
+],
+"mushroom_avela_Inner": [
+"#FF7043",
+false
+],
+"mushroom_avela_Nose": [
+"#1C1C24",
+false
+],
+"mushroom_fungo_Body": [
+"#FFFFFF",
+false
+],
+"mushroom_fungo_Belly": [
+"#F5F5F5",
+false
+],
+"mushroom_fungo_Eye": [
+"#1C1C24",
+false
+],
+"mushroom_fungo_White": [
+"#FFFFFF",
+false
+],
+"mushroom_fungo_Inner": [
+"#FFB0C0",
+false
+],
+"mushroom_fungo_Cap": [
+"#E53935",
+false
+],
+"mushroom_fungo_Nose": [
+"#1C1C24",
+false
+],
+"mushroom_javali_Body": [
+"#6D4C41",
+false
+],
+"mushroom_javali_Hoof": [
+"#3E2723",
+false
+],
+"mushroom_javali_Horn": [
+"#FFFFFF",
+false
+],
+"mushroom_javali_Eye": [
+"#1C1C24",
+false
+],
+"mushroom_javali_White": [
+"#FFFFFF",
+false
+],
+"mushroom_javali_Moss": [
+"#9CCC65",
+false
+],
+"mushroom_javali_Snout": [
+"#FFAB91",
+false
+],
+"mushroom_javali_Nose": [
+"#1C1C24",
+false
+],
+"mushroom_mariposa_Body": [
+"#B39DDB",
+false
+],
+"mushroom_mariposa_Wing": [
+"#FFF59D",
+false
+],
+"mushroom_mariposa_Glow": [
+"#FFF59D",
+true
+],
+"mushroom_mariposa_Eye": [
+"#1C1C24",
+false
+],
+"mushroom_mariposa_White": [
+"#FFFFFF",
+false
+],
+"mushroom_mariposa_Antenna": [
+"#7E57C2",
+false
+],
+"candy_goma_Body": [
+"#FF5252",
+false
+],
+"candy_goma_Belly": [
+"#FF8A80",
+false
+],
+"candy_goma_Eye": [
+"#1C1C24",
+false
+],
+"candy_goma_White": [
+"#FFFFFF",
+false
+],
+"candy_goma_Nose": [
+"#1C1C24",
+false
+],
+"candy_nuvem_Body": [
+"#F8BBD0",
+false
+],
+"candy_nuvem_Belly": [
+"#FFFFFF",
+false
+],
+"candy_nuvem_Eye": [
+"#1C1C24",
+false
+],
+"candy_nuvem_White": [
+"#FFFFFF",
+false
+],
+"candy_nuvem_Inner": [
+"#B3E5FC",
+false
+],
+"candy_nuvem_Nose": [
+"#1C1C24",
+false
+],
+"candy_pirulito_Body": [
+"#FF80AB",
+false
+],
+"candy_pirulito_Belly": [
+"#FFFFFF",
+false
+],
+"candy_pirulito_Eye": [
+"#1C1C24",
+false
+],
+"candy_pirulito_White": [
+"#FFFFFF",
+false
+],
+"candy_pirulito_Inner": [
+"#FFEB3B",
+false
+],
+"candy_pirulito_Nose": [
+"#1C1C24",
+false
+],
+"candy_pirulito_Candy": [
+"#FFEB3B",
+false
+],
+"candy_confeito_Body": [
+"#E1BEE7",
+false
+],
+"candy_confeito_Mane": [
+"#FF4081",
+false
+],
+"candy_confeito_Sprinkle": [
+"#40C4FF",
+false
+],
+"candy_confeito_Hoof": [
+"#F8BBD0",
+false
+],
+"candy_confeito_Eye": [
+"#1C1C24",
+false
+],
+"candy_confeito_White": [
+"#FFFFFF",
+false
+],
+"candy_confeito_Nose": [
+"#1C1C24",
+false
+],
+"candy_caramelo_Body": [
+"#D4883A",
+false
+],
+"candy_caramelo_Wing": [
+"#FF8A65",
+false
+],
+"candy_caramelo_Belly": [
+"#FFF8E1",
+false
+],
+"candy_caramelo_Pink": [
+"#FF9EB5",
+false
+],
+"candy_caramelo_Eye": [
+"#1C1C24",
+false
+],
+"candy_caramelo_White": [
+"#FFFFFF",
+false
+],
+"candy_caramelo_Horn": [
+"#FFFFFF",
+false
+],
+"candy_chiclete_Body": [
+"#FF4081",
+false
+],
+"candy_chiclete_Wing": [
+"#FF80AB",
+true
+],
+"candy_chiclete_Belly": [
+"#80D8FF",
+false
+],
+"candy_chiclete_Pink": [
+"#FF9EB5",
+false
+],
+"candy_chiclete_Eye": [
+"#1C1C24",
+false
+],
+"candy_chiclete_White": [
+"#FFFFFF",
+false
+],
+"candy_chiclete_Beak": [
+"#FFEB3B",
+false
+],
+"candy_chiclete_Leg": [
+"#FFEB3B",
+false
+],
+"candy_chiclete_Crest": [
+"#80D8FF",
+true
+],
+"candy_chiclete_Flame": [
+"#80D8FF",
+true
+],
+"sky_piu_Body": [
+"#64B5F6",
+false
+],
+"sky_piu_Wing": [
+"#42A5F5",
+false
+],
+"sky_piu_Belly": [
+"#FFFFFF",
+false
+],
+"sky_piu_Pink": [
+"#FF9EB5",
+false
+],
+"sky_piu_Eye": [
+"#1C1C24",
+false
+],
+"sky_piu_White": [
+"#FFFFFF",
+false
+],
+"sky_piu_Beak": [
+"#FFEB3B",
+false
+],
+"sky_piu_Leg": [
+"#FFEB3B",
+false
+],
+"sky_piu_Crest": [
+"#42A5F5",
+false
+],
+"sky_la_Body": [
+"#FFFFFF",
+false
+],
+"sky_la_Belly": [
+"#F5F5F5",
+false
+],
+"sky_la_Face": [
+"#90A4AE",
+false
+],
+"sky_la_Eye": [
+"#1C1C24",
+false
+],
+"sky_la_White": [
+"#FFFFFF",
+false
+],
+"sky_la_Nose": [
+"#1C1C24",
+false
+],
+"sky_brisa_Body": [
+"#FFE0B2",
+false
+],
+"sky_brisa_Wing": [
+"#FFFFFF",
+false
+],
+"sky_brisa_Belly": [
+"#FFF8E1",
+false
+],
+"sky_brisa_Eye": [
+"#1C1C24",
+false
+],
+"sky_brisa_White": [
+"#FFFFFF",
+false
+],
+"sky_brisa_Inner": [
+"#FFAB91",
+false
+],
+"sky_brisa_Nose": [
+"#1C1C24",
+false
+],
+"sky_grifinho_Body": [
+"#FFD54F",
+false
+],
+"sky_grifinho_Hoof": [
+"#8D6E63",
+false
+],
+"sky_grifinho_Eye": [
+"#1C1C24",
+false
+],
+"sky_grifinho_White": [
+"#FFFFFF",
+false
+],
+"sky_grifinho_Mane": [
+"#FFFFFF",
+false
+],
+"sky_grifinho_Beak": [
+"#FFA000",
+false
+],
+"sky_grifinho_Nose": [
+"#1C1C24",
+false
+],
+"sky_grifinho_Wing": [
+"#FFFFFF",
+false
+],
+"sky_pegaso_Body": [
+"#FFFFFF",
+false
+],
+"sky_pegaso_Mane": [
+"#FFC107",
+true
+],
+"sky_pegaso_Hoof": [
+"#FFC107",
+false
+],
+"sky_pegaso_Eye": [
+"#1C1C24",
+false
+],
+"sky_pegaso_White": [
+"#FFFFFF",
+false
+],
+"sky_pegaso_Nose": [
+"#1C1C24",
+false
+],
+"sky_pegaso_Wing": [
+"#FFFFFF",
+false
+],
+"sky_dragao_nuvem_Body": [
+"#E3F2FD",
+false
+],
+"sky_dragao_nuvem_Wing": [
+"#FFFFFF",
+false
+],
+"sky_dragao_nuvem_Belly": [
+"#FFFFFF",
+false
+],
+"sky_dragao_nuvem_Pink": [
+"#FF9EB5",
+false
+],
+"sky_dragao_nuvem_Eye": [
+"#1C1C24",
+false
+],
+"sky_dragao_nuvem_White": [
+"#FFFFFF",
+false
+],
+"sky_dragao_nuvem_Horn": [
+"#64B5F6",
+false
+],
+"sky_dragao_nuvem_Glow": [
+"#FFEB3B",
+true
+],
+"abyss_lampiao_Pink": [
+"#FF9EB5",
+false
+],
+"abyss_lampiao_Body": [
+"#1A237E",
+false
+],
+"abyss_lampiao_Eye": [
+"#1C1C24",
+false
+],
+"abyss_lampiao_Belly": [
+"#3949AB",
+false
+],
+"abyss_lampiao_White": [
+"#FFFFFF",
+false
+],
+"abyss_lampiao_Mouth": [
+"#E8EAF6",
+false
+],
+"abyss_lampiao_Fin": [
+"#283593",
+false
+],
+"abyss_lampiao_Glow": [
+"#FFEB3B",
+true
+],
+"abyss_gelatina_Body": [
+"#80DEEA",
+false
+],
+"abyss_gelatina_Pink": [
+"#FF9EB5",
+false
+],
+"abyss_gelatina_Eye": [
+"#1C1C24",
+false
+],
+"abyss_gelatina_White": [
+"#FFFFFF",
+false
+],
+"abyss_gelatina_Tentacle": [
+"#E040FB",
+true
+],
+"abyss_ventosa_Body": [
+"#C62828",
+false
+],
+"abyss_ventosa_Pink": [
+"#FF9EB5",
+false
+],
+"abyss_ventosa_Eye": [
+"#1C1C24",
+false
+],
+"abyss_ventosa_White": [
+"#FFFFFF",
+false
+],
+"abyss_ventosa_Spot": [
+"#FFCDD2",
+false
+],
+"abyss_martelo_Pink": [
+"#FF9EB5",
+false
+],
+"abyss_martelo_Body": [
+"#546E7A",
+false
+],
+"abyss_martelo_Eye": [
+"#1C1C24",
+false
+],
+"abyss_martelo_Belly": [
+"#CFD8DC",
+false
+],
+"abyss_martelo_White": [
+"#FFFFFF",
+false
+],
+"abyss_martelo_Mouth": [
+"#263238",
+false
+],
+"abyss_martelo_Fin": [
+"#455A64",
+false
+],
+"abyss_volt_Body": [
+"#283593",
+false
+],
+"abyss_volt_Glow": [
+"#00E5FF",
+true
+],
+"abyss_volt_Eye": [
+"#1C1C24",
+false
+],
+"abyss_volt_Fin": [
+"#00E5FF",
+true
+],
+"abyss_volt_White": [
+"#FFFFFF",
+false
+],
+"abyss_volt_Pink": [
+"#FF9EB5",
+false
+],
+"abyss_kraken_Body": [
+"#311B92",
+false
+],
+"abyss_kraken_Pink": [
+"#FF9EB5",
+false
+],
+"abyss_kraken_Eye": [
+"#1C1C24",
+false
+],
+"abyss_kraken_White": [
+"#FFFFFF",
+false
+],
+"abyss_kraken_Spot": [
+"#00E5FF",
+true
+],
+"abyss_kraken_Gold": [
+"#FFD54F",
+true
+],
+"crystal_quartzo_Body": [
+"#9575CD",
+false
+],
+"crystal_quartzo_Wing": [
+"#7E57C2",
+false
+],
+"crystal_quartzo_Belly": [
+"#E1BEE7",
+false
+],
+"crystal_quartzo_Eye": [
+"#1C1C24",
+false
+],
+"crystal_quartzo_White": [
+"#FFFFFF",
+false
+],
+"crystal_quartzo_Gem": [
+"#EA80FC",
+true
+],
+"crystal_quartzo_Nose": [
+"#1C1C24",
+false
+],
+"crystal_geodo_Shell": [
+"#8D6E63",
+false
+],
+"crystal_geodo_Body": [
+"#BCAAA4",
+false
+],
+"crystal_geodo_Pink": [
+"#FF9EB5",
+false
+],
+"crystal_geodo_Eye": [
+"#1C1C24",
+false
+],
+"crystal_geodo_White": [
+"#FFFFFF",
+false
+],
+"crystal_geodo_Pattern": [
+"#CE93D8",
+true
+],
+"crystal_ametista_Body": [
+"#7E57C2",
+false
+],
+"crystal_ametista_Belly": [
+"#D1C4E9",
+false
+],
+"crystal_ametista_Eye": [
+"#1C1C24",
+false
+],
+"crystal_ametista_White": [
+"#FFFFFF",
+false
+],
+"crystal_ametista_Nose": [
+"#1C1C24",
+false
+],
+"crystal_ametista_Gem": [
+"#EA80FC",
+true
+],
+"crystal_prisma_Body": [
+"#80DEEA",
+false
+],
+"crystal_prisma_Belly": [
+"#FFFFFF",
+false
+],
+"crystal_prisma_Spike": [
+"#FF80AB",
+true
+],
+"crystal_prisma_Eye": [
+"#1C1C24",
+false
+],
+"crystal_prisma_White": [
+"#FFFFFF",
+false
+],
+"crystal_pavao_Body": [
+"#4DD0E1",
+false
+],
+"crystal_pavao_Wing": [
+"#26C6DA",
+false
+],
+"crystal_pavao_Belly": [
+"#B2EBF2",
+false
+],
+"crystal_pavao_Pink": [
+"#FF9EB5",
+false
+],
+"crystal_pavao_Eye": [
+"#1C1C24",
+false
+],
+"crystal_pavao_White": [
+"#FFFFFF",
+false
+],
+"crystal_pavao_Beak": [
+"#FFD54F",
+false
+],
+"crystal_pavao_Leg": [
+"#FFD54F",
+false
+],
+"crystal_pavao_Crest": [
+"#26C6DA",
+false
+],
+"crystal_pavao_Fan": [
+"#00ACC1",
+false
+],
+"crystal_pavao_Gem": [
+"#EA80FC",
+true
+],
+"crystal_diamante_Body": [
+"#E0F7FA",
+false
+],
+"crystal_diamante_Wing": [
+"#B388FF",
+true
+],
+"crystal_diamante_Belly": [
+"#FFFFFF",
+false
+],
+"crystal_diamante_Pink": [
+"#FF9EB5",
+false
+],
+"crystal_diamante_Eye": [
+"#1C1C24",
+false
+],
+"crystal_diamante_White": [
+"#FFFFFF",
+false
+],
+"crystal_diamante_Horn": [
+"#B388FF",
+true
+],
+"crystal_diamante_Gem": [
+"#80DEEA",
+true
+],
+"cosmic_cometa_Body": [
+"#FFFFFF",
+false
+],
+"cosmic_cometa_Star": [
+"#7C4DFF",
+true
+],
+"cosmic_cometa_Belly": [
+"#E8EAF6",
+false
+],
+"cosmic_cometa_Eye": [
+"#1C1C24",
+false
+],
+"cosmic_cometa_White": [
+"#FFFFFF",
+false
+],
+"cosmic_cometa_Nose": [
+"#1C1C24",
+false
+],
+"cosmic_lua_Body": [
+"#ECEFF1",
+false
+],
+"cosmic_lua_Belly": [
+"#FFFFFF",
+false
+],
+"cosmic_lua_Eye": [
+"#1C1C24",
+false
+],
+"cosmic_lua_White": [
+"#FFFFFF",
+false
+],
+"cosmic_lua_Inner": [
+"#FFD54F",
+false
+],
+"cosmic_lua_Gold": [
+"#FFD54F",
+true
+],
+"cosmic_lua_Nose": [
+"#1C1C24",
+false
+],
+"cosmic_orbita_Body": [
+"#7C4DFF",
+false
+],
+"cosmic_orbita_Pink": [
+"#FF9EB5",
+false
+],
+"cosmic_orbita_Eye": [
+"#1C1C24",
+false
+],
+"cosmic_orbita_White": [
+"#FFFFFF",
+false
+],
+"cosmic_orbita_Spot": [
+"#00E5FF",
+true
+],
+"cosmic_nebulosa_Body": [
+"#311B92",
+false
+],
+"cosmic_nebulosa_Star": [
+"#FFFFFF",
+true
+],
+"cosmic_nebulosa_Belly": [
+"#FF4FD8",
+false
+],
+"cosmic_nebulosa_Eye": [
+"#1C1C24",
+false
+],
+"cosmic_nebulosa_White": [
+"#FFFFFF",
+false
+],
+"cosmic_nebulosa_Inner": [
+"#FF80AB",
+false
+],
+"cosmic_nebulosa_Nose": [
+"#1C1C24",
+false
+],
+"cosmic_nebulosa_Tip": [
+"#FF4FD8",
+true
+],
+"cosmic_leao_solar_Body": [
+"#FFB300",
+false
+],
+"cosmic_leao_solar_Mane": [
+"#FF6D00",
+true
+],
+"cosmic_leao_solar_Belly": [
+"#FFE082",
+false
+],
+"cosmic_leao_solar_Hoof": [
+"#E65100",
+false
+],
+"cosmic_leao_solar_Eye": [
+"#1C1C24",
+false
+],
+"cosmic_leao_solar_White": [
+"#FFFFFF",
+false
+],
+"cosmic_leao_solar_Nose": [
+"#1C1C24",
+false
+],
+"cosmic_galactica_Pink": [
+"#FF9EB5",
+false
+],
+"cosmic_galactica_Body": [
+"#1A0B3D",
+false
+],
+"cosmic_galactica_Eye": [
+"#1C1C24",
+false
+],
+"cosmic_galactica_Belly": [
+"#311B92",
+false
+],
+"cosmic_galactica_White": [
+"#FFFFFF",
+false
+],
+"cosmic_galactica_Star": [
+"#FFFFFF",
+true
+],
+"cosmic_galactica_Mouth": [
+"#FFD54F",
+false
+],
+"cosmic_galactica_Fin": [
+"#4527A0",
+false
+],
+"cosmic_galactica_Spout": [
+"#FFD54F",
+true
+]
+}

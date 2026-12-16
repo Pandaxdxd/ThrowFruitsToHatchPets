@@ -11,6 +11,7 @@ local Rods = require(Shared.Rods)
 local Zones = require(Shared.Zones)
 
 local Components = require(script.Parent.Components)
+local PixelIcons = require(script.Parent.PixelIcons)
 local Theme = require(script.Parent.Theme)
 local DataController = require(script.Parent.Parent.Controllers.DataController)
 
@@ -22,37 +23,22 @@ local function reachName(power: number): string
 	return Localization.T(zone.NameKey)
 end
 
+-- Ícone da vara em pixel art, num quadradinho escuro
 local function rodSwatch(parent: Instance, rod: Rods.Rod, position: UDim2, size: UDim2)
 	local swatch = Instance.new("Frame")
 	swatch.AnchorPoint = Vector2.new(0, 0.5)
 	swatch.Position = position
 	swatch.Size = size
 	swatch.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	swatch.BackgroundTransparency = 1
+	swatch.BackgroundColor3 = Theme.Background
 	swatch.Parent = parent
-	local pole = Instance.new("Frame")
-	pole.AnchorPoint = Vector2.new(0.5, 0.5)
-	pole.Position = UDim2.fromScale(0.55, 0.45)
-	pole.Size = UDim2.fromScale(0.12, 1)
-	pole.Rotation = 35
-	pole.BackgroundColor3 = rod.Color
-	pole.Parent = swatch
-	Theme.corner(pole, 0.5)
-	Theme.stroke(pole, 2)
-	local grip = Instance.new("Frame")
-	grip.AnchorPoint = Vector2.new(0.5, 0.5)
-	grip.Position = UDim2.fromScale(0.3, 0.8)
-	grip.Size = UDim2.fromScale(0.2, 0.36)
-	grip.Rotation = 35
-	grip.BackgroundColor3 = rod.Accent
-	grip.Parent = swatch
-	Theme.corner(grip, 0.4)
-	Theme.stroke(grip, 2)
-	if rod.Neon then
-		local glow = Instance.new("UIGradient")
-		glow.Color = ColorSequence.new(Theme.lighten(rod.Color, 0.6), rod.Color)
-		glow.Parent = pole
-	end
+	Theme.corner(swatch, 0.2)
+	Theme.stroke(swatch, 2)
+	local icon = PixelIcons.Rod(rod.Color, rod.Accent, rod.Neon)
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	icon.Position = UDim2.fromScale(0.5, 0.5)
+	icon.Size = UDim2.fromScale(0.84, 0.84)
+	icon.Parent = swatch
 end
 
 function RodShopWindow.Create(track: (any) -> ()): Components.Window

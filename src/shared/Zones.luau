@@ -78,7 +78,7 @@ local List: { Zone } = {
 		NameKey = "Zone_neon",
 		EggNameKey = "Egg_neon",
 		MinDistance = 380,
-		MaxDistance = 720,
+		MaxDistance = 560,
 		Difficulty = 2.0,
 		WaterColor = Color3.fromHex("#5B2BD6"),
 		WaterNeon = true,
@@ -90,6 +90,41 @@ local List: { Zone } = {
 		IncomeScale = 1000,
 	},
 }
+
+-- Zonas depois da Cidade Neon: cada uma mais longe, com ovos maiores, bichos 10x mais rendosos
+-- e puxão um pouco mais difícil. (id, nome, início, fim, padrão do ovo, cor do ovo, detalhe, tema)
+local MORE = {
+	{ "coral", 560, 760, "spots", "#FF8A80", "#FFF3E0", "#FF6F61" },
+	{ "ice", 760, 980, "stripes", "#BBDEFB", "#FFFFFF", "#81D4FA" },
+	{ "desert", 980, 1220, "spots", "#FFD27F", "#B7791F", "#FFB74D" },
+	{ "swamp", 1220, 1480, "cracks", "#4E6B3A", "#B2FF59", "#8BC34A" },
+	{ "mushroom", 1480, 1760, "spots", "#E53935", "#FFFFFF", "#EF5350" },
+	{ "candy", 1760, 2060, "stripes", "#FF80AB", "#FFFFFF", "#FF4081" },
+	{ "sky", 2060, 2380, "stripes", "#E3F2FD", "#FFD54F", "#64B5F6" },
+	{ "abyss", 2380, 2720, "holo", "#0D1B4C", "#00E5FF", "#3D5AFE" },
+	{ "crystal", 2720, 3080, "holo", "#E1BEE7", "#EA80FC", "#CE93D8" },
+	{ "cosmic", 3080, 3500, "celestial", "#1A0B3D", "#FFD54F", "#7C4DFF" },
+}
+for i, entry in MORE do
+	local order = #List + 1
+	table.insert(List, {
+		Id = entry[1],
+		Order = order,
+		NameKey = "Zone_" .. entry[1],
+		EggNameKey = "Egg_" .. entry[1],
+		MinDistance = entry[2],
+		MaxDistance = entry[3],
+		Difficulty = 2.0 + i * 0.16,
+		WaterColor = Color3.fromHex(entry[7]),
+		WaterNeon = false,
+		EggColor = Color3.fromHex(entry[5]),
+		EggAccent = Color3.fromHex(entry[6]),
+		EggPattern = entry[4],
+		EggScale = 2.1 + i * 0.3,
+		ThemeColor = Color3.fromHex(entry[7]),
+		IncomeScale = 10 ^ (order - 1),
+	})
+end
 
 local Event: Zone = {
 	Id = "event",
@@ -131,9 +166,9 @@ local Zones = {
 	DockWidth = 9,
 	DockDeckY = 2.4, -- topo do deck
 	DockXs = DOCK_XS,
-	SeaHalfWidth = 700,
+	SeaHalfWidth = 1000,
 	EggHalfWidth = 170, -- ovos boiam nesta faixa de X (dentro do campo de visão das docas)
-	SeaEndDistance = 760,
+	SeaEndDistance = 3520, -- fim do mar (depois da última zona, a Galáxia)
 	EventDistance = 65, -- Ovo Celestial: distância da ponta das docas, em X = 0
 }
 

@@ -18,6 +18,7 @@ local Zones = require(Shared.Zones)
 local DataService = require(script.Parent.DataService)
 local EventEggService = require(script.Parent.EventEggService)
 local InventoryService = require(script.Parent.InventoryService)
+local MapService = require(script.Parent.MapService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local ShopService = require(script.Parent.ShopService)
 
@@ -116,6 +117,18 @@ local ACTIONS: { [string]: (player: Player, data: any, arg: any) -> () } = {
 	end,
 	event = function()
 		EventEggService:Force()
+	end,
+	-- Liga/desliga a pesca automática (lança e puxa sozinho). Ao ligar, leva o admin para a ponta da doca.
+	autoFish = function(player, data)
+		data.Settings.AutoThrow = not data.Settings.AutoThrow
+		replicate(player, { "Settings" })
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		local spot = MapService:GetCastSpots()[1]
+		if data.Settings.AutoThrow and root and spot then
+			local position = spot + Vector3.new(0, 3, 0)
+			character:PivotTo(CFrame.lookAt(position, position + Vector3.new(0, 0, -1)))
+		end
 	end,
 	reset = function(player)
 		DataService:Reset(player)
