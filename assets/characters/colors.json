@@ -1,0 +1,350 @@
+{
+ "Hana": {
+  "file_kb": 489,
+  "height_m": 1.32,
+  "parts": {
+   "Pants": [
+    "#FFFFFF",
+    676
+   ],
+   "Shoes": [
+    "#B03A5B",
+    768
+   ],
+   "Outfit": [
+    "#FFC1D9",
+    1132
+   ],
+   "Skin": [
+    "#FFE3CC",
+    2870
+   ],
+   "Obi": [
+    "#B03A5B",
+    402
+   ],
+   "Flower": [
+    "#FFFFFF",
+    3856
+   ],
+   "Hair": [
+    "#6D4C41",
+    2118
+   ],
+   "FlowerCenter": [
+    "#FFC107",
+    768
+   ],
+   "EyeWhite": [
+    "#FFFFFF",
+    132
+   ],
+   "EyeIris": [
+    "#8E5A3C",
+    44
+   ],
+   "EyeDark": [
+    "#1B1B2F",
+    88
+   ],
+   "Blush": [
+    "#FF8FA3",
+    44
+   ],
+   "Mouth": [
+    "#7A2E2E",
+    22
+   ]
+  }
+ },
+ "Taro": {
+  "file_kb": 314,
+  "height_m": 1.435,
+  "parts": {
+   "Pants": [
+    "#263238",
+    676
+   ],
+   "Shoes": [
+    "#FF7043",
+    768
+   ],
+   "Outfit": [
+    "#1E88E5",
+    1078
+   ],
+   "Skin": [
+    "#FFE3CC",
+    2870
+   ],
+   "Stripe": [
+    "#FFFFFF",
+    712
+   ],
+   "Hair": [
+    "#212121",
+    982
+   ],
+   "Band": [
+    "#E53935",
+    352
+   ],
+   "EyeWhite": [
+    "#FFFFFF",
+    154
+   ],
+   "EyeIris": [
+    "#3949AB",
+    44
+   ],
+   "EyeDark": [
+    "#1B1B2F",
+    88
+   ],
+   "Mouth": [
+    "#7A2E2E",
+    22
+   ]
+  }
+ },
+ "Yumi": {
+  "file_kb": 346,
+  "height_m": 1.363,
+  "parts": {
+   "Pants": [
+    "#2E7D32",
+    676
+   ],
+   "Shoes": [
+    "#5D4037",
+    768
+   ],
+   "Outfit": [
+    "#43A047",
+    1480
+   ],
+   "Skin": [
+    "#FFE3CC",
+    2870
+   ],
+   "Leather": [
+    "#6D4C41",
+    420
+   ],
+   "Wood": [
+    "#A1887F",
+    320
+   ],
+   "Feather": [
+    "#FFFFFF",
+    24
+   ],
+   "String": [
+    "#FFFDE7",
+    6
+   ],
+   "Hair": [
+    "#D84315",
+    1668
+   ],
+   "EyeWhite": [
+    "#FFFFFF",
+    132
+   ],
+   "EyeIris": [
+    "#2E7D32",
+    44
+   ],
+   "EyeDark": [
+    "#1B1B2F",
+    88
+   ],
+   "Blush": [
+    "#FF8FA3",
+    44
+   ],
+   "Mouth": [
+    "#7A2E2E",
+    22
+   ]
+  }
+ },
+ "Riku": {
+  "file_kb": 289,
+  "height_m": 1.296,
+  "parts": {
+   "Pants": [
+    "#546E7A",
+    676
+   ],
+   "Shoes": [
+    "#263238",
+    768
+   ],
+   "Outfit": [
+    "#FAFAFA",
+    1132
+   ],
+   "Skin": [
+    "#FFE3CC",
+    2870
+   ],
+   "Handle": [
+    "#37474F",
+    28
+   ],
+   "Scarf": [
+    "#29B6F6",
+    244
+   ],
+   "Guard": [
+    "#FFD54F",
+    14
+   ],
+   "Blade": [
+    "#E0F7FA",
+    6
+   ],
+   "Hair": [
+    "#CFD8DC",
+    958
+   ],
+   "EyeWhite": [
+    "#FFFFFF",
+    132
+   ],
+   "EyeIris": [
+    "#0288D1",
+    44
+   ],
+   "EyeDark": [
+    "#1B1B2F",
+    88
+   ],
+   "Mouth": [
+    "#7A2E2E",
+    22
+   ]
+  }
+ },
+ "Sora": {
+  "file_kb": 427,
+  "height_m": 1.305,
+  "parts": {
+   "Pants": [
+    "#D32F2F",
+    1496
+   ],
+   "Shoes": [
+    "#3E2723",
+    768
+   ],
+   "Outfit": [
+    "#FFFFFF",
+    1078
+   ],
+   "Skin": [
+    "#FFE3CC",
+    2870
+   ],
+   "Top": [
+    "#FFFFFF",
+    36
+   ],
+   "Wood": [
+    "#5D4037",
+    10
+   ],
+   "Gold": [
+    "#FFC107",
+    824
+   ],
+   "Orb": [
+    "#FF5252",
+    1152
+   ],
+   "Hair": [
+    "#FFFFFF",
+    2410
+   ],
+   "EyeWhite": [
+    "#FFFFFF",
+    132
+   ],
+   "EyeIris": [
+    "#C62828",
+    44
+   ],
+   "EyeDark": [
+    "#1B1B2F",
+    88
+   ],
+   "Blush": [
+    "#FF8FA3",
+    44
+   ],
+   "Mouth": [
+    "#7A2E2E",
+    22
+   ]
+  }
+ },
+ "Kitsune": {
+  "file_kb": 271,
+  "height_m": 1.325,
+  "parts": {
+   "Fur": [
+    "#FB8C00",
+    3486
+   ],
+   "Cream": [
+    "#FFF3E0",
+    1940
+   ],
+   "Nose": [
+    "#3E2723",
+    384
+   ],
+   "EarIn": [
+    "#FFB74D",
+    24
+   ],
+   "Gold": [
+    "#FFD54F",
+    92
+   ],
+   "Rope": [
+    "#F5F5F5",
+    22
+   ],
+   "Paper": [
+    "#FFFFFF",
+    18
+   ],
+   "EyeWhite": [
+    "#FFFFFF",
+    132
+   ],
+   "EyeIris": [
+    "#FFB300",
+    44
+   ],
+   "EyeDark": [
+    "#1B1B2F",
+    88
+   ],
+   "Hair": [
+    "#E65100",
+    44
+   ],
+   "Blush": [
+    "#FF8FA3",
+    44
+   ],
+   "Mouth": [
+    "#7A2E2E",
+    22
+   ]
+  }
+ }
+}

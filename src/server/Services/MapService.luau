@@ -1,0 +1,1842 @@
+--!strict
+-- Gera o mapa por código: praça com as lojas (iscas e varas), placar, cercados dos jogadores, praia, docas
+-- e o mar gigante dividido em áreas por distância. O jogador não entra no mar (paredes invisíveis).
+
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Zones = require(Shared.Zones)
+
+local MapService = {}
+
+local castSpots: { Vector3 } = {}
+local leaderboardGui: SurfaceGui? = nil
+local penFolders: { Model } = {}
+
+local GROUND_Y = 0.2 -- topo da grama
+local WALL_HEIGHT = 80
+local PEN_COUNT = 12
+local PEN_SIZE = Vector2.new(46, 36)
+local PEN_XS = { -165, -99, -33, 33, 99, 165 }
+local PEN_ZS = { 92, 140 }
+local ISLAND_HALF = 260 -- meia largura da ilha inicial (paredes invisíveis ficam aqui)
+local ISLAND_BACK_Z = 230 -- fundo da ilha (atrás dos cercados)
+
+type PartProps = {
+	Name: string?,
+	Size: Vector3,
+	CFrame: CFrame,
+	Color: Color3?,
+	Material: Enum.Material?,
+	Shape: Enum.PartType?,
+	Transparency: number?,
+	CanCollide: boolean?,
+	CanQuery: boolean?,
+	Parent: Instance,
+	ClassName: string?,
+}
+
+local function make(props: PartProps): BasePart
+	local part = Instance.new(props.ClassName or "Part") :: BasePart
+	if props.Shape and part:IsA("Part") then
+		part.Shape = props.Shape
+	end
+	part.Name = props.Name or "Part"
+	part.Size = props.Size
+	part.CFrame = props.CFrame
+	part.Color = props.Color or Color3.new(1, 1, 1)
+	part.Material = props.Material or Enum.Material.SmoothPlastic
+	part.Transparency = props.Transparency or 0
+	part.Anchored = true
+	part.CanCollide = if props.CanCollide == nil then true else props.CanCollide
+	part.CanQuery = if props.CanQuery == nil then true else props.CanQuery
+	part.CanTouch = false
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = props.Parent
+	return part
+end
+
+local function folder(name: string, parent: Instance): Folder
+	local f = Instance.new("Folder")
+	f.Name = name
+	f.Parent = parent
+	return f
+end
+
+local function invisibleWall(parent: Instance, size: Vector3, position: Vector3)
+	make({
+		Name = "InvisibleWall",
+		Size = size,
+		CFrame = CFrame.new(position),
+		Transparency = 1,
+		CanQuery = false,
+		Parent = parent,
+	})
+end
+
+-- Cilindro vertical (o eixo do Cylinder é X; giramos para Y).
+local function vCylinder(
+	parent: Instance,
+	name: string,
+	diameter: number,
+	height: number,
+	bottomCenter: Vector3,
+	color: Color3,
+	material: Enum.Material?
+): BasePart
+	return make({
+		Name = name,
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(height, diameter, diameter),
+		CFrame = CFrame.new(bottomCenter + Vector3.new(0, height / 2, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		Color = color,
+		Material = material,
+		Parent = parent,
+	})
+end
+
+local function surfaceLabel(
+	part: BasePart,
+	face: Enum.NormalId,
+	text: string,
+	textColor: Color3,
+	name: string?
+): TextLabel
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = name or "Sign"
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0
+	gui.MaxDistance = 1000
+	gui.Parent = part
+	local label = Instance.new("TextLabel")
+	label.Name = "Text"
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = textColor
+	label.TextStrokeTransparency = 0.3
+	label.Text = text
+	label.Parent = gui
+	return label
+end
+
+local function pointLight(parent: Instance, color: Color3, range: number, brightness: number)
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = range
+	light.Brightness = brightness
+	light.Parent = parent
+end
+
+---------------------------------------------------------------------
+-- Decoração
+---------------------------------------------------------------------
+
+-- Tudo em estilo voxel (blocos), combinando com os animais e os ovos.
+
+-- Bloco decorativo (sem colisão por padrão).
+local function cube(
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	position: Vector3,
+	color: Color3,
+	material: Enum.Material?,
+	collide: boolean?
+): BasePart
+	return make({
+		Name = name,
+		Size = size,
+		CFrame = CFrame.new(position),
+		Color = color,
+		Material = material,
+		CanCollide = collide == true,
+		CanQuery = false,
+		Parent = parent,
+	})
+end
+
+-- Copa de blocos: cubos sobrepostos em volta de um centro.
+local function blockCanopy(parent: Instance, center: Vector3, size: number, colors: { Color3 }, rng: Random)
+	cube(
+		parent,
+		"Canopy",
+		Vector3.new(size, size * 0.7, size),
+		center,
+		colors[1],
+		Enum.Material.SmoothPlastic
+	)
+	for _ = 1, 6 do
+		local offset = Vector3.new(
+			rng:NextInteger(-1, 1) * size * 0.4,
+			rng:NextInteger(-1, 1) * size * 0.3,
+			rng:NextInteger(-1, 1) * size * 0.4
+		)
+		local s = size * rng:NextNumber(0.45, 0.65)
+		cube(
+			parent,
+			"Canopy",
+			Vector3.new(s, s * 0.8, s),
+			center + offset,
+			colors[rng:NextInteger(1, #colors)],
+			Enum.Material.SmoothPlastic
+		)
+	end
+end
+
+local CHERRY_COLORS = { Color3.fromHex("#FF8FC0"), Color3.fromHex("#FFB7D5"), Color3.fromHex("#FFD1E4") }
+
+local function cherryTree(parent: Instance, base: Vector3, rng: Random, scale: number?)
+	local s = scale or 1
+	local height = rng:NextInteger(4, 6) * 2 * s
+	cube(
+		parent,
+		"Trunk",
+		Vector3.new(2 * s, height, 2 * s),
+		base + Vector3.new(0, height / 2, 0),
+		Color3.fromHex("#6D4C41"),
+		Enum.Material.SmoothPlastic,
+		true
+	)
+	cube(
+		parent,
+		"Branch",
+		Vector3.new(4 * s, 1.4 * s, 1.4 * s),
+		base + Vector3.new(1.5 * s, height * 0.8, 0),
+		Color3.fromHex("#6D4C41")
+	)
+	blockCanopy(parent, base + Vector3.new(0, height + 2 * s, 0), 9 * s, CHERRY_COLORS, rng)
+	-- pétalas caindo no chão
+	for _ = 1, 4 do
+		cube(
+			parent,
+			"Petal",
+			Vector3.new(1, 0.2, 1) * s,
+			base + Vector3.new(rng:NextNumber(-6, 6) * s, 0.1, rng:NextNumber(-6, 6) * s),
+			CHERRY_COLORS[2]
+		)
+	end
+end
+
+local function palmTree(parent: Instance, base: Vector3, rng: Random)
+	local segments = rng:NextInteger(6, 8)
+	local lean = if rng:NextNumber() > 0.5 then 1 else -1
+	local top = base
+	for i = 0, segments - 1 do
+		local position = base + Vector3.new(math.floor(i * i / 12) * lean, i * 2.2 + 1.1, 0)
+		cube(
+			parent,
+			"PalmTrunk",
+			Vector3.new(1.8, 2.2, 1.8),
+			position,
+			if i % 2 == 0 then Color3.fromHex("#A1887F") else Color3.fromHex("#8D6E63"),
+			Enum.Material.SmoothPlastic,
+			true
+		)
+		top = position + Vector3.new(0, 1.1, 0)
+	end
+	local leaf = Color3.fromHex("#43A047")
+	cube(parent, "PalmCrown", Vector3.new(3, 1.6, 3), top + Vector3.new(0, 0.6, 0), leaf)
+	for _, d in { Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(0, 0, -1) } do
+		cube(
+			parent,
+			"PalmLeaf",
+			Vector3.new(2.2, 1, 2.2) + d:Abs() * 4,
+			top + d * 4,
+			leaf:Lerp(Color3.fromHex("#7CB342"), rng:NextNumber())
+		)
+		cube(
+			parent,
+			"PalmLeafTip",
+			Vector3.new(2, 1, 2),
+			top + d * 7.5 + Vector3.new(0, -1, 0),
+			Color3.fromHex("#7CB342")
+		)
+	end
+	for i = 1, 2 do
+		cube(
+			parent,
+			"Coconut",
+			Vector3.one * 1.1,
+			top + Vector3.new(i - 1.5, -1, 1),
+			Color3.fromHex("#5D4037")
+		)
+	end
+end
+
+local BAMBOO_GREENS = { Color3.fromHex("#7CB342"), Color3.fromHex("#9CCC65"), Color3.fromHex("#689F38") }
+
+local function bambooStalk(parent: Instance, base: Vector3, rng: Random, height: number)
+	local segments = math.floor(height / 3)
+	local color = BAMBOO_GREENS[rng:NextInteger(1, #BAMBOO_GREENS)]
+	for i = 0, segments - 1 do
+		cube(parent, "Bamboo", Vector3.new(1.4, 2.6, 1.4), base + Vector3.new(0, i * 3 + 1.3, 0), color)
+		cube(
+			parent,
+			"BambooNode",
+			Vector3.new(1.7, 0.4, 1.7),
+			base + Vector3.new(0, i * 3 + 2.8, 0),
+			color:Lerp(Color3.new(0, 0, 0), 0.25)
+		)
+	end
+	local top = base + Vector3.new(0, segments * 3, 0)
+	cube(
+		parent,
+		"BambooLeaf",
+		Vector3.new(4, 0.6, 1.4),
+		top + Vector3.new(2, 0.5, 0),
+		Color3.fromHex("#8BC34A")
+	)
+	cube(
+		parent,
+		"BambooLeaf",
+		Vector3.new(1.4, 0.6, 4),
+		top + Vector3.new(0, -1.5, 2),
+		Color3.fromHex("#8BC34A")
+	)
+end
+
+local function lantern(parent: Instance, base: Vector3, color: Color3?)
+	cube(
+		parent,
+		"Post",
+		Vector3.new(0.8, 4, 0.8),
+		base + Vector3.new(0, 2, 0),
+		Color3.fromHex("#3E2723"),
+		nil,
+		true
+	)
+	cube(
+		parent,
+		"LampCap",
+		Vector3.new(2.2, 0.5, 2.2),
+		base + Vector3.new(0, 6.25, 0),
+		Color3.fromHex("#3E2723")
+	)
+	local lamp = cube(
+		parent,
+		"Lamp",
+		Vector3.new(1.6, 2, 1.6),
+		base + Vector3.new(0, 5, 0),
+		color or Color3.fromHex("#FF5252"),
+		Enum.Material.Neon
+	)
+	pointLight(lamp, Color3.fromHex("#FFAB91"), 14, 1.5)
+end
+
+local function buoy(parent: Instance, position: Vector3, color: Color3)
+	cube(parent, "Buoy", Vector3.new(2.4, 2, 2.4), position + Vector3.new(0, 0.2, 0), color)
+	cube(
+		parent,
+		"BuoyBand",
+		Vector3.new(2.6, 0.5, 2.6),
+		position + Vector3.new(0, 0.6, 0),
+		Color3.new(1, 1, 1)
+	)
+	cube(
+		parent,
+		"BuoyTop",
+		Vector3.new(0.9, 1.6, 0.9),
+		position + Vector3.new(0, 2, 0),
+		Color3.new(1, 1, 1),
+		Enum.Material.Neon
+	)
+end
+
+-- Nuvem de blocos.
+local function cloud(parent: Instance, center: Vector3, rng: Random)
+	local white = Color3.fromHex("#FFFFFF")
+	cube(parent, "Cloud", Vector3.new(24, 6, 14), center, white)
+	for _ = 1, 4 do
+		cube(
+			parent,
+			"Cloud",
+			Vector3.new(rng:NextInteger(8, 14), rng:NextInteger(4, 7), rng:NextInteger(8, 12)),
+			center + Vector3.new(rng:NextInteger(-12, 12), rng:NextInteger(0, 4), rng:NextInteger(-5, 5)),
+			if rng:NextNumber() > 0.5 then white else Color3.fromHex("#F3F6FF")
+		)
+	end
+end
+
+---------------------------------------------------------------------
+-- Ilhas temáticas no mar (uma de cada lado da faixa de cada área)
+---------------------------------------------------------------------
+
+-- Ilha em degraus: base de areia/pedra e topo colorido, em blocos.
+local function islandBase(
+	parent: Instance,
+	center: Vector3,
+	radius: number,
+	top: Color3,
+	side: Color3,
+	rng: Random
+): number
+	local cell = 6
+	local topY = Zones.WaterLevel + 3
+	local n = math.floor(radius / cell)
+	for ix = -n, n do
+		for iz = -n, n do
+			local d = math.sqrt(ix * ix + iz * iz) / n + rng:NextNumber(-0.12, 0.12)
+			if d <= 1 then
+				local height = if d < 0.6 then 2 else 1
+				local x, z = center.X + ix * cell, center.Z + iz * cell
+				local y0 = -6
+				local y1 = topY + (height - 1) * 2
+				cube(
+					parent,
+					"IslandRock",
+					Vector3.new(cell, y1 - y0 - 1, cell),
+					Vector3.new(x, (y0 + y1 - 1) / 2, z),
+					side
+				)
+				cube(
+					parent,
+					"IslandTop",
+					Vector3.new(cell, 1, cell),
+					Vector3.new(x, y1 - 0.5, z),
+					if (ix + iz) % 2 == 0 then top else top:Lerp(Color3.new(1, 1, 1), 0.12)
+				)
+			end
+		end
+	end
+	return topY + 2
+end
+
+local function sakuraIsland(parent: Instance, center: Vector3, rng: Random)
+	local topY = islandBase(parent, center, 30, Color3.fromHex("#8BD46E"), Color3.fromHex("#E9D3A0"), rng)
+	for _ = 1, 3 do
+		cherryTree(
+			parent,
+			Vector3.new(center.X + rng:NextInteger(-14, 14), topY, center.Z + rng:NextInteger(-14, 14)),
+			rng,
+			1.3
+		)
+	end
+	-- portal torii vermelho de blocos
+	local red = Color3.fromHex("#E53935")
+	for _, sx in { -5, 5 } do
+		cube(
+			parent,
+			"Torii",
+			Vector3.new(1.6, 12, 1.6),
+			Vector3.new(center.X + sx, topY + 6, center.Z - 18),
+			red
+		)
+	end
+	cube(parent, "Torii", Vector3.new(16, 1.6, 2), Vector3.new(center.X, topY + 12.4, center.Z - 18), red)
+	cube(parent, "Torii", Vector3.new(13, 1, 1.4), Vector3.new(center.X, topY + 9.5, center.Z - 18), red)
+	cube(
+		parent,
+		"Torii",
+		Vector3.new(17, 0.8, 2.4),
+		Vector3.new(center.X, topY + 13.5, center.Z - 18),
+		Color3.fromHex("#212121")
+	)
+end
+
+local function bambooIsland(parent: Instance, center: Vector3, rng: Random)
+	local topY = islandBase(parent, center, 32, Color3.fromHex("#6FBF4A"), Color3.fromHex("#8D6E63"), rng)
+	for _ = 1, 16 do
+		bambooStalk(
+			parent,
+			Vector3.new(center.X + rng:NextInteger(-20, 20), topY, center.Z + rng:NextInteger(-20, 20)),
+			rng,
+			rng:NextInteger(12, 26)
+		)
+	end
+end
+
+local function volcanoIsland(parent: Instance, center: Vector3, rng: Random)
+	islandBase(parent, center, 36, Color3.fromHex("#3E2723"), Color3.fromHex("#212121"), rng)
+	local rock = Color3.fromHex("#2B2B2B")
+	local y = Zones.WaterLevel + 5
+	for i = 0, 6 do
+		local w = 56 - i * 7
+		cube(
+			parent,
+			"VolcanoStep",
+			Vector3.new(w, 5, w),
+			Vector3.new(center.X, y + i * 5 + 2.5, center.Z),
+			if i % 2 == 0 then rock else Color3.fromHex("#3A3A3A")
+		)
+	end
+	local craterY = y + 7 * 5
+	local lava = cube(
+		parent,
+		"Lava",
+		Vector3.new(10, 1, 10),
+		Vector3.new(center.X, craterY + 0.5, center.Z),
+		Color3.fromHex("#FF5722"),
+		Enum.Material.Neon
+	)
+	pointLight(lava, Color3.fromHex("#FF6D00"), 40, 3)
+	-- rios de lava descendo
+	for _, d in { Vector3.new(1, 0, 0), Vector3.new(0, 0, -1) } do
+		for i = 1, 6 do
+			cube(
+				parent,
+				"LavaFlow",
+				Vector3.new(3, 1.2, 3),
+				Vector3.new(center.X, craterY - i * 5 + 1, center.Z) + d * (5 + i * 3.5),
+				Color3.fromHex("#FF6D00"),
+				Enum.Material.Neon
+			)
+		end
+	end
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Color = ColorSequence.new(Color3.fromHex("#424242"), Color3.fromHex("#9E9E9E"))
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 6), NumberSequenceKeypoint.new(1, 22) })
+	smoke.Transparency = NumberSequence.new(0.3, 1)
+	smoke.Lifetime = NumberRange.new(5, 8)
+	smoke.Rate = 4
+	smoke.Speed = NumberRange.new(8, 12)
+	smoke.SpreadAngle = Vector2.new(12, 12)
+	smoke.Parent = lava
+	for _ = 1, 4 do
+		cube(
+			parent,
+			"Ember",
+			Vector3.one * 1.4,
+			Vector3.new(
+				center.X + rng:NextInteger(-24, 24),
+				Zones.WaterLevel + 6,
+				center.Z + rng:NextInteger(-24, 24)
+			),
+			Color3.fromHex("#FFAB00"),
+			Enum.Material.Neon
+		)
+	end
+end
+
+local function neonIsland(parent: Instance, center: Vector3, rng: Random)
+	local topY = islandBase(parent, center, 34, Color3.fromHex("#2A1B4A"), Color3.fromHex("#14102A"), rng)
+	local neon = { Color3.fromHex("#00E5FF"), Color3.fromHex("#FF4FD8"), Color3.fromHex("#B388FF") }
+	for _ = 1, 6 do
+		local height = rng:NextInteger(14, 34)
+		local x, z = center.X + rng:NextInteger(-18, 18), center.Z + rng:NextInteger(-18, 18)
+		cube(
+			parent,
+			"Tower",
+			Vector3.new(7, height, 7),
+			Vector3.new(x, topY + height / 2, z),
+			Color3.fromHex("#1F1B33")
+		)
+		for k = 1, math.floor(height / 6) do
+			cube(
+				parent,
+				"TowerLight",
+				Vector3.new(7.4, 0.8, 7.4),
+				Vector3.new(x, topY + k * 6, z),
+				neon[(k % #neon) + 1],
+				Enum.Material.Neon
+			)
+		end
+	end
+	for _ = 1, 8 do
+		local h = rng:NextInteger(4, 9)
+		cube(
+			parent,
+			"Crystal",
+			Vector3.new(2, h, 2),
+			Vector3.new(
+				center.X + rng:NextInteger(-26, 26),
+				topY + h / 2,
+				center.Z + rng:NextInteger(-26, 26)
+			),
+			neon[rng:NextInteger(1, #neon)],
+			Enum.Material.Neon
+		)
+	end
+end
+
+local ISLAND_BUILDERS: { [string]: (Instance, Vector3, Random) -> () } = {
+	sakura = sakuraIsland,
+	bamboo = bambooIsland,
+	volcano = volcanoIsland,
+	neon = neonIsland,
+}
+
+---------------------------------------------------------------------
+-- Mar, praia e docas
+---------------------------------------------------------------------
+
+local function buildSea(map: Instance)
+	local sea = folder("Sea", map)
+	local half = Zones.SeaHalfWidth
+	local rng = Random.new(99)
+
+	-- Mar de verdade (água do Terrain, com ondas e reflexo). O fundo muda de material em cada área,
+	-- e aparece pela água: areia, grama de alga, lava rachada e gelo brilhante.
+	local terrain = Workspace.Terrain
+	terrain:Clear()
+	terrain.WaterColor = Color3.fromHex("#2FC4E8")
+	terrain.WaterTransparency = 0.75
+	terrain.WaterReflectance = 0.45
+	terrain.WaterWaveSize = 0.2
+	terrain.WaterWaveSpeed = 10
+	terrain:SetAttribute("IsWater", true) -- a isca boia ao cair na água do Terrain
+	local bedBottom = -12
+	local function fillWater(
+		x0: number,
+		x1: number,
+		z0: number,
+		z1: number,
+		bed: Enum.Material,
+		depth: number?
+	)
+		local bedTop = -(depth or 6)
+		local cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+		local sx, sz = math.abs(x1 - x0), math.abs(z1 - z0)
+		terrain:FillBlock(
+			CFrame.new(cx, (bedTop + bedBottom) / 2, cz),
+			Vector3.new(sx, bedTop - bedBottom, sz),
+			bed
+		)
+		terrain:FillBlock(
+			CFrame.new(cx, (Zones.WaterLevel + bedTop) / 2, cz),
+			Vector3.new(sx, Zones.WaterLevel - bedTop, sz),
+			Enum.Material.Water
+		)
+	end
+	local BEDS: { [string]: Enum.Material } = {
+		sakura = Enum.Material.Sand,
+		bamboo = Enum.Material.LeafyGrass,
+		volcano = Enum.Material.CrackedLava,
+		neon = Enum.Material.Glacier,
+	}
+	local seaFront = Zones.ShoreZ + 2
+	local seaEnd = Zones.DockTipZ - (Zones.SeaEndDistance + 120)
+	fillWater(-half, half, seaFront, Zones.DockTipZ, Enum.Material.Sand)
+	-- Em volta da ilha (laterais e atrás)
+	for _, side in { -1, 1 } do
+		fillWater(side * (ISLAND_HALF + 4), side * half, seaFront, ISLAND_BACK_Z + 220, Enum.Material.Sand)
+	end
+	fillWater(-(ISLAND_HALF + 4), ISLAND_HALF + 4, ISLAND_BACK_Z + 4, ISLAND_BACK_Z + 220, Enum.Material.Sand)
+
+	for _, zone in Zones.List do
+		local zStart = Zones.DockTipZ - zone.MinDistance
+		local zEnd = Zones.DockTipZ - math.min(zone.MaxDistance, Zones.SeaEndDistance + 100)
+		if zone.Order == #Zones.List then
+			zEnd = seaEnd
+		end
+		fillWater(-half, half, zStart, zEnd, BEDS[zone.Id] or Enum.Material.Sand, 3)
+
+		-- Linha de boias marcando o começo da área + placa flutuante com a força necessária
+		if zone.MinDistance > 0 then
+			for x = -360, 360, 24 do
+				buoy(sea, Vector3.new(x, Zones.WaterLevel, zStart), zone.ThemeColor)
+			end
+		end
+		local signZ = zStart - 6
+		local sign = make({
+			Name = "ZoneSign_" .. zone.Id,
+			Size = Vector3.new(40, 10, 1),
+			CFrame = CFrame.new(0, Zones.WaterLevel + 14 + zone.Order * 3, signZ),
+			Color = Color3.fromHex("#4E342E"),
+			CanCollide = false,
+			CanQuery = false,
+			Parent = sea,
+		})
+		-- Moldura em blocos na cor da área
+		cube(
+			sea,
+			"ZoneSignFrame",
+			Vector3.new(42, 12, 0.8),
+			sign.Position + Vector3.new(0, 0, -0.6),
+			zone.ThemeColor
+		)
+		for _, corner in
+			{ Vector3.new(-21, 6, 0), Vector3.new(21, 6, 0), Vector3.new(-21, -6, 0), Vector3.new(21, -6, 0) }
+		do
+			cube(
+				sea,
+				"ZoneSignCorner",
+				Vector3.new(2, 2, 1.6),
+				sign.Position + corner,
+				Color3.fromHex("#FFC93C")
+			)
+		end
+		local label = surfaceLabel(sign, Enum.NormalId.Back, zone.Id, zone.ThemeColor, "ZoneSignGui")
+		local gui = label.Parent :: SurfaceGui
+		gui:SetAttribute("ZoneNameKey", zone.NameKey)
+		gui:SetAttribute("MinDistance", zone.MinDistance)
+		for _, side in { -1, 1 } do
+			local poleHeight = sign.Position.Y + 6
+			cube(
+				sea,
+				"SignPole",
+				Vector3.new(1.4, poleHeight, 1.4),
+				Vector3.new(side * 18, poleHeight / 2 - 6, signZ - 1),
+				Color3.fromHex("#5D4037")
+			)
+		end
+
+		-- Ilhas temáticas dos dois lados da faixa da área (fora da faixa onde os ovos aparecem)
+		local builder = ISLAND_BUILDERS[zone.Id]
+		if builder then
+			local mid = (zone.MinDistance + math.min(zone.MaxDistance, Zones.SeaEndDistance)) / 2
+			local islands = folder("Islands_" .. zone.Id, sea)
+			for _, side in { -1, 1 } do
+				local x = side * (Zones.EggHalfWidth + mid * 0.25 + 70 + rng:NextInteger(0, 30))
+				builder(islands, Vector3.new(x, 0, Zones.DockTipZ - mid + rng:NextInteger(-15, 15)), rng)
+			end
+		end
+	end
+
+	-- Nuvens de blocos
+	for i = 1, 14 do
+		cloud(sea, Vector3.new(rng:NextInteger(-600, 600), rng:NextInteger(90, 140), -150 - i * 50), rng)
+	end
+	for i = 1, 6 do
+		cloud(sea, Vector3.new(rng:NextInteger(-300, 300), rng:NextInteger(90, 120), 60 + i * 40), rng)
+	end
+
+	-- Vulcão gigante e cidade neon no horizonte (cenário, em degraus)
+	local horizonZ = Zones.DockTipZ - Zones.SeaEndDistance - 60
+	local volcanoBase = Vector3.new(-260, -6, horizonZ)
+	for i = 0, 8 do
+		local w = 200 - i * 21
+		cube(
+			sea,
+			"VolcanoLayer",
+			Vector3.new(w, 14, w),
+			volcanoBase + Vector3.new(0, i * 14 + 7, 0),
+			if i % 2 == 0 then Color3.fromHex("#3E2723") else Color3.fromHex("#4E342E")
+		)
+	end
+	local crater = cube(
+		sea,
+		"Crater",
+		Vector3.new(26, 1, 26),
+		volcanoBase + Vector3.new(0, 9 * 14 + 0.5, 0),
+		Color3.fromHex("#FF3D00"),
+		Enum.Material.Neon
+	)
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Color = ColorSequence.new(Color3.fromHex("#424242"), Color3.fromHex("#9E9E9E"))
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 12), NumberSequenceKeypoint.new(1, 40) })
+	smoke.Transparency = NumberSequence.new(0.3, 1)
+	smoke.Lifetime = NumberRange.new(6, 10)
+	smoke.Rate = 5
+	smoke.Speed = NumberRange.new(10, 16)
+	smoke.SpreadAngle = Vector2.new(15, 15)
+	smoke.Parent = crater
+	for i = 0, 9 do
+		local height = rng:NextNumber(60, 160)
+		local x = 120 + i * 32
+		local tower = make({
+			Name = "NeonTower",
+			Size = Vector3.new(26, height, 26),
+			CFrame = CFrame.new(x, height / 2 - 6, horizonZ + rng:NextNumber(-30, 30)),
+			Color = Color3.fromHex("#1F1B33"),
+			CanQuery = false,
+			Parent = sea,
+		})
+		for k = 1, math.floor(height / 20) do
+			make({
+				Name = "NeonStripe",
+				Size = Vector3.new(26.6, 1.2, 26.6),
+				CFrame = CFrame.new(tower.Position.X, k * 20 - 6, tower.Position.Z),
+				Color = if k % 2 == 0 then Color3.fromHex("#00E5FF") else Color3.fromHex("#FF4FD8"),
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CanQuery = false,
+				Parent = sea,
+			})
+		end
+	end
+end
+
+local function buildBeachAndDocks(map: Instance)
+	local beach = folder("Beach", map)
+	local width = ISLAND_HALF * 2
+	local sandStart = -20
+	local sandLength = sandStart - Zones.ShoreZ
+	make({
+		Name = "Sand",
+		Size = Vector3.new(width, 1, sandLength + 6),
+		CFrame = CFrame.new(0, GROUND_Y - 0.45, (sandStart + Zones.ShoreZ) / 2 - 3),
+		Color = Color3.fromHex("#F6DFA4"),
+		Material = Enum.Material.Sand,
+		Parent = beach,
+	})
+	-- Areia molhada perto da água
+	make({
+		Name = "WetSand",
+		Size = Vector3.new(width, 1, 8),
+		CFrame = CFrame.new(0, GROUND_Y - 0.5, Zones.ShoreZ + 1),
+		Color = Color3.fromHex("#D9BE7C"),
+		Material = Enum.Material.Sand,
+		Parent = beach,
+	})
+
+	local rng = Random.new(5)
+	for i = 1, 12 do
+		local x = -260 + i * 40 + rng:NextNumber(-8, 8)
+		local nearDock = false
+		for _, dockX in Zones.DockXs do
+			if math.abs(x - dockX) < 12 then
+				nearDock = true
+			end
+		end
+		if not nearDock then
+			palmTree(beach, Vector3.new(x, GROUND_Y, rng:NextNumber(-48, -30)), rng)
+		end
+	end
+
+	-- Parede invisível na linha d'água, com aberturas só nas docas
+	local docks = folder("Docks", map)
+	local half = Zones.DockWidth / 2
+	local edges: { number } = { -Zones.SeaHalfWidth }
+	for _, x in Zones.DockXs do
+		table.insert(edges, x - half)
+		table.insert(edges, x + half)
+	end
+	table.insert(edges, Zones.SeaHalfWidth)
+	local wallZ = Zones.ShoreZ + 2
+	for i = 1, #edges, 2 do
+		local x0, x1 = edges[i], edges[i + 1]
+		invisibleWall(
+			beach,
+			Vector3.new(x1 - x0, WALL_HEIGHT, 2),
+			Vector3.new((x0 + x1) / 2, WALL_HEIGHT / 2, wallZ)
+		)
+	end
+
+	local deckY = Zones.DockDeckY
+	local dockLength = Zones.DockStartZ - Zones.DockTipZ
+	local plankA, plankB = Color3.fromHex("#B5824F"), Color3.fromHex("#9C6B40")
+	local postColor = Color3.fromHex("#5D4037")
+	local stoneA, stoneB = Color3.fromHex("#9E9E9E"), Color3.fromHex("#BDBDBD")
+	local flagColors = { "#E53935", "#FB8C00", "#FDD835", "#43A047", "#1E88E5", "#8E24AA" }
+	for index, x in Zones.DockXs do
+		local dock = Instance.new("Model")
+		dock.Name = "Dock_" .. index
+		dock.Parent = docks
+		local centerZ = (Zones.DockStartZ + Zones.DockTipZ) / 2
+		-- Degraus de blocos da areia até o deck
+		for step = 1, 3 do
+			local h = (deckY - GROUND_Y) * step / 3
+			make({
+				Name = "Ramp",
+				Size = Vector3.new(Zones.DockWidth, h, 2),
+				CFrame = CFrame.new(x, GROUND_Y + h / 2, Zones.DockStartZ + 7 - step * 2),
+				Color = if step % 2 == 0 then plankA else plankB,
+				Parent = dock,
+			})
+		end
+		-- Deck de tábuas em faixas alternadas (visual voxel); um bloco invisível dá o piso liso
+		make({
+			Name = "Deck",
+			Size = Vector3.new(Zones.DockWidth, 0.8, dockLength),
+			CFrame = CFrame.new(x, deckY - 0.4, centerZ),
+			Color = plankA,
+			Parent = dock,
+		})
+		local stripe = 0
+		for z = Zones.DockStartZ - 1, Zones.DockTipZ + 12, -2 do
+			stripe += 1
+			if stripe % 2 == 0 then
+				cube(
+					dock,
+					"Plank",
+					Vector3.new(Zones.DockWidth, 0.1, 2),
+					Vector3.new(x, deckY + 0.02, z),
+					plankB
+				)
+			end
+		end
+		-- Plataforma de pesca na ponta: borda de pedra em blocos e tábuas por dentro
+		make({
+			Name = "TipDeck",
+			Size = Vector3.new(Zones.DockWidth + 6, 0.8, 12),
+			CFrame = CFrame.new(x, deckY - 0.39, Zones.DockTipZ + 6),
+			Color = plankB,
+			Parent = dock,
+		})
+		local tipW = Zones.DockWidth + 6
+		for i = 0, math.floor(tipW / 2) - 1 do
+			local bx = x - tipW / 2 + 1 + i * 2
+			cube(
+				dock,
+				"TipStone",
+				Vector3.new(2, 1.2, 2),
+				Vector3.new(bx, deckY - 0.2, Zones.DockTipZ + 0.6),
+				if i % 2 == 0 then stoneA else stoneB
+			)
+		end
+		for i = 0, 5 do
+			for _, side in { -1, 1 } do
+				cube(
+					dock,
+					"TipStone",
+					Vector3.new(2, 1.2, 2),
+					Vector3.new(x + side * (tipW / 2 - 1), deckY - 0.2, Zones.DockTipZ + 1 + i * 2),
+					if (i + side) % 2 == 0 then stoneA else stoneB
+				)
+			end
+		end
+		-- Pilares quadrados de pedra e madeira até o fundo
+		for z = Zones.DockStartZ - 4, Zones.DockTipZ, -8 do
+			for _, side in { -1, 1 } do
+				cube(
+					dock,
+					"Piling",
+					Vector3.new(1.4, deckY + 10, 1.4),
+					Vector3.new(x + side * (half - 0.4), (deckY - 10) / 2, z),
+					postColor
+				)
+				cube(
+					dock,
+					"PilingCap",
+					Vector3.new(1.8, 0.5, 1.8),
+					Vector3.new(x + side * (half - 0.4), deckY + 0.25, z),
+					stoneB
+				)
+			end
+		end
+		-- Corrimão de blocos + paredes invisíveis nas laterais e na ponta
+		local railHalf = half
+		for _, side in { -1, 1 } do
+			for z = Zones.DockStartZ - 4, Zones.DockTipZ + 14, -4 do
+				cube(
+					dock,
+					"RailPost",
+					Vector3.new(0.8, 2.6, 0.8),
+					Vector3.new(x + side * (railHalf - 0.4), deckY + 1.3, z),
+					postColor
+				)
+			end
+			make({
+				Name = "Rail",
+				Size = Vector3.new(0.6, 0.6, dockLength - 12),
+				CFrame = CFrame.new(x + side * (railHalf - 0.4), deckY + 2.6, centerZ + 6),
+				Color = Color3.fromHex("#795548"),
+				CanQuery = false,
+				Parent = dock,
+			})
+			invisibleWall(
+				dock,
+				Vector3.new(1, WALL_HEIGHT, dockLength - 10),
+				Vector3.new(x + side * (railHalf + 0.5), WALL_HEIGHT / 2, centerZ + 5)
+			)
+			-- Ponta (mais larga)
+			invisibleWall(
+				dock,
+				Vector3.new(1, WALL_HEIGHT, 13),
+				Vector3.new(x + side * (railHalf + 3.5), WALL_HEIGHT / 2, Zones.DockTipZ + 6)
+			)
+			invisibleWall(
+				dock,
+				Vector3.new(3, WALL_HEIGHT, 1),
+				Vector3.new(x + side * (railHalf + 1.5), WALL_HEIGHT / 2, Zones.DockTipZ + 12.5)
+			)
+			lantern(
+				dock,
+				Vector3.new(x + side * (railHalf + 2.2), deckY, Zones.DockTipZ + 1),
+				Color3.fromHex("#FFD54F")
+			)
+		end
+		make({
+			Name = "TipRail",
+			Size = Vector3.new(Zones.DockWidth + 6, 0.6, 0.6),
+			CFrame = CFrame.new(x, deckY + 2.6, Zones.DockTipZ + 0.6),
+			Color = Color3.fromHex("#795548"),
+			CanQuery = false,
+			Parent = dock,
+		})
+		-- Mastro com bandeira colorida, barril e balde de iscas
+		local flagX = x + (tipW / 2 - 1)
+		cube(
+			dock,
+			"FlagPole",
+			Vector3.new(0.6, 12, 0.6),
+			Vector3.new(flagX, deckY + 6, Zones.DockTipZ + 11),
+			Color3.fromHex("#ECEFF1")
+		)
+		cube(
+			dock,
+			"Flag",
+			Vector3.new(0.2, 2.6, 4),
+			Vector3.new(flagX, deckY + 10.6, Zones.DockTipZ + 13.1),
+			Color3.fromHex(flagColors[index])
+		)
+		cube(
+			dock,
+			"Barrel",
+			Vector3.new(2, 2.4, 2),
+			Vector3.new(x - (tipW / 2 - 2), deckY + 1.2, Zones.DockTipZ + 11),
+			Color3.fromHex("#8D6E63"),
+			nil,
+			true
+		)
+		cube(
+			dock,
+			"BarrelBand",
+			Vector3.new(2.2, 0.3, 2.2),
+			Vector3.new(x - (tipW / 2 - 2), deckY + 1.6, Zones.DockTipZ + 11),
+			Color3.fromHex("#424242")
+		)
+		cube(
+			dock,
+			"Bucket",
+			Vector3.new(1.4, 1.2, 1.4),
+			Vector3.new(x - (tipW / 2 - 2), deckY + 0.6, Zones.DockTipZ + 8.6),
+			Color3.fromHex("#1E88E5")
+		)
+		invisibleWall(
+			dock,
+			Vector3.new(Zones.DockWidth + 8, WALL_HEIGHT, 1),
+			Vector3.new(x, WALL_HEIGHT / 2, Zones.DockTipZ - 0.5)
+		)
+
+		-- Marca de lançamento: chegar perto mostra o medidor de força
+		local spotPosition = Vector3.new(x, deckY + 0.05, Zones.DockTipZ + 5)
+		-- Quadrado de luz em blocos marcando o lugar de lançar
+		local ring = make({
+			Name = "CastSpot",
+			Size = Vector3.new(6, 0.1, 6),
+			CFrame = CFrame.new(spotPosition),
+			Color = Color3.fromHex("#5CD65C"),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CanQuery = false,
+			Parent = dock,
+		})
+		ring.Transparency = 0.45
+		ring:SetAttribute("CastSpot", true)
+		for _, corner in
+			{ Vector3.new(-3, 0, -3), Vector3.new(3, 0, -3), Vector3.new(-3, 0, 3), Vector3.new(3, 0, 3) }
+		do
+			cube(
+				dock,
+				"CastCorner",
+				Vector3.new(1, 0.3, 1),
+				spotPosition + corner + Vector3.new(0, 0.1, 0),
+				Color3.fromHex("#B9F6CA"),
+				Enum.Material.Neon
+			)
+		end
+		table.insert(castSpots, spotPosition)
+
+		-- Placa "🎣" na entrada da doca
+		local sign = make({
+			Name = "DockSign",
+			Size = Vector3.new(7, 2.4, 0.4),
+			CFrame = CFrame.new(x, GROUND_Y + 6, Zones.DockStartZ + 7),
+			Color = Color3.fromHex("#1E88E5"),
+			CanQuery = false,
+			Parent = dock,
+		})
+		surfaceLabel(sign, Enum.NormalId.Back, "🎣 " .. index, Color3.new(1, 1, 1), "DockSignGui")
+		for _, side in { -1, 1 } do
+			vCylinder(
+				dock,
+				"DockSignPost",
+				0.4,
+				6,
+				Vector3.new(x + side * 3.2, GROUND_Y, Zones.DockStartZ + 7),
+				Color3.fromHex("#5D4037")
+			)
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- Cercados dos jogadores
+---------------------------------------------------------------------
+
+local function buildPens(map: Instance)
+	local pens = folder("Pens", map)
+	local index = 0
+	for _, z in PEN_ZS do
+		for _, x in PEN_XS do
+			index += 1
+			if index > PEN_COUNT then
+				break
+			end
+			local pen = Instance.new("Model")
+			pen.Name = "Pen_" .. index
+			pen:SetAttribute("PenIndex", index)
+			pen.Parent = pens
+			local hx, hz = PEN_SIZE.X / 2, PEN_SIZE.Y / 2
+			local base = Vector3.new(x, GROUND_Y, z)
+			-- Chão: borda de terra em blocos e gramado xadrez por dentro
+			make({
+				Name = "PenBase",
+				Size = Vector3.new(PEN_SIZE.X, 0.3, PEN_SIZE.Y),
+				CFrame = CFrame.new(x, GROUND_Y + 0.15, z),
+				Color = Color3.fromHex("#A1887F"),
+				Parent = pen,
+			})
+			-- Área onde os animais andam (o PenController usa o tamanho deste bloco)
+			local floor = make({
+				Name = "Floor",
+				Size = Vector3.new(PEN_SIZE.X - 4, 0.4, PEN_SIZE.Y - 12),
+				CFrame = CFrame.new(x, GROUND_Y + 0.35, z - 2),
+				Color = Color3.fromHex("#9CDB6E"),
+				Parent = pen,
+			})
+			pen.PrimaryPart = floor
+			for ix = 0, 5 do
+				for iz = 0, 3 do
+					if (ix + iz) % 2 == 0 then
+						cube(
+							pen,
+							"GrassTile",
+							Vector3.new(7, 0.05, 6),
+							Vector3.new(
+								x - hx + 2 + 3.5 + ix * 7,
+								GROUND_Y + 0.57,
+								z - 2 - (PEN_SIZE.Y - 12) / 2 + 3 + iz * 6
+							),
+							Color3.fromHex("#8FD15F")
+						)
+					end
+				end
+			end
+			-- Cerca de estacas brancas em blocos, com portão na frente (-Z, virado para a praça)
+			local white = Color3.fromHex("#FAFAFA")
+			local postShade = Color3.fromHex("#E0E0E0")
+			local function picketLine(from: Vector3, to: Vector3)
+				local length = (to - from).Magnitude
+				local dir = (to - from).Unit
+				local count = math.floor(length / 2)
+				for i = 0, count do
+					local p = from + dir * (i * length / count)
+					cube(
+						pen,
+						"Picket",
+						Vector3.new(0.8, 3, 0.8),
+						p + Vector3.new(0, 1.5, 0),
+						if i % 2 == 0 then white else postShade,
+						nil,
+						true
+					)
+				end
+				local mid = (from + to) / 2
+				local railSize = if math.abs(dir.X) > 0.5
+					then Vector3.new(length, 0.4, 0.5)
+					else Vector3.new(0.5, 0.4, length)
+				cube(pen, "FenceRail", railSize, mid + Vector3.new(0, 1, 0), white, nil, true)
+				cube(pen, "FenceRail", railSize, mid + Vector3.new(0, 2.2, 0), white, nil, true)
+			end
+			local gap = 8
+			picketLine(base + Vector3.new(-hx, 0, hz), base + Vector3.new(hx, 0, hz))
+			picketLine(base + Vector3.new(-hx, 0, -hz), base + Vector3.new(-hx, 0, hz))
+			picketLine(base + Vector3.new(hx, 0, -hz), base + Vector3.new(hx, 0, hz))
+			picketLine(base + Vector3.new(-hx, 0, -hz), base + Vector3.new(-gap / 2, 0, -hz))
+			picketLine(base + Vector3.new(gap / 2, 0, -hz), base + Vector3.new(hx, 0, -hz))
+			-- Portão: dois pilares e uma viga com a placa do dono em cima
+			local wood = Color3.fromHex("#8D6E63")
+			for _, side in { -1, 1 } do
+				cube(
+					pen,
+					"GatePost",
+					Vector3.new(1.4, 9, 1.4),
+					base + Vector3.new(side * (gap / 2 + 0.7), 4.5, -hz),
+					wood,
+					nil,
+					true
+				)
+				cube(
+					pen,
+					"GateCap",
+					Vector3.new(1.8, 0.6, 1.8),
+					base + Vector3.new(side * (gap / 2 + 0.7), 9.3, -hz),
+					Color3.fromHex("#5D4037")
+				)
+			end
+			cube(
+				pen,
+				"GateBeam",
+				Vector3.new(gap + 4, 1, 1.2),
+				base + Vector3.new(0, 8.2, -hz),
+				Color3.fromHex("#5D4037")
+			)
+			-- Celeiro vermelho de blocos (fundo, à esquerda)
+			local red, trim = Color3.fromHex("#D84343"), Color3.fromHex("#FFFFFF")
+			local barn = base + Vector3.new(-hx + 7, 0, hz - 5)
+			cube(pen, "Barn", Vector3.new(10, 6, 7), barn + Vector3.new(0, 3.3, 0), red, nil, true)
+			cube(
+				pen,
+				"BarnDoor",
+				Vector3.new(4, 4.4, 0.3),
+				barn + Vector3.new(0, 2.5, -3.6),
+				Color3.fromHex("#8E2C2C")
+			)
+			cube(pen, "BarnTrim", Vector3.new(4.4, 0.5, 0.4), barn + Vector3.new(0, 4.8, -3.6), trim)
+			for i = 0, 3 do
+				local w = 11 - i * 2.6
+				cube(
+					pen,
+					"BarnRoof",
+					Vector3.new(w, 1, 8),
+					barn + Vector3.new(0, 6.8 + i, 0),
+					if i % 2 == 0 then Color3.fromHex("#5D4037") else Color3.fromHex("#6D4C41")
+				)
+			end
+			-- Laguinho com borda de pedra (fundo, à direita)
+			local pond = base + Vector3.new(hx - 7, 0, hz - 5)
+			cube(
+				pen,
+				"PondRim",
+				Vector3.new(9, 0.8, 7),
+				pond + Vector3.new(0, 0.4, 0),
+				Color3.fromHex("#BDBDBD")
+			)
+			cube(
+				pen,
+				"Pond",
+				Vector3.new(7, 0.85, 5),
+				pond + Vector3.new(0, 0.45, 0),
+				Color3.fromHex("#4FC3F7"),
+				Enum.Material.Glass
+			)
+			cube(
+				pen,
+				"LilyPad",
+				Vector3.new(1.4, 0.1, 1.4),
+				pond + Vector3.new(1.5, 0.9, 0.5),
+				Color3.fromHex("#66BB6A")
+			)
+			-- Fardos de feno e florzinhas
+			for i, offset in { Vector3.new(-6, 0, 0), Vector3.new(-3.5, 0, 0) } do
+				cube(
+					pen,
+					"Hay",
+					Vector3.new(2.4, 2, 2.4),
+					barn + offset + Vector3.new(14, 1.2, 0),
+					if i == 1 then Color3.fromHex("#F2C94C") else Color3.fromHex("#E8B93A")
+				)
+			end
+			local flowerColors = { "#FF8FC0", "#FFD54F", "#FFFFFF", "#B388FF" }
+			for i = 1, 6 do
+				local fx = x - hx + 2 + ((i * 7.3) % (PEN_SIZE.X - 4))
+				cube(
+					pen,
+					"Flower",
+					Vector3.new(0.8, 0.8, 0.8),
+					Vector3.new(fx, GROUND_Y + 0.6, z - hz + 1.5),
+					Color3.fromHex(flowerColors[(i % #flowerColors) + 1])
+				)
+			end
+			-- Placa com dono e vagas (texto escrito pelo PenService) + prompt de expandir
+			local sign = make({
+				Name = "PenSign",
+				Size = Vector3.new(12, 4.4, 0.6),
+				CFrame = CFrame.new(x, GROUND_Y + 11.3, z - hz),
+				Color = Color3.fromHex("#6D4C41"),
+				Parent = pen,
+			})
+			cube(
+				pen,
+				"PenSignBorder",
+				Vector3.new(12.8, 5.2, 0.4),
+				Vector3.new(x, GROUND_Y + 11.3, z - hz + 0.3),
+				Color3.fromHex("#FFC93C")
+			)
+			surfaceLabel(sign, Enum.NormalId.Front, "🏡", Color3.new(1, 1, 1), "PenSignGui")
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.Name = "ExpandPrompt"
+			prompt.ActionText = "Expand"
+			prompt.ObjectText = "Pen"
+			prompt.HoldDuration = 0.3
+			prompt.MaxActivationDistance = 18
+			prompt.RequiresLineOfSight = false
+			prompt.Enabled = false
+			prompt.Parent = sign
+			table.insert(penFolders, pen)
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- Praça: lojas, placar, spawn
+---------------------------------------------------------------------
+
+local function buildStand(
+	parent: Instance,
+	name: string,
+	position: Vector3,
+	facing: Vector3,
+	stripe: Color3,
+	signText: string,
+	promptName: string
+)
+	local stand = Instance.new("Model")
+	stand.Name = name
+	stand.Parent = parent
+	local frame = CFrame.lookAt(position, position + facing)
+	local counter = make({
+		Name = "Counter",
+		Size = Vector3.new(12, 3.4, 4),
+		CFrame = frame * CFrame.new(0, 1.7 + GROUND_Y, 0),
+		Color = Color3.fromHex("#A1887F"),
+		Material = Enum.Material.WoodPlanks,
+		Parent = stand,
+	})
+	for _, dx in { -5.5, 5.5 } do
+		for _, dz in { -1.5, 1.5 } do
+			local p = (frame * CFrame.new(dx, 0, dz)).Position
+			vCylinder(
+				stand,
+				"Pole",
+				0.5,
+				9,
+				Vector3.new(p.X, GROUND_Y, p.Z),
+				Color3.fromHex("#6D4C41"),
+				Enum.Material.Wood
+			)
+		end
+	end
+	for i = 0, 5 do
+		make({
+			Name = "Awning",
+			Size = Vector3.new(2, 0.4, 6),
+			CFrame = frame * CFrame.new(-5 + i * 2, 9.4, -0.6) * CFrame.Angles(math.rad(-12), 0, 0),
+			Color = if i % 2 == 0 then stripe else Color3.new(1, 1, 1),
+			Parent = stand,
+		})
+	end
+	local sign = make({
+		Name = "StandSign",
+		Size = Vector3.new(10, 3, 0.6),
+		CFrame = frame * CFrame.new(0, 11.2, -1.8),
+		Color = stripe,
+		Parent = stand,
+	})
+	surfaceLabel(sign, Enum.NormalId.Front, signText, Color3.new(1, 1, 1), "StandSignGui")
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = promptName
+	prompt.ActionText = signText
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = counter
+	return stand
+end
+
+local function buildPlaza(map: Instance)
+	local plaza = folder("Plaza", map)
+	make({
+		Name = "PlazaFloor",
+		Size = Vector3.new(140, 1, 76),
+		CFrame = CFrame.new(0, GROUND_Y - 0.4, 20),
+		Color = Color3.fromHex("#F5EBDD"),
+		Material = Enum.Material.Pavement,
+		Parent = plaza,
+	})
+	make({
+		Name = "PlazaRim",
+		Size = Vector3.new(144, 0.8, 80),
+		CFrame = CFrame.new(0, GROUND_Y - 0.5, 20),
+		Color = Color3.fromHex("#FF6FB5"),
+		Parent = plaza,
+	})
+	-- Caminho até os cercados
+	make({
+		Name = "PenPath",
+		Size = Vector3.new(400, 1, 10),
+		CFrame = CFrame.new(0, GROUND_Y - 0.42, 116),
+		Color = Color3.fromHex("#E0C9A6"),
+		Material = Enum.Material.Cobblestone,
+		Parent = plaza,
+	})
+	make({
+		Name = "PenPath",
+		Size = Vector3.new(12, 1, 60),
+		CFrame = CFrame.new(0, GROUND_Y - 0.41, 82),
+		Color = Color3.fromHex("#E0C9A6"),
+		Material = Enum.Material.Cobblestone,
+		Parent = plaza,
+	})
+
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "SpawnLocation"
+	spawn.Size = Vector3.new(10, 1, 10)
+	spawn.CFrame = CFrame.new(0, GROUND_Y - 0.2, 30)
+	spawn.Anchored = true
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Color = Color3.fromHex("#6FD3FF")
+	spawn.Material = Enum.Material.SmoothPlastic
+	spawn.TopSurface = Enum.SurfaceType.Smooth
+	spawn.Parent = plaza
+
+	-- Lojas viradas para o centro da praça
+	buildStand(
+		plaza,
+		"FruitStand",
+		Vector3.new(-36, 0, 14),
+		Vector3.new(1, 0, 0),
+		Color3.fromHex("#E53935"),
+		"🍎",
+		"FruitStandPrompt"
+	)
+	buildStand(
+		plaza,
+		"RodStand",
+		Vector3.new(36, 0, 14),
+		Vector3.new(-1, 0, 0),
+		Color3.fromHex("#1E88E5"),
+		"🎣",
+		"RodStandPrompt"
+	)
+	-- Varas expostas na loja
+	local rodColors = { "#D7B98E", "#4FC3F7", "#37474F", "#FFC107", "#E040FB", "#FFF8E1" }
+	for i, hex in rodColors do
+		make({
+			Name = "DisplayRod",
+			Size = Vector3.new(0.25, 7, 0.25),
+			CFrame = CFrame.new(38.5, GROUND_Y + 4.5, 14 - 6 + i * 1.7) * CFrame.Angles(0, 0, math.rad(12)),
+			Color = Color3.fromHex(hex),
+			Material = if i >= 5 then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			Parent = plaza,
+		})
+	end
+	local fruitColors = { "#E53935", "#FDD835", "#7B1FA2", "#43A047", "#EC407A", "#FFC107" }
+	for i, hex in fruitColors do
+		make({
+			Name = "DisplayFruit",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * 1.2,
+			CFrame = CFrame.new(-36, GROUND_Y + 4, 14 - 5.6 + i * 1.6),
+			Color = Color3.fromHex(hex),
+			CanCollide = false,
+			Parent = plaza,
+		})
+	end
+
+	-- Placar global de frente para a praça
+	local boardPos = Vector3.new(0, 12, 60)
+	local board = make({
+		Name = "LeaderboardBoard",
+		Size = Vector3.new(16, 18, 1),
+		CFrame = CFrame.lookAt(boardPos, boardPos + Vector3.new(0, 0, -1)),
+		Color = Color3.fromHex("#1E1B2E"),
+		Parent = plaza,
+	})
+	for _, side in { -1, 1 } do
+		vCylinder(plaza, "BoardPost", 0.8, 12, Vector3.new(side * 7, 0, 60), Color3.fromHex("#FFD54F"))
+	end
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "LeaderboardGui"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 30
+	gui.LightInfluence = 0
+	gui.Parent = board
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0.01, 0)
+	layout.Parent = gui
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.LayoutOrder = 0
+	title.BackgroundTransparency = 1
+	title.Size = UDim2.fromScale(1, 0.12)
+	title.Font = Enum.Font.FredokaOne
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromHex("#FFD54F")
+	title.Text = "🏆"
+	title.Parent = gui
+	for i = 1, 10 do
+		local row = Instance.new("TextLabel")
+		row.Name = "Row" .. i
+		row.LayoutOrder = i
+		row.BackgroundTransparency = if i % 2 == 0 then 1 else 0.85
+		row.BackgroundColor3 = Color3.new(1, 1, 1)
+		row.Size = UDim2.fromScale(1, 0.075)
+		row.Font = Enum.Font.GothamBold
+		row.TextScaled = true
+		row.TextXAlignment = Enum.TextXAlignment.Left
+		row.TextColor3 = if i == 1
+			then Color3.fromHex("#FFD54F")
+			elseif i == 2 then Color3.fromHex("#E0E0E0")
+			elseif i == 3 then Color3.fromHex("#FFAB91")
+			else Color3.new(1, 1, 1)
+		row.Text = ""
+		row.Parent = gui
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft = UDim.new(0.04, 0)
+		padding.Parent = row
+	end
+	local loading = Instance.new("TextLabel")
+	loading.Name = "Loading"
+	loading.LayoutOrder = 11
+	loading.BackgroundTransparency = 1
+	loading.Size = UDim2.fromScale(1, 0.08)
+	loading.Font = Enum.Font.GothamBold
+	loading.TextScaled = true
+	loading.TextColor3 = Color3.fromHex("#B0B0B0")
+	loading.Text = "…"
+	loading.Parent = gui
+	leaderboardGui = gui
+
+	-- Árvores e lanternas
+	local rng = Random.new(42)
+	for _, pos in
+		{
+			Vector3.new(-62, GROUND_Y, -10),
+			Vector3.new(62, GROUND_Y, -10),
+			Vector3.new(-62, GROUND_Y, 52),
+			Vector3.new(62, GROUND_Y, 52),
+			Vector3.new(-210, GROUND_Y, 116),
+			Vector3.new(210, GROUND_Y, 116),
+			Vector3.new(-120, GROUND_Y, 60),
+			Vector3.new(120, GROUND_Y, 60),
+		}
+	do
+		cherryTree(plaza, pos, rng)
+	end
+	for _, x in { -50, -20, 20, 50 } do
+		lantern(plaza, Vector3.new(x, GROUND_Y, -14))
+	end
+end
+
+---------------------------------------------------------------------
+-- Muralha de pedra em volta da ilha (laterais e fundo), com ameias e torres
+---------------------------------------------------------------------
+
+local WALL_H = 16
+local WALL_T = 4
+
+local function wallSegment(parent: Instance, from: Vector3, to: Vector3)
+	local dir = (to - from).Unit
+	local length = (to - from).Magnitude
+	local alongX = math.abs(dir.X) > 0.5
+	local mid = (from + to) / 2
+	local function sized(along: number, height: number, thick: number): Vector3
+		return if alongX then Vector3.new(along, height, thick) else Vector3.new(thick, height, along)
+	end
+	local stone = Color3.fromHex("#A7A9AC")
+	local dark = Color3.fromHex("#8C8F93")
+	-- Corpo da muralha em fiadas alternadas (cara de blocos de pedra)
+	local courses = 4
+	for i = 0, courses - 1 do
+		local h = WALL_H / courses
+		make({
+			Name = "Wall",
+			Size = sized(length, h, WALL_T),
+			CFrame = CFrame.new(mid + Vector3.new(0, GROUND_Y + h * (i + 0.5), 0)),
+			Color = if i % 2 == 0 then stone else dark,
+			CanQuery = false,
+			Parent = parent,
+		})
+	end
+	-- Blocos salientes aleatórios para quebrar a parede lisa
+	local rng = Random.new(math.floor(from.X * 3 + from.Z * 7))
+	for _ = 1, math.floor(length / 6) do
+		local t = rng:NextNumber(-0.5, 0.5) * length
+		local offset = dir * t + Vector3.new(0, GROUND_Y + rng:NextInteger(1, 7) * 2, 0)
+		local outward = if alongX then Vector3.new(0, 0, 1) else Vector3.new(1, 0, 0)
+		for _, s in { -1, 1 } do
+			cube(
+				parent,
+				"WallStone",
+				sized(3, 2, 0.6),
+				mid + offset + outward * s * (WALL_T / 2 + 0.2),
+				Color3.fromHex("#B8BABD")
+			)
+		end
+	end
+	-- Passarela e ameias no topo
+	make({
+		Name = "WallTop",
+		Size = sized(length, 1, WALL_T + 1.2),
+		CFrame = CFrame.new(mid + Vector3.new(0, GROUND_Y + WALL_H + 0.5, 0)),
+		Color = Color3.fromHex("#7E8185"),
+		CanQuery = false,
+		Parent = parent,
+	})
+	local count = math.floor(length / 5)
+	for i = 0, count - 1 do
+		local p = from + dir * ((i + 0.5) * length / count)
+		for _, s in { -1, 1 } do
+			local outward = if alongX then Vector3.new(0, 0, 1) else Vector3.new(1, 0, 0)
+			cube(
+				parent,
+				"Merlon",
+				sized(2.5, 2.4, 1.2),
+				p + outward * s * (WALL_T / 2) + Vector3.new(0, GROUND_Y + WALL_H + 2.2, 0),
+				if i % 2 == 0 then stone else dark
+			)
+		end
+	end
+end
+
+local BANNER_COLORS = { "#E53935", "#1E88E5", "#43A047", "#FDD835", "#8E24AA", "#FB8C00" }
+
+local function wallTower(parent: Instance, position: Vector3, index: number)
+	local size = 12
+	local height = WALL_H + 10
+	local stone = Color3.fromHex("#9A9DA1")
+	for i = 0, 4 do
+		local h = height / 5
+		cube(
+			parent,
+			"Tower",
+			Vector3.new(size, h, size),
+			position + Vector3.new(0, GROUND_Y + h * (i + 0.5), 0),
+			if i % 2 == 0 then stone else Color3.fromHex("#86898D"),
+			nil,
+			true
+		)
+	end
+	cube(
+		parent,
+		"TowerTop",
+		Vector3.new(size + 2, 1.2, size + 2),
+		position + Vector3.new(0, GROUND_Y + height + 0.6, 0),
+		Color3.fromHex("#7E8185")
+	)
+	for i = 0, 3 do
+		for _, corner in
+			{ Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) }
+		do
+			local edge = corner * (size / 2)
+			local along = if i < 2
+				then Vector3.new(corner.X * (i * 3.5), 0, 0)
+				else Vector3.new(0, 0, corner.Z * ((i - 2) * 3.5))
+			cube(
+				parent,
+				"TowerMerlon",
+				Vector3.new(2.2, 2.6, 2.2),
+				position + edge - along + Vector3.new(0, GROUND_Y + height + 2.5, 0),
+				stone
+			)
+		end
+	end
+	-- Janela acesa, tocha e bandeira colorida
+	cube(
+		parent,
+		"TowerWindow",
+		Vector3.new(size + 0.2, 3, 2),
+		position + Vector3.new(0, GROUND_Y + height * 0.65, 0),
+		Color3.fromHex("#FFCA6B"),
+		Enum.Material.Neon
+	)
+	cube(
+		parent,
+		"TowerWindow",
+		Vector3.new(2, 3, size + 0.2),
+		position + Vector3.new(0, GROUND_Y + height * 0.65, 0),
+		Color3.fromHex("#FFCA6B"),
+		Enum.Material.Neon
+	)
+	cube(
+		parent,
+		"BannerPole",
+		Vector3.new(0.6, 10, 0.6),
+		position + Vector3.new(0, GROUND_Y + height + 6, 0),
+		Color3.fromHex("#5D4037")
+	)
+	cube(
+		parent,
+		"Banner",
+		Vector3.new(0.3, 3.6, 5.5),
+		position + Vector3.new(0, GROUND_Y + height + 8.8, 2.9),
+		Color3.fromHex(BANNER_COLORS[(index - 1) % #BANNER_COLORS + 1])
+	)
+	local torch = cube(
+		parent,
+		"Torch",
+		Vector3.new(1.4, 1.4, 1.4),
+		position + Vector3.new(0, GROUND_Y + height + 1.9, 0),
+		Color3.fromHex("#FF9100"),
+		Enum.Material.Neon
+	)
+	pointLight(torch, Color3.fromHex("#FFB74D"), 30, 1.6)
+end
+
+local function buildWall(map: Instance)
+	local wall = folder("Wall", map)
+	local inset = ISLAND_HALF - WALL_T / 2
+	local backZ = ISLAND_BACK_Z - WALL_T / 2
+	local frontZ = Zones.ShoreZ + 6 -- termina na praia
+	-- Laterais e fundo
+	for _, side in { -1, 1 } do
+		wallSegment(wall, Vector3.new(side * inset, 0, frontZ), Vector3.new(side * inset, 0, backZ))
+	end
+	wallSegment(wall, Vector3.new(-inset, 0, backZ), Vector3.new(inset, 0, backZ))
+	-- Torres nos cantos, no meio de cada lado e na ponta da praia
+	local towers = {
+		Vector3.new(-inset, 0, backZ),
+		Vector3.new(inset, 0, backZ),
+		Vector3.new(0, 0, backZ),
+		Vector3.new(-inset, 0, frontZ),
+		Vector3.new(inset, 0, frontZ),
+		Vector3.new(-inset, 0, (frontZ + backZ) / 2),
+		Vector3.new(inset, 0, (frontZ + backZ) / 2),
+		Vector3.new(-inset / 2, 0, backZ),
+		Vector3.new(inset / 2, 0, backZ),
+	}
+	for i, position in towers do
+		wallTower(wall, position, i)
+	end
+end
+
+local function buildLighting()
+	Lighting.ClockTime = 15
+	Lighting.Brightness = 2.6
+	Lighting.OutdoorAmbient = Color3.fromRGB(150, 145, 170)
+	Lighting.Ambient = Color3.fromRGB(90, 85, 110)
+	Lighting.EnvironmentDiffuseScale = 0.5
+	Lighting.EnvironmentSpecularScale = 0.6
+	for _, child in Lighting:GetChildren() do
+		if child:IsA("Atmosphere") or child:IsA("BloomEffect") or child:IsA("ColorCorrectionEffect") then
+			child:Destroy()
+		end
+	end
+	local atmosphere = Instance.new("Atmosphere")
+	atmosphere.Density = 0.28
+	atmosphere.Offset = 0.15
+	atmosphere.Color = Color3.fromRGB(230, 225, 255)
+	atmosphere.Decay = Color3.fromRGB(150, 180, 230)
+	atmosphere.Glare = 0.3
+	atmosphere.Haze = 1.2
+	atmosphere.Parent = Lighting
+	local bloom = Instance.new("BloomEffect")
+	bloom.Intensity = 0.5
+	bloom.Size = 24
+	bloom.Threshold = 1.6
+	bloom.Parent = Lighting
+	local color = Instance.new("ColorCorrectionEffect")
+	color.Saturation = 0.18
+	color.Contrast = 0.05
+	color.TintColor = Color3.fromRGB(255, 250, 252)
+	color.Parent = Lighting
+end
+
+local function buildMap(): Instance
+	local map = Instance.new("Model")
+	map.Name = "Map"
+
+	local minZ, maxZ = -30, 220
+	local ground = folder("Island", map)
+	-- Chão de blocos de grama (dois tons em xadrez com variação), como um mundo voxel
+	local tile = 10
+	local greens = { Color3.fromHex("#8BD46E"), Color3.fromHex("#82CC66"), Color3.fromHex("#93DA76") }
+	local rng = Random.new(7)
+	for x = -ISLAND_HALF + tile / 2, ISLAND_HALF - tile / 2, tile do
+		for z = minZ + tile / 2, maxZ + tile / 2, tile do
+			local index = ((math.floor(x / tile) + math.floor(z / tile)) % 2) + 1
+			if rng:NextNumber() < 0.15 then
+				index = 3
+			end
+			make({
+				Name = "Grass",
+				Size = Vector3.new(tile, 2, tile),
+				CFrame = CFrame.new(x, GROUND_Y - 1, z),
+				Color = greens[index],
+				Material = Enum.Material.SmoothPlastic,
+				Parent = ground,
+			})
+		end
+	end
+	-- Penhascos em degraus nas laterais e atrás da ilha (terra + pedra descendo até o mar)
+	local dirt = Color3.fromHex("#8D6E63")
+	local stone = Color3.fromHex("#9E9E9E")
+	local cliffDepth = 14
+	local function cliff(size: Vector3, position: Vector3, color: Color3)
+		make({
+			Name = "Cliff",
+			Size = size,
+			CFrame = CFrame.new(position),
+			Color = color,
+			Material = Enum.Material.SmoothPlastic,
+			CanQuery = false,
+			Parent = ground,
+		})
+	end
+	local islandLength = maxZ + tile - Zones.ShoreZ
+	local centerZ = (maxZ + tile + Zones.ShoreZ) / 2
+	for _, side in { -1, 1 } do
+		cliff(
+			Vector3.new(4, cliffDepth, islandLength),
+			Vector3.new(side * (ISLAND_HALF + 2), GROUND_Y - cliffDepth / 2, centerZ),
+			dirt
+		)
+		cliff(
+			Vector3.new(6, cliffDepth - 4, islandLength),
+			Vector3.new(side * (ISLAND_HALF + 7), GROUND_Y - 4 - (cliffDepth - 4) / 2, centerZ),
+			stone
+		)
+	end
+	cliff(
+		Vector3.new(ISLAND_HALF * 2 + 8, cliffDepth, 4),
+		Vector3.new(0, GROUND_Y - cliffDepth / 2, maxZ + tile + 2),
+		dirt
+	)
+	cliff(
+		Vector3.new(ISLAND_HALF * 2 + 20, cliffDepth - 4, 6),
+		Vector3.new(0, GROUND_Y - 4 - (cliffDepth - 4) / 2, maxZ + tile + 7),
+		stone
+	)
+	-- (o mar em volta da ilha é água do Terrain, criada em buildSea)
+	buildWall(map)
+	local edges = folder("Edges", map)
+	invisibleWall(
+		edges,
+		Vector3.new(2, 160, maxZ - Zones.ShoreZ),
+		Vector3.new(-260, 80, (maxZ + Zones.ShoreZ) / 2)
+	)
+	invisibleWall(
+		edges,
+		Vector3.new(2, 160, maxZ - Zones.ShoreZ),
+		Vector3.new(260, 80, (maxZ + Zones.ShoreZ) / 2)
+	)
+	invisibleWall(edges, Vector3.new(520, 160, 2), Vector3.new(0, 80, maxZ))
+
+	buildPlaza(map)
+	buildPens(map)
+	buildBeachAndDocks(map)
+	buildSea(map)
+	return map
+end
+
+function MapService:GetCastSpots(): { Vector3 }
+	return castSpots
+end
+
+function MapService:GetPens(): { Model }
+	return penFolders
+end
+
+function MapService:GetEventPosition(): Vector3
+	return Zones.seaPoint(0, Zones.EventDistance)
+end
+
+function MapService:GetLeaderboardGui(): SurfaceGui?
+	return leaderboardGui
+end
+
+function MapService:Init()
+	local baseplate = Workspace:FindFirstChild("Baseplate")
+	if baseplate then
+		baseplate:Destroy()
+	end
+	-- Sempre gera o mapa novo (o layout depende do código)
+	local existing = Workspace:FindFirstChild("Map")
+	if existing then
+		existing:Destroy()
+	end
+	local map = buildMap()
+	map.Parent = Workspace
+	buildLighting()
+	for _, name in { "Eggs", "Projectiles", "Followers" } do
+		if not Workspace:FindFirstChild(name) then
+			folder(name, Workspace)
+		end
+	end
+end
+
+return MapService

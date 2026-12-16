@@ -1,0 +1,14 @@
+# Builds do Rojo (gerados a partir de src/)
+*.rbxl
+*.rbxlx
+*.rbxm
+*.rbxmx
+
+# Configuração local de ferramentas (caminhos da máquina, skills, permissões)
+.claude/
+.mcp.json
+
+# Saídas de ferramentas
+graphify-out/
+__pycache__/
+*.pyc

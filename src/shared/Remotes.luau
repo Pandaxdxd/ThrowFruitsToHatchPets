@@ -1,0 +1,80 @@
+--!strict
+-- Cria (servidor) ou espera (cliente) a pasta ReplicatedStorage.Remotes e retorna as referências.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local EVENT_NAMES = {
+	"ReelResult", -- C→S sessionId, success (também usado para recolher a isca)
+	"Hooked", -- S→C { sessionId, eggId, zoneId, fruitId } quando o ovo morde
+	"FishingState", -- S→C (todos) player, state ("cast"/"hooked"/"ended"), { fruitId, origin, target, flightTime }
+	"HatchResult", -- S→C { characterId, uid, rarity, isNew, autoSold, soldFor, eggZoneId }
+	"DataUpdated", -- S→C path, value (ou dados completos no join)
+	"Notify", -- S→C { key, args, kind }
+	"ServerAnnounce", -- S→C (todos) { key, args, rarity? }
+}
+
+local FUNCTION_NAMES = {
+	"CastBait", -- clickServerTime → { ok, sessionId, hasEgg, meter, distance, luck, zoneId }
+	"BuyBait", -- fruitId: compra única, já equipa
+	"SelectFruit", -- fruitId: equipa uma isca já comprada
+	"BuyRod", -- rodId: compra e equipa
+	"EquipRod", -- rodId
+	"UpgradeRod", -- melhora a vara equipada
+	"BuyUpgrade",
+	"Equip",
+	"Unequip",
+	"EquipBest",
+	"Sell",
+	"SellBulk",
+	"ToggleLock",
+	"Rebirth",
+	"SetSetting",
+	"DevSimulatePurchase", -- só funciona no Studio (DevMode) para itens com ID 0
+	"AdminAction", -- action, arg: painel de admin (o servidor confere a permissão)
+}
+
+local Events: { [string]: RemoteEvent } = {}
+local Functions: { [string]: RemoteFunction } = {}
+
+if RunService:IsServer() then
+	local folder = ReplicatedStorage:FindFirstChild("Remotes")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "Remotes"
+		folder.Parent = ReplicatedStorage
+	end
+	for _, name in EVENT_NAMES do
+		local remote = folder:FindFirstChild(name) :: RemoteEvent?
+		if not remote then
+			local created = Instance.new("RemoteEvent")
+			created.Name = name
+			created.Parent = folder
+			remote = created
+		end
+		Events[name] = remote :: RemoteEvent
+	end
+	for _, name in FUNCTION_NAMES do
+		local remote = folder:FindFirstChild(name) :: RemoteFunction?
+		if not remote then
+			local created = Instance.new("RemoteFunction")
+			created.Name = name
+			created.Parent = folder
+			remote = created
+		end
+		Functions[name] = remote :: RemoteFunction
+	end
+else
+	local folder = ReplicatedStorage:WaitForChild("Remotes")
+	for _, name in EVENT_NAMES do
+		Events[name] = folder:WaitForChild(name) :: RemoteEvent
+	end
+	for _, name in FUNCTION_NAMES do
+		Functions[name] = folder:WaitForChild(name) :: RemoteFunction
+	end
+end
+
+return {
+	Events = Events,
+	Functions = Functions,
+}

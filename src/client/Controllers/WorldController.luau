@@ -1,0 +1,203 @@
+--!strict
+-- Textos do mundo no idioma do jogador (lojas, placas das áreas do mar, nomes dos ovos, placar, cercados)
+-- e os prompts das lojas (iscas e varas) que abrem as janelas.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Format = require(Shared.Util.Format)
+local Localization = require(Shared.Localization)
+local Signal = require(Shared.Util.Signal)
+local Zones = require(Shared.Zones)
+
+local DataController = require(script.Parent.DataController)
+
+local WorldController = {
+	ShopRequested = Signal.new(),
+	RodsRequested = Signal.new(),
+}
+
+local T = Localization.T
+local player = Players.LocalPlayer
+
+local function setSignText(sign: Instance, text: string)
+	for _, gui in sign:GetChildren() do
+		if gui:IsA("SurfaceGui") then
+			local label = gui:FindFirstChild("Text") :: TextLabel?
+			if label then
+				label.Text = text
+			end
+		end
+	end
+end
+
+local function power(): number
+	return tonumber(player:GetAttribute("Power")) or 100
+end
+
+local function localizeEgg(egg: Instance)
+	if not egg:IsA("Model") then
+		return
+	end
+	local key = egg:GetAttribute("EggNameKey")
+	local shell = egg.PrimaryPart or egg:FindFirstChild("Shell")
+	local info = shell and shell:FindFirstChild("Info")
+	local label = info and info:FindFirstChild("EggName") :: TextLabel?
+	if label and typeof(key) == "string" then
+		local zone = Zones.get(tostring(egg:GetAttribute("ZoneId")))
+		local tooFar = zone ~= nil and not egg:GetAttribute("IsEvent") and zone.MinDistance > power()
+		label.Text = (if tooFar then "💪 " .. zone.MinDistance .. " " else "") .. T(key)
+	end
+end
+
+local function refreshEggs()
+	local eggs = Workspace:FindFirstChild("Eggs")
+	if eggs then
+		for _, egg in eggs:GetChildren() do
+			localizeEgg(egg)
+		end
+	end
+end
+
+local function standPrompt(
+	stand: Instance?,
+	promptName: string,
+	actionKey: string,
+	objectKey: string,
+	signKey: string
+)
+	if not stand then
+		return
+	end
+	local counter = stand:FindFirstChild("Counter")
+	local prompt = counter and counter:FindFirstChild(promptName) :: ProximityPrompt?
+	if prompt then
+		prompt.ActionText = T(actionKey)
+		prompt.ObjectText = T(objectKey)
+	end
+	local sign = stand:FindFirstChild("StandSign")
+	if sign then
+		setSignText(sign, T(signKey))
+	end
+end
+
+local function refreshTexts()
+	local map = Workspace:FindFirstChild("Map")
+	if not map then
+		return
+	end
+	local plaza = map:FindFirstChild("Plaza")
+	if plaza then
+		standPrompt(
+			plaza:FindFirstChild("FruitStand"),
+			"FruitStandPrompt",
+			"Stand_Prompt",
+			"Stand_Object",
+			"Stand_Sign"
+		)
+		standPrompt(
+			plaza:FindFirstChild("RodStand"),
+			"RodStandPrompt",
+			"RodStand_Prompt",
+			"RodStand_Object",
+			"RodStand_Sign"
+		)
+		local board = plaza:FindFirstChild("LeaderboardBoard")
+		local gui = board and board:FindFirstChild("LeaderboardGui")
+		if gui then
+			local title = gui:FindFirstChild("Title") :: TextLabel?
+			local loading = gui:FindFirstChild("Loading") :: TextLabel?
+			if title then
+				title.Text = T("Leaderboard_Title")
+			end
+			if loading then
+				loading.Text = T("Leaderboard_Loading")
+			end
+		end
+	end
+	-- Placas das áreas no mar: nome + força necessária (vermelho se ainda não alcança)
+	local sea = map:FindFirstChild("Sea")
+	if sea then
+		for _, descendant in sea:GetDescendants() do
+			if descendant:IsA("SurfaceGui") then
+				local key = descendant:GetAttribute("ZoneNameKey")
+				local minDistance = descendant:GetAttribute("MinDistance")
+				local label = descendant:FindFirstChild("Text") :: TextLabel?
+				if typeof(key) == "string" and typeof(minDistance) == "number" and label then
+					label.Text = T("Sea_Sign", { T(key), minDistance })
+					label.TextColor3 = if minDistance > power()
+						then Color3.fromHex("#FF6B6B")
+						else Color3.fromHex("#B9FFB0")
+				end
+			end
+		end
+	end
+	-- Prompts de expandir cercado
+	local pens = map:FindFirstChild("Pens")
+	if pens then
+		for _, pen in pens:GetChildren() do
+			local sign = pen:FindFirstChild("PenSign")
+			local prompt = sign and sign:FindFirstChild("ExpandPrompt") :: ProximityPrompt?
+			local cost = pen:GetAttribute("ExpandCost")
+			if prompt and typeof(cost) == "number" then
+				prompt.ActionText = T("Pen_Prompt", { Format.short(cost) })
+				prompt.ObjectText = T("Pen_Object")
+				-- Só o dono vê o prompt de expandir
+				local owner = pen:GetAttribute("OwnerId")
+				prompt.Enabled = owner == player.UserId and cost > 0
+			end
+		end
+	end
+	refreshEggs()
+end
+
+function WorldController:RefreshTexts()
+	refreshTexts()
+end
+
+local function connectPrompt(stand: Instance, promptName: string, signal: any)
+	local counter = stand:WaitForChild("Counter")
+	local prompt = counter:WaitForChild(promptName) :: ProximityPrompt
+	prompt.Triggered:Connect(function()
+		signal:Fire()
+	end)
+end
+
+function WorldController:Start()
+	local map = Workspace:WaitForChild("Map")
+	DataController:WaitForData()
+	refreshTexts()
+
+	DataController.LanguageChanged:Connect(refreshTexts)
+	player:GetAttributeChangedSignal("Power"):Connect(refreshTexts)
+
+	local eggs = Workspace:WaitForChild("Eggs")
+	eggs.ChildAdded:Connect(function(child)
+		task.defer(localizeEgg, child)
+	end)
+
+	local plaza = map:WaitForChild("Plaza")
+	task.spawn(
+		connectPrompt,
+		plaza:WaitForChild("FruitStand"),
+		"FruitStandPrompt",
+		WorldController.ShopRequested
+	)
+	task.spawn(connectPrompt, plaza:WaitForChild("RodStand"), "RodStandPrompt", WorldController.RodsRequested)
+
+	-- Placas e prompts podem chegar depois (streaming); cercados mudam de dono
+	map.DescendantAdded:Connect(function(descendant)
+		if descendant:IsA("SurfaceGui") or descendant:IsA("ProximityPrompt") then
+			task.defer(refreshTexts)
+		end
+	end)
+	local pens = map:WaitForChild("Pens")
+	for _, pen in pens:GetChildren() do
+		pen:GetAttributeChangedSignal("ExpandCost"):Connect(refreshTexts)
+		pen:GetAttributeChangedSignal("OwnerId"):Connect(refreshTexts)
+	end
+end
+
+return WorldController
