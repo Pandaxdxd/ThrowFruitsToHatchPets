@@ -5,12 +5,12 @@ projeto aprovando tudo:
 
 | Quem | Papel | Cuida de |
 |---|---|---|
-| **Antigravity** | Frontend | Animações dos personagens e a interface (telas, HUD, estilo visual) |
-| **Claude Code** | Backend | Servidor, dados, regras do jogo, sorte/dados, economia, cinemáticas e a ligação entre a interface e o servidor |
+| **Antigravity** | Frontend | Animações, modelos (mapa, pets, frutas, varas), efeitos visuais do mundo e a interface (telas, HUD, estilo) |
+| **Claude Code** | Backend | Servidor, dados, regras do jogo, sorte/dados, economia, cinemáticas e a ligação de tudo isso com o que o frontend entrega |
 
 As duas IAs **não conversam diretamente**. O dono do projeto é a ponte: ele avisa uma quando a outra
 terminar algo. Por isso, cada entrega precisa estar **neste repositório, no formato combinado abaixo**, e
-com um resumo do que foi feito.
+com um resumo do que foi feito (seção 10).
 
 Leia o `README.md` para entender o jogo atual.
 
@@ -19,12 +19,13 @@ Leia o `README.md` para entender o jogo atual.
 ## 1. Ferramentas e regras gerais
 
 - **Rojo 7** sincroniza os arquivos com o Roblox Studio (`rojo serve`). Tudo é gerado por código: não crie
-  nada à mão no Studio que precise ficar no jogo.
+  nada à mão no Studio que precise ficar no jogo (exceção: modelos dos pets, seção 6).
 - **Luau** com `--!strict` no topo (use `--!nonstrict` só em arquivos de dados, como animações).
 - Antes de entregar: `stylua src` e `selene src` precisam passar **sem erros e sem avisos**.
-- Textos visíveis ao jogador **sempre** pela localização (seção 5), em **português e inglês**.
+- Textos visíveis ao jogador **sempre** pela localização (seção 8), em **português e inglês**.
 - Mapeamento: `src/shared` → `ReplicatedStorage.Shared`, `src/server` → `ServerScriptService.Server`,
-  `src/client` → `StarterPlayer.StarterPlayerScripts.Client`.
+  `src/client` → `StarterPlayer.StarterPlayerScripts.Client`. Arquivos fora dessas pastas **não chegam no
+  jogo** (não crie `ReplicatedStorage/Modules` nem outras pastas novas na raiz).
 - **Não copie** a aparência de outros jogos (layout, artes, nomes). Use referências só como inspiração
   geral. O estilo do jogo é LEGO/voxel com tema de praia e pesca; o estilo final da interface vem do Figma
   do dono.
@@ -32,34 +33,39 @@ Leia o `README.md` para entender o jogo atual.
 ## 2. Quem mexe em quê
 
 ### Antigravity (frontend) pode criar e editar
-- `src/shared/Animations/` — animações (seção 3).
-- `src/client/UI/` — telas, componentes visuais, ícones, tema (seção 4).
+- `src/shared/Animations/` — animações do personagem do jogador (seção 3).
+- `src/shared/Models/` — modelos por código: frutas, varas, peças do mapa (seção 4).
+- `src/client/Visual/` — efeitos visuais do mundo (mar, espuma, partículas) e o movimento dos pets
+  (seções 5 e 6).
+- `src/client/UI/` — telas, componentes visuais, ícones, tema (seção 7).
   - **Exceção:** `src/client/UI/HUD.luau` é compartilhado. Pode mudar o visual, mas não remova as chamadas
-    a controllers nem a lista `windows` (seção 4.3).
+    a controllers nem a lista `windows` (seção 7.3).
 - `src/shared/Localization.luau` — **só acrescentar** chaves novas de texto (PT e EN). Não apague nem
   renomeie chaves existentes.
-- `assets/` e `tools/blender/` — modelos e scripts de arte.
+- `assets/` e `tools/blender/` — arquivos e scripts de arte (pets voxel em `assets/characters`, seção 6).
 
 ### Antigravity **não** mexe em
 - `src/server/` (todo o servidor).
-- `src/client/Controllers/` (lógica do cliente: pescaria, cinemática, luneta, dados).
-- `src/shared/` fora de `Animations/` e das chaves novas em `Localization.luau` (`Config`, `Formulas`,
-  `Zones`, `Fruits`, `Dice`, `Remotes`, etc. são do backend).
+- `src/client/Controllers/` (lógica do cliente: pescaria, cinemática, luneta, cercado).
+- `src/shared/` fora de `Animations/`, `Models/` e das chaves novas em `Localization.luau` (`Config`,
+  `Formulas`, `Zones`, `Fruits`, `Rods`, `Dice`, `Characters`, `Remotes`, `Factories`, etc. são do backend).
 - `default.project.json`, `rokit.toml`, `selene.toml`, `stylua.toml`.
 
+O mapa (`MapService`), a vara na mão (`FishingService`) e a fruta (`Fruits.luau`) continuam sendo montados
+pelo backend: o frontend entrega o **modelo novo** em `src/shared/Models/` e o backend troca o antigo pelo
+novo.
+
 Se precisar de algo dessas áreas (um dado novo, um botão que faz algo no servidor, um evento), **não
-implemente**: escreva o pedido no resumo da entrega (seção 7) para o Claude Code fazer.
+implemente**: escreva o pedido no resumo da entrega (seção 10) para o Claude Code fazer.
 
 ### Claude Code (backend)
-Cuida de todo o resto. Usa as animações e telas do frontend sem reescrevê-las; se precisar de mudança
-visual, pede ao frontend pelo dono.
+Cuida de todo o resto. Usa as animações, modelos, efeitos e telas do frontend sem reescrevê-los; se precisar
+de mudança visual, pede ao frontend pelo dono.
 
-## 3. Contrato das animações
+## 3. Contrato das animações (personagem do jogador)
 
 Cada animação é um ModuleScript em `src/shared/Animations/<Nome>.luau` que **monta uma KeyframeSequence por
 código**. Exemplo real: `src/shared/Animations/ArremessoPesca.luau`.
-
-O módulo precisa exportar:
 
 ```lua
 local MinhaAnimacao = {
@@ -77,11 +83,11 @@ return MinhaAnimacao
 ```
 
 Regras:
-- **Rig R15** (HumanoidRootPart → LowerTorso → UpperTorso/Head/braços/pernas). Use os nomes oficiais das
+- **Rig R15** (HumanoidRootPart → LowerTorso → UpperTorso/Head/braços/pernas), com os nomes oficiais das
   partes nos `Pose`.
 - Os nomes dos `KeyframeMarker` dentro da sequência e as chaves de `Markers` precisam ser **iguais**, com
   os mesmos tempos.
-- Não toque o som nem crie efeitos dentro da animação: o backend faz isso nos marcadores.
+- Não toque som nem crie efeitos dentro da animação: o backend faz isso nos marcadores.
 - A vara de pesca é uma ferramenta (`Tool`) segura pela `RightHand`. A pegada normal aponta a vara para
   cima e para frente; durante a pescaria o backend gira a pegada. Se a sua animação precisa de outra
   pegada, diga no resumo (ex.: "a vara deve apontar para o mar no tempo 3,7").
@@ -90,13 +96,104 @@ Regras:
   coloca em `src/shared/Config.luau`.
 
 Animações que o backend já usa:
+
 | Arquivo | Onde | Marcadores usados |
 |---|---|---|
 | `ArremessoPesca.luau` | entrada (pega a vara e põe a isca) e lançamento | `ReadyTime`, `IscaNoAnzol`, `SoltarLinha` |
 
-## 4. Contrato da interface
+## 4. Contrato dos modelos (frutas, varas e peças do mapa)
 
-### 4.1 Peças prontas
+Modelos são **gerados por código** (versionados no git e sincronizados pelo Rojo), em
+`src/shared/Models/<Categoria>/<id>.luau`. Cada módulo exporta só:
+
+```lua
+local Modelo = {}
+
+-- Monta e devolve o Model (sem Parent). params é opcional (cores, tamanho, variação).
+function Modelo.build(params: { [string]: any }?): Model
+	-- cria as Parts, define model.PrimaryPart e o pivô
+end
+
+return Modelo
+```
+
+Regras gerais:
+- Estilo **LEGO/voxel**: blocos (`Part`), material `Plastic` com pinos em cima (`TopSurface = Studs`) ou
+  `Neon` para brilhos. Sem MeshParts nem texturas externas, a menos que combinado com o dono.
+- Todas as partes `Anchored = false`, `CanCollide = false`, `CanQuery = false`, `CanTouch = false`,
+  `Massless = true`, soldadas (`WeldConstraint`) à `PrimaryPart`. O backend ancora ou solda onde precisar.
+- Orçamento de peças: fruta ≤ 12, vara ≤ 40, peça do mapa ≤ 150 (árvore, casa, poste…). O mapa já tem
+  dezenas de milhares de peças: economize.
+- O backend troca o modelo antigo pelo novo e mantém o antigo como reserva se o módulo não existir.
+
+| Categoria | Pasta / id | Pivô e orientação | Peças com nome obrigatório |
+|---|---|---|---|
+| **Fruta** | `Models/Fruits/<id da fruta>` (ex.: `apple`, `banana`; ids em `src/shared/Fruits.luau`) | Centro da fruta; ~1 stud de diâmetro (o backend escala) | `PrimaryPart` = corpo da fruta |
+| **Vara** | `Models/Rods/<id da vara>` (ex.: `wooden`, `fiberglass`; ids em `src/shared/Rods.luau`) | Cabo na origem, vara subindo no eixo **+Y** | `Handle` (o cabo, é a `PrimaryPart`); `Pole` (último gomo) com um `Attachment` chamado `RodTip` onde sai a linha |
+| **Mapa** | `Models/Map/<nome>` (ex.: `CherryTree`, `House`, `Lantern`, `Buoy`) | Centro da base no chão (y = 0), frente para **-Z** | — |
+
+Para trocar peças do mapa, combine antes com o dono **qual** peça e onde ela aparece; o backend ajusta o
+`MapService` para usar o modelo novo.
+
+## 5. Contrato dos efeitos visuais do mundo
+
+Efeitos que só aparecem no cliente (mar animado, espuma, partículas, brilhos) ficam em
+`src/client/Visual/<Nome>.luau`. O módulo **não roda nada sozinho**: o backend é quem chama.
+
+```lua
+local MeuEfeito = {}
+
+-- Cria o efeito e devolve um objeto com Destroy().
+function MeuEfeito.Create(params: { [string]: any }): { Destroy: () -> () }
+end
+
+return MeuEfeito
+```
+
+Regras:
+- **Orçamento de desempenho** (o jogo roda no celular): no máximo ~2.500 peças animadas ao mesmo tempo,
+  atualização a até 30 vezes por segundo, `workspace:BulkMoveTo` para mover várias peças e cor trocada só
+  quando muda (nunca em todas as peças a cada quadro).
+- Não mexa no Terrain, no `Workspace.Map` nem em nada do servidor. Se o efeito substitui algo do mapa (ex.:
+  a água do Terrain), descreva no resumo: o backend faz a troca e adapta a pesca (isca, splash, ovo).
+- Use `Zones.WaterLevel` (altura da água) e as cores de cada fase (`Zones.List[i].WaterColor`,
+  `ThemeColor`) quando fizer sentido. Pode **ler** módulos de `src/shared`, só não editar.
+- Exemplo: um mar voxel que acompanha a câmera, com ondas calmas e a cor da fase onde está.
+
+## 6. Contrato dos pets (modelos e movimento)
+
+**Modelos:** os pets são modelos voxel feitos no Blender (scripts em `tools/blender/`, arquivos `.glb` em
+`assets/characters/`). O dono importa no Studio para `ReplicatedStorage.CharacterModels.<id do pet>` (ids
+em `src/shared/Characters.luau`). Regras do modelo:
+- Um `Model` por pet, com o nome igual ao id, **virado para -Z**, pés embaixo.
+- Peças fixas (sem esqueleto): o jogo solda tudo numa peça raiz e redimensiona para a altura padrão. Para
+  manter o tamanho do próprio modelo (um sapo menor que um grou), use o atributo `KeepScale = true`.
+
+**Movimento:** como os pets não têm esqueleto, a "animação" é o corpo inteiro se mexendo (pulinho,
+balanço, inclinação, esmagar e esticar). Ela fica em `src/client/Visual/PetMotion.luau`:
+
+```lua
+local PetMotion = {}
+
+-- Deslocamento do pet neste quadro, relativo à posição dele no chão (só visual).
+-- state: { time: number, moving: boolean, speed: number, phase: number, rarity: string, characterId: string }
+function PetMotion.offset(state): CFrame
+end
+
+-- (opcional) esmagar/esticar: escala do modelo neste quadro (1 = normal)
+function PetMotion.scale(state): number
+end
+
+return PetMotion
+```
+
+O backend (`PenController`) chama isso para cada pet no cercado. Movimentos diferentes por pet podem usar
+`state.characterId` ou `state.rarity`. Se quiser **animação com esqueleto** (patas mexendo), avise no
+resumo: isso exige mudar o `CharacterFactory` (backend) e o formato do modelo.
+
+## 7. Contrato da interface
+
+### 7.1 Peças prontas
 - `src/client/UI/Theme.luau` — cores, fontes e utilitários (`corner`, `stroke`, `gradient`, `lighten`,
   `darken`, `press`). **O estilo novo do Figma deve entrar principalmente aqui**, para todas as telas
   mudarem juntas.
@@ -105,7 +202,7 @@ Animações que o backend já usa:
   **mantenha os nomes e os parâmetros** (outras telas e controllers usam).
 - `src/client/UI/PixelIcons.luau`, `src/client/UI/DiceIcons.luau` — ícones desenhados por código.
 
-### 4.2 Formato de uma janela
+### 7.2 Formato de uma janela
 Cada janela é um módulo em `src/client/UI/<Nome>Window.luau`:
 
 ```lua
@@ -123,7 +220,7 @@ end
 return MinhaWindow
 ```
 
-### 4.3 Dados e ações
+### 7.3 Dados e ações
 - **Ler dados do jogador:** `DataController:Get("Coins")`, `DataController:Get("Settings.Music")`,
   `DataController:OnChanged("Coins", fn)`, `DataController:HasPass("DoubleLuck")`.
 - **Pedir algo ao servidor:** só com `Components.Invoke("NomeDaFunção", ...)`, usando as funções que já
@@ -138,12 +235,12 @@ return MinhaWindow
   `src/client/Controllers/CastCinematicController.luau` (backend). Para mudar o visual delas, descreva o
   que quer no resumo e o backend aplica.
 
-### 4.4 Regras de layout
+### 7.4 Regras de layout
 - Use **escala** (`UDim2.fromScale`), `UIAspectRatioConstraint`, `UICorner`, `UIStroke`.
 - Teste em tela larga (16:9) e estreita (celular). O jogo é usado no PC, celular e console.
 - A hotbar nativa do Roblox fica embaixo (1 = vara, 2 = luneta): não cubra essa área.
 
-## 5. Textos (localização)
+## 8. Textos (localização)
 
 Em `src/shared/Localization.luau`, acrescente a mesma chave nas duas tabelas:
 
@@ -155,19 +252,21 @@ Strings["en-us"] = { ..., Minha_Titulo = "My Window", ... }
 Use no código com `Localization.T("Minha_Titulo")` ou com parâmetros `T("Chave", { valor })` e `{1}` no
 texto.
 
-## 6. Git
+## 9. Git
 
 - Cada IA trabalha na **sua branch**: frontend em `frontend/<assunto>`, backend em `backend/<assunto>`.
 - **Commit e merge só com aprovação do dono.** Não faça push para a `main` por conta própria.
 - Não edite o mesmo arquivo que a outra IA está editando. Em caso de dúvida, pergunte ao dono.
 
-## 7. Resumo de entrega (obrigatório)
+## 10. Resumo de entrega (obrigatório)
 
 Ao terminar uma tarefa, entregue ao dono um resumo curto com:
 1. **Arquivos criados/alterados.**
 2. **Animações:** nome, duração, marcadores e tempos, pose de espera (`ReadyTime`), e se a vara precisa de
    pegada especial.
-3. **Telas:** o que cada uma mostra e quais dados (`DataController`) e funções (`Components.Invoke`) usa.
-4. **Pedidos ao backend:** dados, funções de servidor ou efeitos que faltam.
-5. **Como testar no Studio.**
-6. Confirmação de que `stylua src` e `selene src` passaram.
+3. **Modelos e efeitos:** caminho de cada módulo, número de peças, e o que o backend precisa trocar ou ligar.
+4. **Telas:** o que cada uma mostra e quais dados (`DataController`) e funções (`Components.Invoke`) usa.
+5. **Pedidos ao backend:** dados, funções de servidor ou efeitos que faltam.
+6. **Como testar no Studio** (para módulos que o backend ainda não liga, um trecho de teste para a Command
+   Bar).
+7. Confirmação de que `stylua src` e `selene src` passaram.
