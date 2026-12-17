@@ -2449,6 +2449,67 @@ end
 -- Cercados dos jogadores
 ---------------------------------------------------------------------
 
+-- Placa do dono (texto escrito pelo PenService) + prompt de expandir, na peça PenSign do cercado
+local function penSignExtras(sign: BasePart)
+	surfaceLabel(sign, Enum.NormalId.Front, "🏡", Color3.new(1, 1, 1), "PenSignGui")
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "ExpandPrompt"
+	prompt.ActionText = "Expand"
+	prompt.ObjectText = "Pen"
+	prompt.HoldDuration = 0.3
+	prompt.MaxActivationDistance = 18
+	prompt.RequiresLineOfSight = false
+	prompt.Enabled = false
+	prompt.Parent = sign
+end
+
+-- Cercado do frontend (Shared.Models.Map.Pen): ancorado, sem soldas, colisão só nas peças com Collide
+local function buildModelPen(builder: any, index: number, x: number, z: number): Model?
+	local ok, model = pcall(builder.build)
+	if not ok or typeof(model) ~= "Instance" or not model:IsA("Model") then
+		warn("[MapService] Models.Map.Pen falhou, usando o cercado antigo:", model)
+		return nil
+	end
+	local floor = model:FindFirstChild("Floor")
+	local sign = model:FindFirstChild("PenSign")
+	if not (floor and floor:IsA("BasePart") and sign and sign:IsA("BasePart")) then
+		warn("[MapService] Models.Map.Pen sem Floor/PenSign, usando o cercado antigo")
+		model:Destroy()
+		return nil
+	end
+	model.Name = "Pen_" .. index
+	model:SetAttribute("PenIndex", index)
+	model.PrimaryPart = floor
+	model:PivotTo(CFrame.new(x, GROUND_Y, z))
+	for _, item in model:GetDescendants() do
+		if item:IsA("WeldConstraint") then
+			item:Destroy()
+		elseif item:IsA("BasePart") then
+			item.Anchored = true
+			item.Massless = false
+			item.CanCollide = item:GetAttribute("Collide") == true
+			item.CanQuery = item == floor or item == sign
+		end
+	end
+	penSignExtras(sign)
+	return model
+end
+
+local penModel: any = nil
+do
+	local models = Shared:FindFirstChild("Models")
+	local mapModels = models and models:FindFirstChild("Map")
+	local module = mapModels and mapModels:FindFirstChild("Pen")
+	if module and module:IsA("ModuleScript") then
+		local ok, result = pcall(require, module)
+		if ok then
+			penModel = result
+		else
+			warn("[MapService] Models.Map.Pen não carregou:", result)
+		end
+	end
+end
+
 local function buildPens(map: Instance)
 	local pens = folder("Pens", map)
 	local index = 0
@@ -2457,6 +2518,12 @@ local function buildPens(map: Instance)
 			index += 1
 			if index > PEN_COUNT then
 				break
+			end
+			local built = if penModel then buildModelPen(penModel, index, x, z) else nil
+			if built then
+				built.Parent = pens
+				table.insert(penFolders, built)
+				continue
 			end
 			local pen = Instance.new("Model")
 			pen.Name = "Pen_" .. index
@@ -2639,16 +2706,7 @@ local function buildPens(map: Instance)
 				Vector3.new(x, GROUND_Y + 11.3, z - hz + 0.3),
 				Color3.fromHex("#FFC93C")
 			)
-			surfaceLabel(sign, Enum.NormalId.Front, "🏡", Color3.new(1, 1, 1), "PenSignGui")
-			local prompt = Instance.new("ProximityPrompt")
-			prompt.Name = "ExpandPrompt"
-			prompt.ActionText = "Expand"
-			prompt.ObjectText = "Pen"
-			prompt.HoldDuration = 0.3
-			prompt.MaxActivationDistance = 18
-			prompt.RequiresLineOfSight = false
-			prompt.Enabled = false
-			prompt.Parent = sign
+			penSignExtras(sign)
 			table.insert(penFolders, pen)
 		end
 	end

@@ -25,7 +25,6 @@ local CharacterFactory = require(Shared.Factories.CharacterFactory)
 local ArremessoPesca = require(Shared.Animations.ArremessoPesca)
 local Characters = require(Shared.Characters)
 local Config = require(Shared.Config)
-local Dice = require(Shared.Dice)
 local EggFactory = require(Shared.Factories.EggFactory)
 local Format = require(Shared.Util.Format)
 local Formulas = require(Shared.Formulas)
@@ -36,7 +35,9 @@ local Zones = require(Shared.Zones)
 
 local DataController = require(script.Parent.DataController)
 local SoundController = require(script.Parent.SoundController)
-local DiceIcons = require(script.Parent.Parent.UI.DiceIcons)
+local AnimeCastVFX = require(script.Parent.Parent.Visual.AnimeCastVFX)
+local BaitFlightAndDiceVFX = require(script.Parent.Parent.Visual.BaitFlightAndDiceVFX)
+local HatchRevealVFX = require(script.Parent.Parent.Visual.HatchRevealVFX)
 
 local CastCinematicController = {}
 
@@ -44,8 +45,9 @@ local player = Players.LocalPlayer
 
 -- Animação "ArremessoPesca": a entrada vai até a pose pronta (isca no anzol); o lançamento continua dela
 -- até soltar a linha (marcador SoltarLinha).
-local ENTRY_SPEED = 1.3
-local CAST_SPEED = 1.5
+-- Velocidade original da animação (1 = como o frontend fez); o modo rápido dobra no lançamento
+local ENTRY_SPEED = 1
+local CAST_SPEED = 1
 local READY_TIME = ArremessoPesca.ReadyTime
 local BAIT_TIME = ArremessoPesca.Markers.IscaNoAnzol
 local RELEASE_TIME = ArremessoPesca.Markers.SoltarLinha
@@ -55,6 +57,9 @@ local FISH_GRIP = CFrame.new(0, -0.3, 0) * CFrame.Angles(math.rad(-40), 0, 0)
 -- aos poucos enquanto ele coloca a isca, entre estes dois pontos da animação
 local GRIP_BLEND_START = 1.12
 local GRIP_BLEND_END = ArremessoPesca.Markers.IscaNoAnzol
+-- Efeitos 3D (AnimeCastVFX) disparados nos marcadores da animação
+local ENTRY_MARKERS = { "PegarVara", "PegarIsca", "IscaNoAnzol" }
+local CAST_MARKERS = { "CargaEnergia", "SoltarLinha" }
 local screen: ScreenGui
 local topBar: Frame
 local bottomBar: Frame
@@ -84,6 +89,9 @@ local busy = false
 local runId = 0
 local hiddenGuis: { ScreenGui } = {}
 local worldStuff: { Instance } = {}
+local vfx: AnimeCastVFX.Handle? = nil
+local flightVfx: BaitFlightAndDiceVFX.Handle? = nil
+local hatchVfx: HatchRevealVFX.Handle? = nil
 
 ---------------------------------------------------------------------
 -- Utilidades
@@ -219,12 +227,18 @@ local function restoreCamera()
 end
 
 -- Move a câmera suavemente até um CFrame.
-local function tweenCamera(target: CFrame, seconds: number, style: Enum.EasingStyle?)
-	TweenService:Create(
-		camera(),
-		TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-		{ CFrame = target }
-	):Play()
+local function tweenCamera(target: CFrame, seconds: number, style: Enum.EasingStyle?, fov: number?)
+	local goal: { [string]: any } = { CFrame = target }
+	if fov then
+		goal.FieldOfView = fov
+	end
+	TweenService
+		:Create(
+			camera(),
+			TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			goal
+		)
+		:Play()
 end
 
 local function formatLuck(value: number): string
@@ -344,6 +358,50 @@ end
 
 -- Pegada da vara durante a cinemática (só no cliente). blend: 0 = pegada normal, 1 = pegada de pesca.
 -- Desligar volta à pegada normal.
+local function stopVfx()
+	if vfx then
+		vfx:Destroy()
+		vfx = nil
+	end
+end
+
+local function stopFlightVfx()
+	if flightVfx then
+		flightVfx:Destroy()
+		flightVfx = nil
+	end
+end
+
+local function stopHatchVfx()
+	if hatchVfx then
+		hatchVfx:Destroy()
+		hatchVfx = nil
+	end
+end
+
+local function startVfx(): AnimeCastVFX.Handle?
+	stopVfx()
+	local char = character()
+	if not char then
+		return nil
+	end
+	vfx = AnimeCastVFX.Create({ Character = char, RodTip = rodTipAttachment() })
+	return vfx
+end
+
+-- Dispara no efeito os marcadores (da lista) por que a animação já passou; fired guarda os já disparados.
+local function triggerMarkers(timePosition: number, names: { string }, fired: { [string]: boolean })
+	for _, name in names do
+		local at = (ArremessoPesca.Markers :: { [string]: number })[name]
+		if not fired[name] and at and timePosition >= at then
+			fired[name] = true
+			if vfx then
+				vfx:Trigger(name)
+			end
+		end
+	end
+end
+
 local function setFishingGrip(on: boolean, blend: number?)
 	local tool = rodTool()
 	if on then
@@ -423,6 +481,7 @@ function CastCinematicController:Entry(onDone: () -> ())
 	end
 
 	if not animationsOn() then
+		stopVfx()
 		fish:Play(0)
 		fish.TimePosition = READY_TIME
 		fish:AdjustSpeed(0)
@@ -449,11 +508,14 @@ function CastCinematicController:Entry(onDone: () -> ())
 		fish:Play(0.1)
 		fish:AdjustSpeed(ENTRY_SPEED)
 		SoundController:Play("Throw")
+		startVfx()
+		local fired: { [string]: boolean } = {}
 		local baited = false
 		while fish.IsPlaying and fish.TimePosition < READY_TIME do
 			if runId ~= myId then
 				return
 			end
+			triggerMarkers(fish.TimePosition, ENTRY_MARKERS, fired)
 			local blend = (fish.TimePosition - GRIP_BLEND_START) / (GRIP_BLEND_END - GRIP_BLEND_START)
 			setFishingGrip(true, blend)
 			if not baited and fish.TimePosition >= BAIT_TIME then
@@ -469,6 +531,10 @@ function CastCinematicController:Entry(onDone: () -> ())
 		fish:AdjustSpeed(0)
 		fish.TimePosition = READY_TIME
 		setFishingGrip(true, 1)
+		triggerMarkers(READY_TIME, ENTRY_MARKERS, fired)
+		if vfx then
+			vfx:Trigger("ReadyTime")
+		end
 		letterbox(false)
 		hideHud(false)
 		-- Câmera atrás do boneco olhando o mar (senão o poste da doca tampa o medidor)
@@ -483,110 +549,6 @@ end
 -- Lançamento
 ---------------------------------------------------------------------
 
-local function newDie(tierId: string, order: number): (Frame, UIScale)
-	local holder = Instance.new("Frame")
-	holder.Name = "Die" .. order
-	holder.LayoutOrder = order
-	holder.BackgroundTransparency = 1
-	holder.Size = UDim2.fromScale(1, 1)
-	holder.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	holder.Parent = diceRow
-	local icon = DiceIcons.Create(tierId, nil)
-	icon.AnchorPoint = Vector2.new(0.5, 0.5)
-	icon.Position = UDim2.fromScale(0.5, 0.5)
-	icon.Size = UDim2.fromScale(0.9, 0.9)
-	icon.Parent = holder
-	local scale = Instance.new("UIScale")
-	scale.Scale = 0
-	scale.Parent = icon
-	return icon, scale
-end
-
-local function dieFlash(icon: Frame)
-	local white = Instance.new("Frame")
-	white.Size = UDim2.fromScale(1, 1)
-	white.BackgroundColor3 = Color3.new(1, 1, 1)
-	white.BackgroundTransparency = 0.05
-	white.BorderSizePixel = 0
-	white.ZIndex = 6
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0.2, 0)
-	c.Parent = white
-	white.Parent = icon
-	TweenService:Create(white, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
-	task.delay(0.32, function()
-		white:Destroy()
-	end)
-end
-
--- Rola os dados na tela, um a um (faces já decididas pelo servidor). Retorna o produto.
-local function rollDiceUi(dice: { any }, fast: boolean, myId: number): number
-	for _, child in diceRow:GetChildren() do
-		if child:IsA("GuiObject") then
-			child:Destroy()
-		end
-	end
-	banner.Visible = true
-	diceRow.Visible = true
-	setBanner(1, true)
-	local icons: { { icon: Frame, scale: UIScale } } = {}
-	for i, roll in dice do
-		local icon, scale = newDie(tostring(roll.tier), i)
-		table.insert(icons, { icon = icon, scale = scale })
-		TweenService
-			:Create(
-				scale,
-				TweenInfo.new(0.15, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-				{ Scale = 1 }
-			)
-			:Play()
-	end
-	if not fast and not wait(0.25, myId) then
-		return 1
-	end
-	local luck = 1
-	for i, roll in dice do
-		local entry = icons[i]
-		local tier = Dice.get(tostring(roll.tier)) or Dice.List[1]
-		local face = tonumber(roll.face) or 1
-		if not fast then
-			-- pula girando e trocando de face
-			local rng = Random.new()
-			local holder = entry.icon
-			for step = 1, 7 do
-				if runId ~= myId then
-					return luck
-				end
-				DiceIcons.SetFace(holder, tier.Faces[rng:NextInteger(1, #tier.Faces)])
-				holder.Rotation = (if step % 2 == 0 then -1 else 1) * (30 - step * 3)
-				holder.Position = UDim2.fromScale(0.5, 0.5 - math.sin(step / 7 * math.pi) * 0.6)
-				task.wait(0.035)
-			end
-			holder.Position = UDim2.fromScale(0.5, 0.5)
-			holder.Rotation = 0
-			SoundController:Play("Hit")
-		end
-		DiceIcons.SetFace(entry.icon, face)
-		dieFlash(entry.icon)
-		entry.scale.Scale = 1.35
-		TweenService:Create(
-			entry.scale,
-			TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-			{ Scale = 1 }
-		):Play()
-		popupText(entry.icon, "x" .. face, luckColor(face * 10))
-		luck *= face
-		setBanner(luck, true)
-		if not fast then
-			shake(0.08, 0.15)
-			if not wait(0.18, myId) then
-				return luck
-			end
-		end
-	end
-	return luck
-end
-
 local function showBigLuck(value: number, fast: boolean, myId: number)
 	bigLuck.Text = "x" .. formatLuck(value)
 	bigLuck.TextColor3 = luckColor(value)
@@ -596,14 +558,17 @@ local function showBigLuck(value: number, fast: boolean, myId: number)
 	TweenService
 		:Create(bigScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
 		:Play()
-	if not wait(if fast then 0.25 else 0.6, myId) then
+	if not wait(if fast then 0.2 else 0.45, myId) then
 		return
 	end
-	-- sobe para a placa
+	-- sobe para a placa enquanto o voo já começa (sem pausa entre os dados e o disparo)
 	TweenService:Create(bigLuck, TweenInfo.new(0.25), { Position = UDim2.fromScale(0.5, 0.14) }):Play()
 	TweenService:Create(bigScale, TweenInfo.new(0.25), { Scale = 0.3 }):Play()
-	wait(0.25, myId)
-	bigLuck.Visible = false
+	task.delay(0.25, function()
+		if runId == myId then
+			bigLuck.Visible = false
+		end
+	end)
 	diceRow.Visible = false
 end
 
@@ -633,75 +598,6 @@ local function splash(position: Vector3, color: Color3, amount: number)
 			end
 			drop.CFrame = CFrame.new(position + velocity * t + Vector3.new(0, -24 * t * t, 0))
 			drop.Transparency = t / 0.9
-		end)
-	end
-end
-
--- Raios de luz girando atrás do ovo/animal (BillboardGui com faixas).
-local function raysBillboard(adornee: BasePart, color: Color3): (BillboardGui, Frame)
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(16, 16)
-	gui.AlwaysOnTop = false
-	gui.LightInfluence = 0
-	gui.Adornee = adornee
-	gui.Parent = adornee
-	local spinner = Instance.new("Frame")
-	spinner.AnchorPoint = Vector2.new(0.5, 0.5)
-	spinner.Position = UDim2.fromScale(0.5, 0.5)
-	spinner.Size = UDim2.fromScale(1, 1)
-	spinner.BackgroundTransparency = 1
-	spinner.Parent = gui
-	for i = 1, 10 do
-		local ray = Instance.new("Frame")
-		ray.AnchorPoint = Vector2.new(0.5, 0.5)
-		ray.Position = UDim2.fromScale(0.5, 0.5)
-		ray.Size = UDim2.fromScale(0.07, 1)
-		ray.Rotation = i * 18
-		ray.BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35)
-		ray.BackgroundTransparency = 0.2
-		ray.BorderSizePixel = 0
-		local grad = Instance.new("UIGradient")
-		grad.Rotation = 90
-		grad.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.5, 0),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		grad.Parent = ray
-		ray.Parent = spinner
-	end
-	return gui, spinner
-end
-
-local function shellBurst(center: Vector3, colors: { Color3 }, size: number)
-	local rng = Random.new()
-	for i = 1, 16 do
-		local shard = Instance.new("Part")
-		shard.Anchored = true
-		shard.CanCollide = false
-		shard.CanQuery = false
-		shard.CanTouch = false
-		shard.Material = Enum.Material.SmoothPlastic
-		shard.Color = colors[(i % #colors) + 1]
-		shard.Size = Vector3.one * size * rng:NextNumber(0.18, 0.32)
-		shard.CFrame = CFrame.new(center)
-		shard.Parent = Workspace
-		local direction =
-			Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(0.2, 1.3), rng:NextNumber(-1, 1)).Unit
-		local speed = rng:NextNumber(10, 20)
-		local spin = Vector3.new(rng:NextNumber(-8, 8), rng:NextNumber(-8, 8), rng:NextNumber(-8, 8))
-		local start = os.clock()
-		local connection: RBXScriptConnection
-		connection = RunService.RenderStepped:Connect(function()
-			local t = os.clock() - start
-			if t > 1.1 or not shard.Parent then
-				connection:Disconnect()
-				shard:Destroy()
-				return
-			end
-			local position = center + direction * speed * t + Vector3.new(0, -30 * t * t, 0)
-			shard.CFrame = CFrame.new(position) * CFrame.Angles(spin.X * t, spin.Y * t, spin.Z * t)
-			shard.Transparency = math.max(0, (t - 0.6) / 0.5)
 		end)
 	end
 end
@@ -741,6 +637,9 @@ local function finishCast(myId: number, onDone: () -> ())
 	bigLuck.Visible = false
 	oddsLabel.Visible = false
 	cleanupWorld()
+	stopVfx()
+	stopFlightVfx()
+	stopHatchVfx()
 	if fishTrack then
 		fishTrack:Stop(0.15)
 		fishTrack = nil
@@ -794,21 +693,40 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 			end
 		end
 		if r then
-			cam.CFrame =
-				CFrame.lookAt((r.CFrame * CFrame.new(5, 2.5, 3)).Position, r.Position + Vector3.new(0, 1, -2))
+			-- desliza da vista do medidor para o lado do boneco (sem corte seco)
+			tweenCamera(
+				CFrame.lookAt((r.CFrame * CFrame.new(5, 2.5, 3)).Position, r.Position + Vector3.new(0, 1, -2)),
+				if fast then 0.15 else 0.4
+			)
+		end
+		if fast then
+			stopVfx()
+		elseif not vfx then
+			startVfx()
 		end
 		local speed = if fast then CAST_SPEED * 2 else CAST_SPEED
 		if fish then
 			fish:AdjustSpeed(speed)
+			local fired: { [string]: boolean } = {}
 			while fish.IsPlaying and fish.TimePosition < RELEASE_TIME do
 				if runId ~= myId then
 					return
 				end
+				triggerMarkers(fish.TimePosition, CAST_MARKERS, fired)
 				task.wait()
 			end
+			triggerMarkers(RELEASE_TIME, CAST_MARKERS, fired)
 			fish:AdjustSpeed(0.4) -- termina o follow-through devagar enquanto a câmera vai para a fruta
-		elseif not wait((RELEASE_TIME - READY_TIME) / speed, myId) then
-			return
+		else
+			if vfx then
+				vfx:Trigger("CargaEnergia")
+			end
+			if not wait((RELEASE_TIME - READY_TIME) / speed, myId) then
+				return
+			end
+			if vfx then
+				vfx:Trigger("SoltarLinha")
+			end
 		end
 		clearBait()
 		-- 2) Clarão + câmera lenta na fruta + dados
@@ -821,39 +739,35 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 		fruit.CFrame = CFrame.new(start)
 		fruit.Parent = Workspace
 		track(fruit)
-		local trailA = Instance.new("Attachment")
-		trailA.Position = Vector3.new(0, 0.4, 0)
-		trailA.Parent = fruit
-		local trailB = Instance.new("Attachment")
-		trailB.Position = Vector3.new(0, -0.4, 0)
-		trailB.Parent = fruit
-		local trail = Instance.new("Trail")
-		trail.Attachment0 = trailA
-		trail.Attachment1 = trailB
-		trail.Lifetime = 0.45
-		trail.LightEmission = 1
-		trail.Color = ColorSequence.new(Color3.new(1, 1, 1))
-		trail.Transparency = NumberSequence.new(0.1, 1)
-		trail.Parent = fruit
-
-		local side = direction:Cross(Vector3.yAxis).Unit
-		local slowConnection: RBXScriptConnection? = nil
 		if not fast then
 			flash(0.95, 0.45)
 			showActionLines(0.5)
+			shake(0.28, 0.3)
 			SoundController:Play("Throw")
-			local slowStart = os.clock()
-			slowConnection = RunService.RenderStepped:Connect(function()
-				local t = os.clock() - slowStart
-				local position = start + direction * (t * 0.8) + Vector3.new(0, math.sin(t * 2) * 0.1, 0)
-				fruit.CFrame = CFrame.new(position) * CFrame.Angles(t * 2, t * 3, 0)
-				-- de lado, por cima da água, um pouco à frente da fruta
-				cam.CFrame =
-					CFrame.lookAt(position + side * 4.5 + direction * 1.2 + Vector3.new(0, 0.8, 0), position)
-				cam.FieldOfView = 60
-			end)
 		end
-		local diceLuck = rollDiceUi(result.dice or {}, fast, myId)
+		-- Dados 3D orbitando a fruta em câmera lenta (rastro, vórtice e câmera ficam no BaitFlightAndDiceVFX)
+		stopFlightVfx()
+		local flightFx = BaitFlightAndDiceVFX.Create({
+			Fruit = fruit,
+			Start = start,
+			Direction = direction,
+			Camera = cam,
+		})
+		flightVfx = flightFx
+		local function cancelled(): boolean
+			return runId ~= myId
+		end
+		banner.Visible = true
+		diceRow.Visible = false
+		setBanner(1, true)
+		local diceLuck = flightFx:PlayDiceSequence(result.dice or {}, fast, {
+			OnDieLocked = function(_index: number, _roll: any, runningLuck: number)
+				SoundController:Play("Hit")
+				setBanner(runningLuck, true)
+				shake(0.08, 0.14)
+			end,
+			IsCancelled = cancelled,
+		})
 		if runId ~= myId then
 			return
 		end
@@ -869,43 +783,43 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 			setBanner(totalLuck, true)
 		end
 		showBigLuck(totalLuck, fast, myId)
-		if slowConnection then
-			slowConnection:Disconnect()
-		end
 		if runId ~= myId then
 			return
 		end
 
-		-- 3) Câmera seguindo a fruta pelo mar
+		-- 3) Voo estilo cometa pelo mar até o splash (câmera seguindo a fruta)
 		local flight = math.clamp((tonumber(result.flightTime) or 1.5) * (if fast then 0.5 else 1.3), 0.5, 4)
-		local from = fruit.Position
-		local arc = math.clamp((target - from).Magnitude * 0.12, 6, 60)
 		zoneBadge.Visible = true
-		cam.FieldOfView = 80
-		local flyStart = os.clock()
-		while os.clock() - flyStart < flight do
-			if runId ~= myId then
-				return
-			end
-			local t = (os.clock() - flyStart) / flight
-			local position = from:Lerp(target, t) + Vector3.new(0, 4 * arc * t * (1 - t), 0)
-			fruit.CFrame = CFrame.new(position) * CFrame.Angles(t * 12, t * 8, 0)
-			cam.CFrame =
-				CFrame.lookAt(position - direction * 11 + Vector3.new(0, 3.5, 0), position + direction * 18)
-			local here = Zones.forDistance(Zones.seaDistance(position))
-			zoneBadge.Text = Localization.T(here.NameKey)
-			zoneBadge.TextColor3 = here.ThemeColor
-			task.wait()
+		flightFx:PlayFlight(target, flight, fast, {
+			OnLaunch = function()
+				if not fast then
+					flash(0.75, 0.35)
+					showActionLines(0.45)
+					shake(0.28, 0.3)
+					SoundController:Play("Throw")
+				end
+			end,
+			OnProgress = function(_alpha: number, _position: Vector3, here: any)
+				zoneBadge.Text = Localization.T(here.NameKey)
+				zoneBadge.TextColor3 = here.ThemeColor
+			end,
+			OnSplash = function(position: Vector3)
+				fruit.Transparency = 1
+				splash(position, Color3.fromRGB(220, 245, 255), 22)
+				SoundController:Play("Hit")
+				zoneBadge.Visible = false
+				banner.Visible = false
+			end,
+			IsCancelled = cancelled,
+		})
+		if runId ~= myId then
+			return
 		end
-		fruit.Transparency = 1
-		splash(target, Color3.fromRGB(220, 245, 255), 22)
-		SoundController:Play("Hit")
-		zoneBadge.Visible = false
-		banner.Visible = false
+		stopFlightVfx()
 
 		-- Ovo Celestial: só o splash e o aviso
 		if result.event or type(result.hatch) ~= "table" then
-			cam.CFrame = CFrame.lookAt(target - direction * 16 + Vector3.new(0, 6, 0), target)
+			tweenCamera(CFrame.lookAt(target - direction * 16 + Vector3.new(0, 6, 0), target), 0.5)
 			if result.event then
 				bigLuck.Text = Localization.T("Fish_EventHit")
 				bigLuck.TextColor3 = Color3.fromHex("#FFD54F")
@@ -941,32 +855,16 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 		egg:PivotTo(base * CFrame.new(0, -eggHeight, 0))
 		egg.Parent = Workspace
 		track(egg)
-		local anchor = Instance.new("Part")
-		anchor.Anchored = true
-		anchor.CanCollide = false
-		anchor.CanQuery = false
-		anchor.Transparency = 1
-		anchor.Size = Vector3.one
-		anchor.CFrame = CFrame.new(target + Vector3.new(0, eggHeight * 0.55, 0))
-		anchor.Parent = Workspace
-		track(anchor)
-		cam.FieldOfView = 70
-		cam.CFrame = CFrame.lookAt(camPos, anchor.Position + Vector3.new(0, eggHeight * 0.1, 0))
-		-- sobe da água
-		local riseStart = os.clock()
-		local riseTime = if fast then 0.15 else 0.35
-		while os.clock() - riseStart < riseTime do
-			local t = (os.clock() - riseStart) / riseTime
-			egg:PivotTo(base * CFrame.new(0, -eggHeight * (1 - t), 0))
-			task.wait()
-		end
-		egg:PivotTo(base)
-
-		local raysGui, spinner = raysBillboard(anchor, if rarity then rarity.Color else Color3.new(1, 1, 1))
-		raysGui.Size = UDim2.fromScale(eggHeight * 2.5, eggHeight * 2.5)
-		local spinConnection = RunService.RenderStepped:Connect(function(dt)
-			spinner.Rotation += dt * 40
-		end)
+		-- desliza do fim do voo até o ovo enquanto ele sobe da água
+		local eggFocus = target + Vector3.new(0, eggHeight * 0.65, 0)
+		tweenCamera(CFrame.lookAt(camPos, eggFocus), if fast then 0.15 else 0.45, Enum.EasingStyle.Sine, 70)
+		stopHatchVfx()
+		local hatchFx = HatchRevealVFX.Create({
+			Target = target,
+			Camera = cam,
+			FacePosition = camPos,
+		})
+		hatchVfx = hatchFx
 		oddsLabel.Visible = true
 
 		local ladder = Formulas.baseOdds(zone.Id)
@@ -977,75 +875,40 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 				table.insert(steps, step)
 			end
 		end
-		local bounceScale = 1
-		for i, step in steps do
-			if runId ~= myId then
-				spinConnection:Disconnect()
-				return
-			end
-			local stepRarity = Rarities.get(step.rarityId)
-			oddsLabel.Text = Localization.T("Hatch_Odds", { Format.short(step.odds) })
-			oddsLabel.TextColor3 = stepRarity.Color
-			oddsScale.Scale = 1.4
-			TweenService:Create(
-				oddsScale,
-				TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-				{ Scale = 1 }
-			):Play()
-			if i > 1 then
-				popupText(oddsLabel, Localization.T(stepRarity.NameKey) .. "!", stepRarity.Color, 0.9)
-			end
-			-- infla e quica (esmaga e estica)
-			bounceScale = 1 + i * 0.12
-			local hop = if fast then 0.12 else 0.6
-			local hopStart = os.clock()
-			while os.clock() - hopStart < hop do
-				local t = (os.clock() - hopStart) / hop
-				local squash = 1 + math.sin(t * math.pi * 2) * 0.12
-				egg:ScaleTo(bounceScale * squash)
-				local lift = math.sin(t * math.pi) * eggHeight * 0.35
-				egg:PivotTo(
-					base * CFrame.new(0, lift, 0) * CFrame.Angles(0, 0, math.sin(t * math.pi * 4) * 0.12)
-				)
-				task.wait()
-			end
-			egg:ScaleTo(bounceScale)
-			egg:PivotTo(base)
-			raysGui.Size = UDim2.fromScale(eggHeight * (2.5 + i * 0.4), eggHeight * (2.5 + i * 0.4))
-			SoundController:Play("Hit")
-		end
-		-- Suspense: o ovo treme cada vez mais forte antes de rachar
-		if not fast then
-			for wobble = 1, 2 do
-				local wobbleStart = os.clock()
-				while os.clock() - wobbleStart < 0.4 do
-					if runId ~= myId then
-						spinConnection:Disconnect()
-						return
-					end
-					local t = (os.clock() - wobbleStart) / 0.4
-					local angle = math.sin(t * math.pi * 6) * 0.1 * wobble
-					egg:ScaleTo(bounceScale * (1 + math.sin(t * math.pi) * 0.08 * wobble))
-					egg:PivotTo(base * CFrame.Angles(0, 0, angle))
-					task.wait()
+		local zoneColors = { zone.EggColor, zone.EggAccent, zone.EggColor:Lerp(Color3.new(1, 1, 1), 0.3) }
+		hatchFx:PlayEggHatch(egg, steps, tostring(hatch.rarity), zoneColors, fast, {
+			OnStepStart = function(i: number, step: any, stepRarity: any)
+				oddsLabel.Text = Localization.T("Hatch_Odds", { Format.short(step.odds) })
+				oddsLabel.TextColor3 = stepRarity.Color
+				oddsScale.Scale = 1.4
+				TweenService:Create(
+					oddsScale,
+					TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+					{ Scale = 1 }
+				):Play()
+				if i > 1 then
+					popupText(oddsLabel, Localization.T(stepRarity.NameKey) .. "!", stepRarity.Color, 0.9)
 				end
-			end
-			egg:ScaleTo(bounceScale)
-			egg:PivotTo(base)
-		end
-		if not wait(if fast then 0.1 else 0.15, myId) then
-			spinConnection:Disconnect()
+			end,
+			OnStepImpact = function()
+				SoundController:Play("Hit")
+				if not fast then
+					shake(0.08, 0.14)
+				end
+			end,
+			OnCrack = function()
+				flash(1, 0.5)
+				SoundController:Play(if rarity and rarity.Order >= 5 then "Legendary" else "Hatch")
+			end,
+			IsCancelled = cancelled,
+		})
+		if runId ~= myId then
 			return
 		end
 
-		-- 5) Racha: flash, cascas voando e o animal aparece
-		flash(1, 0.5)
-		SoundController:Play(if rarity and rarity.Order >= 5 then "Legendary" else "Hatch")
-		local center = anchor.Position
-		local zoneColors = { zone.EggColor, zone.EggAccent, zone.EggColor:Lerp(Color3.new(1, 1, 1), 0.3) }
+		-- 5) O animal aparece no palco luminoso (cascas, estrela e anéis já saíram no OnCrack)
 		egg:Destroy()
 		oddsLabel.Visible = false
-		shellBurst(center, zoneColors, eggHeight * bounceScale)
 		local pet =
 			CharacterFactory.create(tostring(hatch.characterId), { showName = false, noEffects = false })
 		for _, part in pet:GetDescendants() do
@@ -1063,19 +926,11 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 		pet:PivotTo(petBase * CFrame.new(0, petHeight * 0.5, 0))
 		pet.Parent = Workspace
 		track(pet)
-		-- pulinho comemorativo
-		task.spawn(function()
-			for _ = 1, 2 do
-				local hopStart = os.clock()
-				while os.clock() - hopStart < 0.35 and pet.Parent do
-					local t = (os.clock() - hopStart) / 0.35
-					pet:PivotTo(
-						petBase * CFrame.new(0, petHeight * 0.5 + math.sin(t * math.pi) * petHeight * 0.4, 0)
-					)
-					task.wait()
-				end
-			end
-		end)
+		hatchFx:StartPetReveal(pet, tostring(hatch.rarity), fast)
+		-- centraliza a câmera no pet (pets pequenos não ficam baixos na tela)
+		local petCenter = target + Vector3.new(0, petHeight * 0.55, 0)
+		local petCam = target - toward * math.max(7, petHeight * 2.5) + Vector3.new(0, petHeight * 0.65, 0)
+		tweenCamera(CFrame.lookAt(petCam, petCenter), 0.25)
 
 		-- Painel da revelação
 		revealName.Text = if def then def.Name else tostring(hatch.characterId)
@@ -1107,7 +962,6 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 		end
 
 		waitContinue(myId, if auto then 1.6 else 12)
-		spinConnection:Disconnect()
 		finishCast(myId, onDone)
 	end)
 end
@@ -1123,6 +977,9 @@ function CastCinematicController:Cancel()
 	clearBait()
 	setFishingGrip(false)
 	cleanupWorld()
+	stopVfx()
+	stopFlightVfx()
+	stopHatchVfx()
 	reveal.Visible = false
 	banner.Visible = false
 	zoneBadge.Visible = false
