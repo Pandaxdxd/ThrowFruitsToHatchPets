@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Characters = require(Shared.Characters)
+local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
 local Rarities = require(Shared.Rarities)
 local Remotes = require(Shared.Remotes)
@@ -22,16 +23,35 @@ local HatchService = {
 export type RollOptions = {
 	isEvent: boolean?,
 	guaranteedEpic: boolean?,
+	-- defer: não dispara HatchResult; devolve o resultado para a cinemática do lançamento mostrar
+	-- (o anúncio de Lendário/Mítico espera Config.HatchAnnounceDelay)
+	defer: boolean?,
+}
+
+export type HatchPayload = {
+	characterId: string,
+	uid: string?,
+	rarity: string,
+	isNew: boolean,
+	autoSold: boolean?,
+	soldFor: number?,
+	eggZoneId: string,
 }
 
 local rng = Random.new()
 
--- Entrega um personagem específico (usado pela rolagem e pelo comando /hatch).
-function HatchService:Give(player: Player, characterId: string, eggZoneId: string?): boolean
+-- Entrega um personagem específico (usado pela rolagem e pelo comando /hatch). Com defer, não dispara
+-- HatchResult e devolve o resultado (a cinemática do lançamento mostra o ovo rachando).
+function HatchService:Give(
+	player: Player,
+	characterId: string,
+	eggZoneId: string?,
+	defer: boolean?
+): HatchPayload?
 	local data = DataService:Get(player)
 	local def = Characters.get(characterId)
 	if not data or not def then
-		return false
+		return nil
 	end
 	local rarity = Rarities.get(def.Rarity)
 
@@ -44,7 +64,7 @@ function HatchService:Give(player: Player, characterId: string, eggZoneId: strin
 	DataService:Replicate(player, "TotalHatches")
 
 	local result = InventoryService:AddCharacter(player, def.Id)
-	Remotes.Events.HatchResult:FireClient(player, {
+	local payload: HatchPayload = {
 		characterId = def.Id,
 		uid = result.uid,
 		rarity = rarity.Id,
@@ -52,37 +72,42 @@ function HatchService:Give(player: Player, characterId: string, eggZoneId: strin
 		autoSold = result.autoSold,
 		soldFor = result.soldFor,
 		eggZoneId = eggZoneId or def.Zone,
-	})
+	}
+	if not defer then
+		Remotes.Events.HatchResult:FireClient(player, payload)
+	end
 
 	if rarity.Order >= 5 then
-		Remotes.Events.ServerAnnounce:FireAllClients({
-			key = "Announce_Hatch",
-			args = { player.DisplayName, def.Name, { key = rarity.NameKey } },
-			rarity = rarity.Id,
-		})
+		task.delay(if defer then Config.HatchAnnounceDelay else 0, function()
+			Remotes.Events.ServerAnnounce:FireAllClients({
+				key = "Announce_Hatch",
+				args = { player.DisplayName, def.Name, { key = rarity.NameKey } },
+				rarity = rarity.Id,
+			})
+		end)
 	end
 	HatchService.Hatched:Fire(player, def.Id)
-	return true
+	return payload
 end
 
--- Rola um personagem do pool de uma zona. fruitLuck = média ponderada da sorte das frutas usadas.
+-- Rola um personagem do pool de uma zona. fruitLuck = sorte bruta (dados × força, ou média no evento).
 function HatchService:Roll(
 	player: Player,
 	poolZoneId: string,
 	fruitLuck: number,
 	options: RollOptions?
-): boolean
+): HatchPayload?
 	if not player.Parent or not Players:GetPlayerByUserId(player.UserId) then
-		return false
+		return nil
 	end
 	local data = DataService:Get(player)
 	if not data then
-		return false
+		return nil
 	end
 	local opts: RollOptions = options or {}
 	local pool = Characters.ByZone[poolZoneId]
 	if not pool or #pool == 0 then
-		return false
+		return nil
 	end
 
 	local rarityIds = {}
@@ -99,9 +124,9 @@ function HatchService:Roll(
 		MonetizationService:HasPass(player, "DoubleLuck"),
 		opts.isEvent == true
 	)
-	local rarityId = Formulas.rollRarity(luck, rarityIds, rng)
+	local rarityId = Formulas.rollRarity(Formulas.effectiveLuck(luck), rarityIds, rng)
 	local def = Characters.findInZone(poolZoneId, rarityId) or pool[1]
-	return HatchService:Give(player, def.Id, poolZoneId)
+	return HatchService:Give(player, def.Id, poolZoneId, opts.defer)
 end
 
 return HatchService

@@ -3,6 +3,7 @@
 
 local Characters = require(script.Parent.Characters)
 local Config = require(script.Parent.Config)
+local Dice = require(script.Parent.Dice)
 local Fruits = require(script.Parent.Fruits)
 local Monetization = require(script.Parent.Monetization)
 local Rarities = require(script.Parent.Rarities)
@@ -110,7 +111,27 @@ function Formulas.baitFlightTime(distance: number): number
 	return math.clamp(0.5 + distance / 200, 0.5, 3.5)
 end
 
--- luck = sorteFrutaMédia * (1 + 0.05 * nívelLuck) * (passe 2x Sorte ? 2 : 1) * (ovo de evento ? 3 : 1)
+export type DiceRoll = { tier: string, face: number }
+
+-- Rola os Dados da Sorte de uma fruta (no servidor). Devolve cada dado e o produto das faces.
+function Formulas.rollDice(fruitId: string, rng: Random): ({ DiceRoll }, number)
+	local fruit = Fruits.get(fruitId) or Fruits.get(Fruits.DefaultId)
+	local rolls: { DiceRoll } = {}
+	local product = 1
+	for _, tierId in if fruit then fruit.Dice else { "common" } do
+		local face = Dice.roll(tierId, rng)
+		product *= face
+		table.insert(rolls, { tier = tierId, face = face })
+	end
+	return rolls, product
+end
+
+-- Sorte bruta (pode passar de x100.000) → sorte usada na raridade, em curva logarítmica.
+function Formulas.effectiveLuck(rawLuck: number): number
+	return 1 + Config.LuckLogFactor * math.log10(math.max(rawLuck, 1))
+end
+
+-- Sorte bruta = dados × força do lançamento * (1 + 0.05 * nívelLuck) * (2x Sorte ? 2 : 1) * (evento ? 3 : 1)
 function Formulas.luckMultiplier(
 	fruitLuck: number,
 	luckLevel: number,
@@ -237,41 +258,6 @@ end
 
 function Formulas.totalIncome(data: any, passes: Passes?): number
 	return Formulas.equippedBaseIncome(data) * Formulas.incomeMultiplier(data, passes)
-end
-
-export type ReelParams = {
-	catchZone: number, -- altura da zona de captura (0..1)
-	markerSpeed: number, -- velocidade do ovo na barra
-	fill: number, -- progresso/s dentro da zona
-	drain: number, -- progresso/s fora da zona
-	start: number, -- progresso inicial
-	minTime: number, -- tempo mínimo teórico para vencer (validação no servidor)
-}
-
--- Parâmetros do minigame de puxar. A isca (Ease) aumenta a zona e acalma o ovo; a zona define a agitação.
--- Os upgrades ReelSpeed (enche mais rápido) e CatchZone (zona verde maior) vêm de data.Upgrades.
-function Formulas.reelParams(zoneId: string, fruitId: string, upgrades: { [string]: number }?): ReelParams
-	local zone = Zones.get(zoneId)
-	local difficulty = if zone then zone.Difficulty else 1
-	local fruit = Fruits.get(fruitId)
-	local ease = if fruit then fruit.Ease else 0
-	local speedLevel = (upgrades and upgrades.ReelSpeed) or 0
-	local zoneLevel = (upgrades and upgrades.CatchZone) or 0
-	local fill = Config.ReelFillPerSecond * (1 + Upgrades.ReelSpeedPerLevel * speedLevel)
-	local start = Config.ReelStartProgress
-	local zoneBonus = 1 + Upgrades.CatchZonePerLevel * zoneLevel
-	return {
-		catchZone = math.clamp(
-			Config.BaseCatchZone * (1 + ease * 1.2) * zoneBonus / math.sqrt(difficulty),
-			0.12,
-			0.7
-		),
-		markerSpeed = Config.BaseMarkerSpeed * difficulty * (1 - ease * 0.45),
-		fill = fill,
-		drain = Config.ReelDrainPerSecond * (1 - ease * 0.4),
-		start = start,
-		minTime = (1 - start) / fill,
-	}
 end
 
 function Formulas.rebirthCost(rebirths: number): number

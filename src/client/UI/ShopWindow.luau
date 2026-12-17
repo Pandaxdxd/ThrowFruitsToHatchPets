@@ -11,6 +11,7 @@ local Localization = require(Shared.Localization)
 
 local Components = require(script.Parent.Components)
 local PixelIcons = require(script.Parent.PixelIcons)
+local DiceIcons = require(script.Parent.DiceIcons)
 local Theme = require(script.Parent.Theme)
 local DataController = require(script.Parent.Parent.Controllers.DataController)
 
@@ -81,17 +82,11 @@ function ShopWindow.Create(track: (any) -> ()): Components.Window
 			MaxSize = 26,
 			Parent = row,
 		})
-		Components.Label({
-			Text = T("Shop_Luck", { fruit.Luck })
-				.. "   "
-				.. T("Shop_Feed", { math.floor(fruit.Ease * 100 + 0.5) }),
-			Color = Theme.SubText,
-			Size = UDim2.fromScale(0.42, 0.3),
-			Position = UDim2.fromScale(0.13, 0.52),
-			XAlign = Enum.TextXAlignment.Left,
-			MaxSize = 18,
-			Parent = row,
-		})
+		-- Dados da Sorte da fruta (rolados e multiplicados a cada lançamento)
+		local diceRow = DiceIcons.Row(fruit.Dice)
+		diceRow.Size = UDim2.fromScale(0.5, 0.38)
+		diceRow.Position = UDim2.fromScale(0.13, 0.54)
+		diceRow.Parent = row
 
 		local button = Components.Button("", Theme.Success, function()
 			if owns(fruit) then

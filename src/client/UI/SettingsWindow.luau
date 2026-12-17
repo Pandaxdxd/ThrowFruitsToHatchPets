@@ -1,5 +1,5 @@
 --!strict
--- Configurações: música, efeitos e idioma (Auto / Português / English).
+-- Configurações: música, efeitos, animações (preparação da vara e Sementes da Sorte) e idioma.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -35,7 +35,7 @@ function SettingsWindow.Create(track: (any) -> ()): Components.Window
 	end
 
 	local toggles: { [string]: TextButton } = {}
-	for order, key in { "Music", "SFX" } do
+	for order, key in { "Music", "SFX", "Animations" } do
 		local card = row(order, T("Settings_" .. key))
 		local button = Components.Button("", Theme.Success, function()
 			local settings = DataController:Get("Settings") or {}
@@ -47,7 +47,7 @@ function SettingsWindow.Create(track: (any) -> ()): Components.Window
 		toggles[key] = button
 	end
 
-	local languageCard = row(3, T("Settings_Language"))
+	local languageCard = row(4, T("Settings_Language"))
 	local languageButtons: { [string]: TextButton } = {}
 	local options = {
 		{ id = "auto", key = "Lang_auto" },

@@ -498,8 +498,9 @@ function HUD:GetWindow(id: string): Components.Window?
 end
 
 function HUD:Start()
+	-- A mochila nativa fica ligada: hotbar 1 = vara, 2 = luneta
 	pcall(function()
-		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, true)
 	end)
 	DataController:WaitForData()
 	build()

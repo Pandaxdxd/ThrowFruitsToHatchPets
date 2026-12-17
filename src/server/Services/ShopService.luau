@@ -16,7 +16,7 @@ local RateLimiter = require(script.Parent.RateLimiter)
 local ShopService = {}
 
 local VALID_LANGUAGES = { auto = true, ["pt-br"] = true, ["en-us"] = true }
-local BOOLEAN_SETTINGS = { Music = true, SFX = true, AutoThrow = true }
+local BOOLEAN_SETTINGS = { Music = true, SFX = true, AutoThrow = true, Animations = true }
 
 local function publishPower(player: Player)
 	local data = DataService:Get(player)

@@ -380,6 +380,10 @@ function BaitController:Init()
 			return
 		end
 		if state == "cast" then
+			-- O próprio lançamento aparece na cinemática (CastCinematicController)
+			if player == localPlayer then
+				return
+			end
 			if type(info) ~= "table" or type(info.fruitId) ~= "string" then
 				return
 			end

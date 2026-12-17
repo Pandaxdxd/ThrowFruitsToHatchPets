@@ -1,8 +1,10 @@
 --!strict
--- Pescaria na doca: o jogador fica na ponta de uma doca e clica no medidor de força (0..20). O servidor
--- calcula o valor pelo relógio do servidor, a distância (força da vara * valor/20) e a área do mar onde a
--- isca cai. Um ovo daquela área surge da água atrás da isca e morde; depois vem o minigame de puxar.
--- Quanto mais alto o valor do medidor, maior o multiplicador de sorte.
+-- Pescaria na doca. O jogador segura a vara (hotbar 1), prepara o lançamento e clica no medidor de força
+-- (0..20). O servidor calcula o valor pelo relógio do servidor, a distância (força da vara * valor/20) e a
+-- área do mar onde a isca cai, rola os Dados da Sorte da fruta e já resolve o resultado: o animal chocado
+-- vai para o inventário na hora e volta na resposta para o cliente mostrar a cinemática (dados, câmera
+-- seguindo a fruta e o ovo rachando). Se a isca cair perto do Ovo Celestial, conta como captura do evento.
+-- A vara e a luneta são ferramentas na mochila (hotbar 1 e 2); trocar de vara troca a ferramenta.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,50 +21,21 @@ local Zones = require(Shared.Zones)
 local DataService = require(script.Parent.DataService)
 local EggService = require(script.Parent.EggService)
 local EventEggService = require(script.Parent.EventEggService)
+local HatchService = require(script.Parent.HatchService)
 local MapService = require(script.Parent.MapService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local ZoneService = require(script.Parent.ZoneService)
 
 local FishingService = {}
 
-type Session = {
-	id: string,
-	state: string, -- "cast" | "hooked"
-	eggId: string?,
-	zoneId: string?,
-	fruitId: string,
-	luck: number,
-	origin: Vector3,
-	target: Vector3,
-	direction: Vector3,
-	hookAt: number,
-}
+local ROD_TOOL = "FishingRod"
+local SCOPE_TOOL = "Luneta"
 
-local sessions: { [Player]: Session } = {}
 local lastCast: { [Player]: number } = {}
-local sessionCounter = 0
 local rng = Random.new()
 
 local function broadcast(player: Player, state: string, info: any?)
 	Remotes.Events.FishingState:FireAllClients(player, state, info or {})
-end
-
-local function endSession(player: Player)
-	local session = sessions[player]
-	if not session then
-		return
-	end
-	sessions[player] = nil
-	if session.eggId then
-		local egg = EggService:GetEgg(session.eggId)
-		if egg and not egg.IsEvent then
-			-- Ovo que só existia para esta isca: escapou, afunda
-			EggService:Sink(egg)
-		else
-			EggService:Release(session.eggId, player)
-		end
-	end
-	broadcast(player, "ended")
 end
 
 local function getRoot(player: Player): BasePart?
@@ -107,44 +80,6 @@ local function castDirection(root: BasePart, aim: any): Vector3
 	return Vector3.new(math.sin(angle), 0, -math.cos(angle))
 end
 
--- O ovo morde a isca. Ovos normais surgem da água logo atrás da isca nesse momento.
-local function bite(player: Player, sessionId: string)
-	local session = sessions[player]
-	if not session or session.id ~= sessionId or session.state ~= "cast" then
-		return
-	end
-	if not session.eggId and session.zoneId then
-		local egg = EggService:SpawnForBait(session.zoneId, session.target, session.direction, player)
-		if not egg then
-			endSession(player)
-			return
-		end
-		session.eggId = egg.Id
-	end
-	if not session.eggId or not EggService:TryHook(session.eggId, player) then
-		DataService:Notify(player, "Fish_Busy", nil, "error")
-		endSession(player)
-		return
-	end
-	session.state = "hooked"
-	session.hookAt = os.clock()
-	Remotes.Events.Hooked:FireClient(player, {
-		sessionId = session.id,
-		eggId = session.eggId,
-		zoneId = session.zoneId,
-		fruitId = session.fruitId,
-	})
-	broadcast(player, "hooked", { target = session.target })
-
-	task.delay(Config.ReelTimeoutSeconds, function()
-		local current = sessions[player]
-		if current and current.id == sessionId and current.state == "hooked" then
-			DataService:Notify(player, "Fish_Escaped", nil, "error")
-			endSession(player)
-		end
-	end)
-end
-
 local function castBait(player: Player, clickTime: any, aim: any)
 	if typeof(clickTime) ~= "number" or clickTime ~= clickTime then
 		return { ok = false, err = "Err_Generic" }
@@ -155,20 +90,17 @@ local function castBait(player: Player, clickTime: any, aim: any)
 	end
 
 	local now = os.clock()
-	if lastCast[player] and now - lastCast[player] < Config.ThrowCooldown * 0.8 then
+	if lastCast[player] and now - lastCast[player] < Config.ThrowCooldown * 0.9 then
 		return { ok = false }
 	end
-	local existing = sessions[player]
-	if existing and existing.state == "hooked" then
-		return { ok = false }
-	end
-	if existing then
-		endSession(player)
-	end
-
 	local root = getRoot(player)
-	if not root then
+	local character = player.Character
+	if not root or not character then
 		return { ok = false }
+	end
+	local rodTool = character:FindFirstChild(ROD_TOOL)
+	if not rodTool or not rodTool:IsA("Tool") then
+		return { ok = false, err = "Fish_EquipRod" }
 	end
 	local spot = nearestSpot(root.Position)
 	if not spot then
@@ -190,6 +122,7 @@ local function castBait(player: Player, clickTime: any, aim: any)
 		t = serverNow
 	end
 	local meter = Formulas.meterValue(t)
+	local dice, diceLuck = Formulas.rollDice(fruit.Id, rng)
 	local power = Formulas.playerPower(data)
 	local distance = Formulas.castDistance(power, meter)
 	local direction = castDirection(root, aim)
@@ -204,105 +137,68 @@ local function castBait(player: Player, clickTime: any, aim: any)
 	target = Vector3.new(target.X, Zones.WaterLevel, target.Z)
 	local seaDistance = Zones.seaDistance(target)
 	local zone = Zones.forDistance(seaDistance)
-	local luck = fruit.Luck * Formulas.throwLuck(meter)
+	-- Sorte bruta do lançamento: Dados da Sorte × força (upgrades, passes e evento entram na chocagem)
+	local meterLuck = Formulas.throwLuck(meter)
+	local luck = diceLuck * meterLuck
 
 	lastCast[player] = now
+	local origin = root.Position + Vector3.new(0, 3, 0)
+	local flightTime = Formulas.baitFlightTime((target - origin).Magnitude)
 
-	-- Ovo Celestial morde se a isca cair perto dele; senão um ovo da área surge na isca (em bite)
+	-- Ovo Celestial: isca perto dele conta 1 captura do evento (depois da cinemática)
 	local eventEgg = EventEggService:GetActiveEgg()
-	local hookEvent = false
+	local hitEvent = false
 	if eventEgg and eventEgg.Active then
 		local reach = eventEgg.HorizontalRadius + Config.EventHookRadius
-		hookEvent = horizontalDistance(target, eventEgg.Center) <= reach
+		hitEvent = horizontalDistance(target, eventEgg.Center) <= reach
 	end
 
-	sessionCounter += 1
-	local origin = root.Position + Vector3.new(0, 3, 0)
-	local session: Session = {
-		id = tostring(sessionCounter),
-		state = "cast",
-		eggId = if hookEvent and eventEgg then eventEgg.Id else nil,
-		zoneId = if hookEvent and eventEgg then eventEgg.ZoneId else zone.Id,
-		fruitId = fruit.Id,
-		luck = luck,
-		origin = origin,
-		target = target,
-		direction = direction,
-		hookAt = 0,
-	}
-	sessions[player] = session
-	local flightTime = Formulas.baitFlightTime((target - origin).Magnitude)
+	local hatch = nil
+	if hitEvent and eventEgg then
+		local eggId = eventEgg.Id
+		task.delay(flightTime + 2, function()
+			local egg = EggService:GetEgg(eggId)
+			if player.Parent and egg and egg.Active then
+				EggService:Feed(eggId, player, 1, luck)
+				DataService:Notify(player, "Fish_EventCatch", nil, "success")
+			end
+		end)
+	else
+		ZoneService:Discover(player, zone.Id)
+		hatch = HatchService:Roll(player, zone.Id, luck, { defer = true })
+	end
+
+	-- Os outros jogadores veem a isca voando (o próprio jogador vê a cinemática)
 	broadcast(
 		player,
 		"cast",
 		{ fruitId = fruit.Id, origin = origin, target = target, flightTime = flightTime }
 	)
-
-	local sessionId = session.id
-	local biteDelay = rng:NextNumber(Config.BiteDelayMin, Config.BiteDelayMax)
-	task.delay(flightTime + biteDelay, function()
-		bite(player, sessionId)
+	task.delay(flightTime + 1.2, function()
+		broadcast(player, "ended")
 	end)
+
 	return {
 		ok = true,
-		sessionId = session.id,
-		hasEgg = true,
 		meter = meter,
 		distance = math.floor(seaDistance + 0.5),
-		luck = Formulas.throwLuck(meter),
+		meterLuck = meterLuck,
+		dice = dice,
+		diceLuck = diceLuck,
 		zoneId = zone.Id,
+		origin = origin,
+		target = target,
+		flightTime = flightTime,
+		hatch = hatch,
+		event = hitEvent,
 	}
 end
 
-local function onReelResult(player: Player, sessionId: any, success: any)
-	if typeof(sessionId) ~= "string" or typeof(success) ~= "boolean" then
-		return
-	end
-	if not RateLimiter:Check(player, "ReelResult", 10) then
-		return
-	end
-	local session = sessions[player]
-	if not session or session.id ~= sessionId then
-		return
-	end
-	if session.state ~= "hooked" or not session.eggId or not session.zoneId then
-		-- Recolheu a isca antes da mordida
-		endSession(player)
-		return
-	end
-
-	local data = DataService:Get(player)
-	local params = Formulas.reelParams(session.zoneId, session.fruitId, data and data.Upgrades)
-	local elapsed = os.clock() - session.hookAt
-	local legit = elapsed >= params.minTime * Config.ReelMinTimeFactor
-		and elapsed <= Config.ReelTimeoutSeconds + 2
-	local egg = EggService:GetEgg(session.eggId)
-
-	if success and legit and egg and egg.Active then
-		if egg.IsEvent then
-			EggService:Feed(egg.Id, player, 1, session.luck)
-			DataService:Notify(player, "Fish_EventCatch", nil, "success")
-		else
-			local root = getRoot(player)
-			ZoneService:Discover(player, egg.ZoneId)
-			EggService:Capture(egg.Id, player, session.luck, if root then root.Position else session.origin)
-		end
-		-- A captura já liberou a reserva; só encerra a sessão
-		session.eggId = nil
-	elseif success and not legit then
-		warn(string.format("[FishingService] Captura rápida demais de %s (%.2fs)", player.Name, elapsed))
-		DataService:Notify(player, "Fish_Escaped", nil, "error")
-	else
-		DataService:Notify(player, "Fish_Escaped", nil, "error")
-	end
-	endSession(player)
-end
-
 ---------------------------------------------------------------------
--- Vara de pescar presa na mão do personagem (visível para todos)
+-- Ferramentas da hotbar: vara (1) e luneta (2)
 ---------------------------------------------------------------------
 
-local function rodPart(name: string, size: Vector3, color: Color3, material: Enum.Material?): Part
+local function toolPart(name: string, size: Vector3, color: Color3, material: Enum.Material?): Part
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Size = size
@@ -318,51 +214,56 @@ local function rodPart(name: string, size: Vector3, color: Color3, material: Enu
 	return part
 end
 
-local function attachRod(player: Player, character: Model)
-	local hand = character:WaitForChild("RightHand", 5) or character:FindFirstChild("Right Arm")
-	if not hand or not hand:IsA("BasePart") or character.Parent == nil then
-		return
+local function weldAll(tool: Tool, handle: BasePart)
+	for _, part in tool:GetDescendants() do
+		if part:IsA("BasePart") and part ~= handle then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = handle
+			weld.Part1 = part
+			weld.Parent = part
+		end
 	end
-	local old = character:FindFirstChild("FishingRod")
-	if old then
-		old:Destroy()
-	end
-	local data = DataService:Get(player)
-	local rod = Rods.get(if data then data.EquippedRod else "") or Rods.get(Rods.DefaultId) :: Rods.Rod
-	local model = Instance.new("Model")
-	model.Name = "FishingRod"
-	model:SetAttribute("RodId", rod.Id)
+end
 
-	local base = hand.CFrame * CFrame.new(0, -hand.Size.Y / 2, -0.1)
-	local direction = (hand.CFrame:VectorToWorldSpace(Vector3.new(0, 0.55, -1))).Unit
-	-- Vara em blocos (estilo voxel): cabo com faixas, molinete com manivela, vara em 3 gomos que afinam,
-	-- passadores quadrados e uma joia na ponta (brilha e ilumina nas varas neon). Varas melhores são maiores.
+-- Vara em blocos (estilo voxel): cabo com faixas, molinete com manivela, vara em 3 gomos que afinam,
+-- passadores e uma joia na ponta (brilha nas varas neon). O cabo é o Handle; a vara sobe no eixo Y dele.
+local function buildRodTool(rod: Rods.Rod): Tool
+	local tool = Instance.new("Tool")
+	tool.Name = ROD_TOOL
+	tool.ToolTip = rod.Id
+	tool.CanBeDropped = false
+	tool.RequiresHandle = true
+	tool:SetAttribute("RodId", rod.Id)
+	-- Segura pelo cabo com a vara apontando para frente e para cima
+	tool.Grip = CFrame.new(0, -0.3, 0) * CFrame.Angles(math.rad(55), 0, 0)
+
 	local poleLength = 5 + math.min(rod.Order, 12) * 0.35
-	local axis = CFrame.lookAt(base.Position, base.Position + direction) * CFrame.Angles(-math.pi / 2, 0, 0)
+	local axis = CFrame.new()
 	local darkAccent = rod.Accent:Lerp(Color3.new(0, 0, 0), 0.35)
 
-	local grip = rodPart("Grip", Vector3.new(0.42, 1.4, 0.42), rod.Accent)
+	local grip = toolPart("Handle", Vector3.new(0.42, 1.4, 0.42), rod.Accent)
 	grip.CFrame = axis
-	grip.Parent = model
+	grip.Parent = tool
 	for i = -1, 1 do
-		local wrap = rodPart("GripWrap", Vector3.new(0.48, 0.16, 0.48), darkAccent)
+		local wrap = toolPart("GripWrap", Vector3.new(0.48, 0.16, 0.48), darkAccent)
 		wrap.CFrame = axis * CFrame.new(0, i * 0.42, 0)
-		wrap.Parent = model
+		wrap.Parent = tool
 	end
-	local butt = rodPart("ButtCap", Vector3.new(0.52, 0.22, 0.52), darkAccent)
+	local butt = toolPart("ButtCap", Vector3.new(0.52, 0.22, 0.52), darkAccent)
 	butt.CFrame = axis * CFrame.new(0, -0.8, 0)
-	butt.Parent = model
+	butt.Parent = tool
 
-	local reel = rodPart("Reel", Vector3.new(0.5, 0.55, 0.62), Color3.fromHex("#B0BEC5"), Enum.Material.Metal)
+	local reel =
+		toolPart("Reel", Vector3.new(0.5, 0.55, 0.62), Color3.fromHex("#B0BEC5"), Enum.Material.Metal)
 	reel.CFrame = axis * CFrame.new(0.42, 0.25, 0)
-	reel.Parent = model
+	reel.Parent = tool
 	local crank =
-		rodPart("Crank", Vector3.new(0.12, 0.12, 0.5), Color3.fromHex("#78909C"), Enum.Material.Metal)
+		toolPart("Crank", Vector3.new(0.12, 0.12, 0.5), Color3.fromHex("#78909C"), Enum.Material.Metal)
 	crank.CFrame = reel.CFrame * CFrame.new(0.3, 0, 0.2)
-	crank.Parent = model
-	local knob = rodPart("Knob", Vector3.new(0.2, 0.2, 0.2), rod.Accent)
+	crank.Parent = tool
+	local knob = toolPart("Knob", Vector3.new(0.2, 0.2, 0.2), rod.Accent)
 	knob.CFrame = crank.CFrame * CFrame.new(0.12, 0, 0.25)
-	knob.Parent = model
+	knob.Parent = tool
 
 	-- Gomos da vara (o último se chama "Pole" e guarda o ponto de onde sai a linha)
 	local widths = { 0.26, 0.2, 0.15 }
@@ -372,21 +273,21 @@ local function attachRod(player: Player, character: Model)
 	for i, width in widths do
 		local isLast = i == #widths
 		local color = if i % 2 == 0 then rod.Color:Lerp(Color3.new(1, 1, 1), 0.18) else rod.Color
-		local part = rodPart(
+		local part = toolPart(
 			if isLast then "Pole" else "PoleSegment",
 			Vector3.new(width, segment + 0.05, width),
 			color,
 			if rod.Neon and i % 2 == 0 then Enum.Material.Neon else Enum.Material.SmoothPlastic
 		)
 		part.CFrame = axis * CFrame.new(0, start + segment * (i - 0.5), 0)
-		part.Parent = model
-		local joint = rodPart("Joint", Vector3.new(width + 0.1, 0.14, width + 0.1), darkAccent)
+		part.Parent = tool
+		local joint = toolPart("Joint", Vector3.new(width + 0.1, 0.14, width + 0.1), darkAccent)
 		joint.CFrame = axis * CFrame.new(0, start + segment * (i - 1), 0)
-		joint.Parent = model
+		joint.Parent = tool
 		local guide =
-			rodPart("Guide", Vector3.new(0.3, 0.06, 0.3), Color3.fromHex("#ECEFF1"), Enum.Material.Metal)
+			toolPart("Guide", Vector3.new(0.3, 0.06, 0.3), Color3.fromHex("#ECEFF1"), Enum.Material.Metal)
 		guide.CFrame = axis * CFrame.new(width / 2 + 0.12, start + segment * (i - 0.3), 0)
-		guide.Parent = model
+		guide.Parent = tool
 		pole = part
 	end
 	local tip = Instance.new("Attachment")
@@ -394,7 +295,7 @@ local function attachRod(player: Player, character: Model)
 	tip.Position = Vector3.new(0, segment / 2, 0)
 	tip.Parent = pole
 
-	local gem = rodPart(
+	local gem = toolPart(
 		"TipGem",
 		Vector3.new(0.34, 0.34, 0.34),
 		rod.Accent,
@@ -403,7 +304,7 @@ local function attachRod(player: Player, character: Model)
 	gem.CFrame = axis
 		* CFrame.new(0, start + poleLength + 0.12, 0)
 		* CFrame.Angles(0, math.rad(45), math.rad(45))
-	gem.Parent = model
+	gem.Parent = tool
 	if rod.Neon then
 		local light = Instance.new("PointLight")
 		light.Color = rod.Accent
@@ -411,49 +312,104 @@ local function attachRod(player: Player, character: Model)
 		light.Brightness = 1.4
 		light.Parent = gem
 	end
-
-	for _, part in model:GetChildren() do
-		if part:IsA("BasePart") then
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = hand
-			weld.Part1 = part
-			weld.Parent = part
-		end
-	end
-	model.PrimaryPart = pole
-	model.Parent = character
+	weldAll(tool, grip)
+	return tool
 end
 
-local function onCharacter(player: Player, character: Model)
-	endSession(player)
-	task.spawn(attachRod, player, character)
-	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
-	if humanoid then
-		humanoid.Died:Connect(function()
-			endSession(player)
-		end)
+-- Luneta de latão em blocos: tubo em 3 partes que afinam, anéis escuros e lente azulada na frente.
+local function buildScopeTool(): Tool
+	local tool = Instance.new("Tool")
+	tool.Name = SCOPE_TOOL
+	tool.CanBeDropped = false
+	tool.RequiresHandle = true
+	tool.Grip = CFrame.new(0, 0, 0.2)
+	local brass = Color3.fromHex("#C9A227")
+	local dark = Color3.fromHex("#5C3A1A")
+	local handle = toolPart("Handle", Vector3.new(0.5, 0.5, 1.2), brass, Enum.Material.Metal)
+	handle.CFrame = CFrame.new()
+	handle.Parent = tool
+	local sizes = { 0.42, 0.36 }
+	for i, size in sizes do
+		local tube = toolPart(
+			"Tube",
+			Vector3.new(size, size, 0.8),
+			brass:Lerp(Color3.new(1, 1, 1), i * 0.1),
+			Enum.Material.Metal
+		)
+		tube.CFrame = CFrame.new(0, 0, -0.6 - i * 0.7)
+		tube.Parent = tool
+		local ring = toolPart("Ring", Vector3.new(size + 0.12, size + 0.12, 0.12), dark)
+		ring.CFrame = CFrame.new(0, 0, -0.25 - i * 0.7)
+		ring.Parent = tool
+	end
+	local lens = toolPart("Lens", Vector3.new(0.4, 0.4, 0.08), Color3.fromHex("#9BE7FF"), Enum.Material.Glass)
+	lens.CFrame = CFrame.new(0, 0, -2.36)
+	lens.Parent = tool
+	local eye = toolPart("Eyepiece", Vector3.new(0.56, 0.56, 0.2), dark)
+	eye.CFrame = CFrame.new(0, 0, 0.66)
+	eye.Parent = tool
+	weldAll(tool, handle)
+	return tool
+end
+
+-- Dá (ou refaz) a vara e a luneta na mochila, nessa ordem (hotbar 1 e 2). Se a vara estava na mão,
+-- a nova vara já volta equipada.
+local function giveTools(player: Player)
+	local backpack = player:FindFirstChildOfClass("Backpack") or player:WaitForChild("Backpack", 5)
+	local character = player.Character
+	if not backpack or not character then
+		return
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local held = character:FindFirstChildOfClass("Tool")
+	local hadRodEquipped = held ~= nil and held.Name == ROD_TOOL
+	local hadScopeEquipped = held ~= nil and held.Name == SCOPE_TOOL
+	if humanoid and held then
+		humanoid:UnequipTools()
+	end
+	for _, container in { backpack, character } do
+		for _, child in container:GetChildren() do
+			if child:IsA("Tool") and (child.Name == ROD_TOOL or child.Name == SCOPE_TOOL) then
+				child:Destroy()
+			end
+		end
+	end
+	local data = DataService:Get(player)
+	local rod = Rods.get(if data then data.EquippedRod else "") or Rods.get(Rods.DefaultId) :: Rods.Rod
+	local rodTool = buildRodTool(rod)
+	rodTool.Parent = backpack
+	local scopeTool = buildScopeTool()
+	scopeTool.Parent = backpack
+	if humanoid and humanoid.Health > 0 then
+		if hadRodEquipped then
+			humanoid:EquipTool(rodTool)
+		elseif hadScopeEquipped then
+			humanoid:EquipTool(scopeTool)
+		end
 	end
 end
 
 function FishingService:Init()
 	RateLimiter:BindFunction("CastBait", castBait)
-	Remotes.Events.ReelResult.OnServerEvent:Connect(onReelResult)
 
 	local function setup(player: Player)
 		player.CharacterAdded:Connect(function(character)
-			onCharacter(player, character)
+			-- A mochila é recriada a cada vida: espera ela existir e entrega as ferramentas
+			character:WaitForChild("Humanoid", 10)
+			task.wait()
+			giveTools(player)
 		end)
 		if player.Character then
-			onCharacter(player, player.Character)
+			task.spawn(giveTools, player)
 		end
-		-- Trocou de vara: troca o modelo na mão
+		-- Trocou de vara na loja: troca a ferramenta (mantém a hotbar 1 e 2)
 		player:GetAttributeChangedSignal("RodId"):Connect(function()
 			local character = player.Character
-			local current = character and character:FindFirstChild("FishingRod")
-			if
-				character and (not current or current:GetAttribute("RodId") ~= player:GetAttribute("RodId"))
-			then
-				task.spawn(attachRod, player, character)
+			local backpack = player:FindFirstChildOfClass("Backpack")
+			local current = (character and character:FindFirstChild(ROD_TOOL))
+				or (backpack and backpack:FindFirstChild(ROD_TOOL))
+			if not current or current:GetAttribute("RodId") ~= player:GetAttribute("RodId") then
+				giveTools(player)
 			end
 		end)
 	end
@@ -462,7 +418,6 @@ function FishingService:Init()
 		task.spawn(setup, player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
-		endSession(player)
 		lastCast[player] = nil
 	end)
 end

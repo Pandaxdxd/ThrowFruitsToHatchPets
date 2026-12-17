@@ -19,8 +19,6 @@ local EMOJIS = {
 	Luck = "🍀",
 	TeamSlots = "🏡",
 	Backpack = "🎒",
-	ReelSpeed = "⚡",
-	CatchZone = "🎯",
 }
 
 local function passes(): { [string]: boolean }
@@ -39,10 +37,6 @@ local function effectValue(upgradeId: string, level: number): string
 		local copy = { Upgrades = table.clone(data.Upgrades or {}) }
 		copy.Upgrades.TeamSlots = level
 		return tostring(Formulas.teamSlots(copy, passes()))
-	elseif upgradeId == "ReelSpeed" then
-		return Format.percent(Upgrades.ReelSpeedPerLevel * level)
-	elseif upgradeId == "CatchZone" then
-		return Format.percent(Upgrades.CatchZonePerLevel * level)
 	elseif upgradeId == "Backpack" then
 		local copy = { Upgrades = table.clone(data.Upgrades or {}) }
 		copy.Upgrades.Backpack = level

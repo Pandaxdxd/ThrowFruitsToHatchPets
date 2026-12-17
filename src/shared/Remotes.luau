@@ -5,8 +5,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local EVENT_NAMES = {
-	"ReelResult", -- C→S sessionId, success (também usado para recolher a isca)
-	"Hooked", -- S→C { sessionId, eggId, zoneId, fruitId } quando o ovo morde
 	"FishingState", -- S→C (todos) player, state ("cast"/"hooked"/"ended"), { fruitId, origin, target, flightTime }
 	"HatchResult", -- S→C { characterId, uid, rarity, isNew, autoSold, soldFor, eggZoneId }
 	"DataUpdated", -- S→C path, value (ou dados completos no join)
@@ -15,7 +13,7 @@ local EVENT_NAMES = {
 }
 
 local FUNCTION_NAMES = {
-	"CastBait", -- clickServerTime → { ok, sessionId, hasEgg, meter, distance, luck, zoneId }
+	"CastBait", -- clickServerTime, aim → { ok, meter, distance, meterLuck, dice, diceLuck, zoneId, origin, target, flightTime, hatch?, event }
 	"BuyBait", -- fruitId: compra única, já equipa
 	"SelectFruit", -- fruitId: equipa uma isca já comprada
 	"BuyRod", -- rodId: compra e equipa

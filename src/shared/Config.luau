@@ -9,7 +9,7 @@ return {
 	MaxPlayers = 12,
 
 	-- Lançamento da isca (doca + medidor de força)
-	ThrowCooldown = 1.0, -- segundos entre lançamentos
+	ThrowCooldown = 2.5, -- s entre lançamentos (mínimo do servidor, mesmo com as animações desligadas)
 	MeterMax = 20, -- o medidor vai de 0 (vermelho, embaixo) a 20 (verde, em cima)
 	MeterPeriod = 1.5, -- segundos para o ponteiro ir 0 → 20 → 0
 	MeterLuckPerPoint = 0.1, -- sorte do lançamento = 1 + 0.1 * valor (x3 no 20)
@@ -19,16 +19,12 @@ return {
 	MaxCastAngle = 35, -- graus para os lados que o jogador pode mirar
 	EventHookRadius = 30, -- isca a esta distância do Ovo Celestial fisga o evento
 
-	-- Pescaria (mordida e minigame de puxar)
-	BiteDelayMin = 1.2, -- segundos até o ovo morder
-	BiteDelayMax = 3.0,
-	ReelTimeoutSeconds = 30, -- tempo máximo do minigame
-	ReelStartProgress = 0.3, -- progresso inicial (0..1)
-	ReelFillPerSecond = 0.26, -- progresso/s com o ovo dentro da zona
-	ReelDrainPerSecond = 0.16, -- progresso/s perdido fora da zona
-	ReelMinTimeFactor = 0.8, -- servidor exige pelo menos 80% do tempo mínimo possível
-	BaseCatchZone = 0.24, -- altura da zona de captura (fração da barra)
-	BaseMarkerSpeed = 0.32, -- velocidade do ovo no minigame (dificuldade 1)
+	-- Cinemática do lançamento (cliente): entrada com a vara, dados, câmera seguindo a fruta e o ovo rachando.
+	-- Animação "ArremessoPesca" (shared/Animations): pega a vara, isca no anzol, impulso e arremesso.
+	-- Deixe "" até publicar a animação; no Studio o cliente usa um id temporário da KeyframeSequence.
+	-- Depois de publicar pelo Animation Editor, cole aqui o id ("rbxassetid://...").
+	FishingAnimationId = "",
+	HatchAnnounceDelay = 7, -- s: anúncio de Lendário/Mítico espera a revelação na tela do jogador
 
 	-- Ovos
 	MinContributionShare = 0.10, -- (ovo de evento) parte mínima para rolagens extras
@@ -42,6 +38,10 @@ return {
 	EventEggTopGuaranteedCount = 3, -- top 3 garantem Épico ou melhor
 	EventEggMinShare = 0.01, -- 1% para ganhar a rolagem normal do evento
 
+	-- Dados da Sorte: a sorte bruta (dados × força × upgrades × passes) entra numa curva logarítmica,
+	-- para multiplicadores enormes não tornarem o Mítico comum. sorteEfetiva = 1 + fator × log10(bruta).
+	LuckLogFactor = 0.5,
+
 	-- Economia
 	IncomeTickSeconds = 1,
 	SellMultiplierSeconds = 30, -- vender = renda/s * 30
@@ -54,7 +54,7 @@ return {
 	RebirthCostGrowth = 3,
 
 	-- Dados
-	DataStoreName = "TFTHA_PlayerData_v1",
+	DataStoreName = "TFTHA_PlayerData_v2", -- v2: remake com Dados da Sorte (dados zerados)
 	LeaderboardStoreName = "TFTHA_Leaderboard_Hatches_v1",
 	AutosaveSeconds = 60,
 	LeaderboardRefreshSeconds = 120,

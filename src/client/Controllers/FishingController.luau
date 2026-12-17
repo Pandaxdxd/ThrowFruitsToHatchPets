@@ -1,71 +1,47 @@
 --!strict
--- Pescaria no cliente. Na ponta de uma doca aparece o medidor de força (vermelho embaixo → verde em cima,
--- 0 a 20). O jogador clica (mouse / R2 / botão de toque) na hora certa: quanto mais alto, mais longe vai a
--- isca e maior a sorte. O servidor calcula o valor pelo relógio do servidor; o cliente só diz quando clicou.
--- Depois que o ovo morde vem o minigame de puxar (segurar = zona sobe, soltar = zona desce).
+-- Pescaria no cliente. Com a vara na mão (hotbar 1) na ponta de uma doca, o jogador clica para preparar:
+-- entra a cinemática de entrada (joga a vara para cima, pega e se ajoelha) e aparece o medidor de força
+-- (vermelho embaixo → verde em cima, 0 a 20). Clicar na hora certa lança: quanto mais alto, mais longe vai a
+-- isca e maior a sorte. O servidor calcula tudo (força, Dados da Sorte, animal chocado) e a cinemática do
+-- lançamento mostra o resultado (CastCinematicController).
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Formulas = require(Shared.Formulas)
-local Fruits = require(Shared.Fruits)
 local Localization = require(Shared.Localization)
 local Remotes = require(Shared.Remotes)
 local Signal = require(Shared.Util.Signal)
-local Zones = require(Shared.Zones)
 
+local CastCinematicController = require(script.Parent.CastCinematicController)
 local DataController = require(script.Parent.DataController)
-local HatchAnimationController = require(script.Parent.HatchAnimationController)
 local NotificationController = require(script.Parent.NotificationController)
-local SoundController = require(script.Parent.SoundController)
 
 local FishingController = {
 	Thrown = Signal.new(), -- (cooldown)
-	StateChanged = Signal.new(), -- ("idle" | "casting" | "waiting" | "reeling" | "hatching")
+	StateChanged = Signal.new(), -- ("idle" | "entry" | "aiming" | "casting" | "cinematic")
 	DockChanged = Signal.new(), -- (atDock: boolean)
 }
 
 local player = Players.LocalPlayer
 
 local touchBinding: InputBinding? = nil
-local holding = false
 local lastCast = -math.huge
 local lastDockHint = -math.huge
 
--- Estado da pescaria
-local state = "idle" -- "idle" | "casting" | "waiting" | "reeling" | "hatching"
-local sessionId: string? = nil
-local waitingSince = 0
+local state = "idle" -- "idle" | "entry" | "aiming" | "casting" | "cinematic"
 local atDock = false
+local rodEquipped = false
 local castSpots: { BasePart } = {}
 local frozenUntil = 0 -- ponteiro parado mostrando o valor escolhido
 local frozenAlpha = 0
 local autoTarget = 16
-local hatchingSince = 0
-
--- Minigame
-type Reel = {
-	sessionId: string,
-	params: Formulas.ReelParams,
-	zonePos: number,
-	zoneVel: number,
-	markerPos: number,
-	markerTarget: number,
-	markerPause: number,
-	progress: number,
-	started: number,
-	auto: boolean,
-	rng: Random,
-	isEvent: boolean,
-}
-local reel: Reel? = nil
 local ui: { [string]: GuiObject } = {}
 
 local function setState(newState: string)
@@ -148,16 +124,19 @@ local function pointerOverGui(): boolean
 	if not playerGui then
 		return false
 	end
-	for _, object in playerGui:GetGuiObjectsAtPosition(location.X - inset.X, location.Y - inset.Y) do
-		if object.Visible and (object:IsA("GuiButton") or object.Active) then
-			return true
+	-- Testa com e sem o inset do topo (telas com IgnoreGuiInset usam a posição crua do mouse)
+	for _, position in { location - inset, location } do
+		for _, object in playerGui:GetGuiObjectsAtPosition(position.X, position.Y) do
+			if object.Visible and (object:IsA("GuiButton") or object.Active) then
+				return true
+			end
 		end
 	end
 	return false
 end
 
 ---------------------------------------------------------------------
--- UI: medidor de força e minigame
+-- UI: medidor de força
 ---------------------------------------------------------------------
 
 local function newFrame(name: string, props: { [string]: any }, parent: Instance): Frame
@@ -270,11 +249,17 @@ local function buildMeter(screen: ScreenGui)
 	value.ZIndex = 4
 
 	local hint = label("Hint", panel, UDim2.fromScale(0.92, 0.06), UDim2.fromScale(0.04, 0.84))
+
+	-- Dica parado na doca: "Clique para preparar a vara"
+	local prepHint = label("PrepHint", screen, UDim2.fromScale(0.5, 0.06), UDim2.fromScale(0.25, 0.74))
+	prepHint.TextColor3 = Color3.fromHex("#FFE066")
+	prepHint.Visible = false
+	ui.PrepHint = prepHint
 	local reach = label("Reach", panel, UDim2.fromScale(0.92, 0.05), UDim2.fromScale(0.04, 0.915))
 	reach.TextColor3 = Color3.fromHex("#C9C3E6")
 
 	-- Resultado do lançamento (grande, no centro)
-	local result = label("Result", screen, UDim2.fromScale(0.4, 0.08), UDim2.fromScale(0.3, 0.3))
+	local result = label("Result", screen, UDim2.fromScale(0.4, 0.08), UDim2.fromScale(0.3, 0.6))
 	result.Visible = false
 	local resultSub = label("ResultSub", result, UDim2.fromScale(1, 0.5), UDim2.fromScale(0, 1))
 	resultSub.TextColor3 = Color3.fromHex("#FFFFFF")
@@ -290,91 +275,6 @@ local function buildMeter(screen: ScreenGui)
 	ui.ResultSub = resultSub
 end
 
-local function buildReel(screen: ScreenGui)
-	local panel = newFrame("Panel", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.68, 0.5),
-		Size = UDim2.fromScale(0.16, 0.56),
-		SizeConstraint = Enum.SizeConstraint.RelativeYY,
-		BackgroundColor3 = Color3.fromHex("#2A2640"),
-		BackgroundTransparency = 0.1,
-		Visible = false,
-	}, screen)
-	corner(panel, 0.12)
-	stroke(panel, 4)
-
-	local bar = newFrame("Bar", {
-		Position = UDim2.fromScale(0.12, 0.04),
-		Size = UDim2.fromScale(0.46, 0.84),
-		BackgroundColor3 = Color3.fromHex("#16314A"),
-		ClipsDescendants = true,
-	}, panel)
-	corner(bar, 0.18)
-	stroke(bar, 3)
-	local water = Instance.new("UIGradient")
-	water.Color = ColorSequence.new(Color3.fromHex("#4FC3F7"), Color3.fromHex("#0D47A1"))
-	water.Rotation = 90
-	water.Parent = bar
-
-	local zone = newFrame("Zone", {
-		AnchorPoint = Vector2.new(0, 1),
-		Size = UDim2.fromScale(1, 0.25),
-		Position = UDim2.fromScale(0, 1),
-		BackgroundColor3 = Color3.fromHex("#5CD65C"),
-		BackgroundTransparency = 0.25,
-	}, bar)
-	corner(zone, 0.2)
-	local zoneStroke = Instance.new("UIStroke")
-	zoneStroke.Thickness = 2
-	zoneStroke.Color = Color3.fromHex("#C8FFC8")
-	zoneStroke.Parent = zone
-
-	local marker = label("Marker", bar, UDim2.fromScale(1.1, 0.12), UDim2.fromScale(-0.05, 0.5))
-	marker.AnchorPoint = Vector2.new(0, 0.5)
-	marker.Text = "🥚"
-	marker.ZIndex = 3
-
-	local progressBack = newFrame("ProgressBack", {
-		Position = UDim2.fromScale(0.68, 0.04),
-		Size = UDim2.fromScale(0.18, 0.84),
-		BackgroundColor3 = Color3.fromHex("#120F1D"),
-	}, panel)
-	corner(progressBack, 0.4)
-	local progressFill = newFrame("ProgressFill", {
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.fromScale(1, 0.3),
-		BackgroundColor3 = Color3.fromHex("#FFD54F"),
-	}, progressBack)
-	corner(progressFill, 0.4)
-
-	local hint = label("Hint", panel, UDim2.fromScale(0.96, 0.08), UDim2.fromScale(0.02, 0.9))
-
-	local title = label("Title", screen, UDim2.fromScale(0.5, 0.09), UDim2.fromScale(0.25, 0.2))
-	title.TextColor3 = Color3.fromHex("#FFD54F")
-	title.Visible = false
-
-	ui.Panel = panel
-	ui.Bar = bar
-	ui.Zone = zone
-	ui.Marker = marker
-	ui.ProgressFill = progressFill
-	ui.Hint = hint
-	ui.Title = title
-end
-
-local function buildGui(): ScreenGui
-	local screen = Instance.new("ScreenGui")
-	screen.Name = "FishingGui"
-	screen.ResetOnSpawn = false
-	screen.IgnoreGuiInset = true
-	screen.DisplayOrder = 5
-	screen.Parent = player:WaitForChild("PlayerGui")
-	buildMeter(screen)
-	buildReel(screen)
-	return screen
-end
-
 local function inputKind(): string
 	local input = UserInputService.PreferredInput
 	if input == Enum.PreferredInput.Touch then
@@ -383,27 +283,6 @@ local function inputKind(): string
 		return "Pad"
 	end
 	return "Mouse"
-end
-
-local function showTitle(text: string, color: Color3)
-	local title = ui.Title :: TextLabel?
-	if not title then
-		return
-	end
-	title.Text = text
-	title.TextColor3 = color
-	title.Visible = true
-	title.Size = UDim2.fromScale(0.3, 0.05)
-	TweenService:Create(
-		title,
-		TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		{ Size = UDim2.fromScale(0.5, 0.09) }
-	):Play()
-	task.delay(1.3, function()
-		if title.Text == text then
-			title.Visible = false
-		end
-	end)
 end
 
 local function meterColor(alpha: number): Color3
@@ -417,45 +296,13 @@ local function meterColor(alpha: number): Color3
 	return Color3.fromHex("#FF5A2E")
 end
 
-local function showResult(meter: number, distance: number, luck: number, zoneId: string?)
-	local result = ui.Result :: TextLabel?
-	local sub = ui.ResultSub :: TextLabel?
-	if not result or not sub then
-		return
-	end
-	local alpha = meter / Config.MeterMax
-	local key = if meter >= Config.MeterMax
-		then "Meter_Perfect"
-		elseif alpha >= 0.75 then "Meter_Great"
-		elseif alpha >= 0.4 then "Meter_Good"
-		else "Meter_Weak"
-	local zone = if zoneId then Zones.get(zoneId) else nil
-	result.Text = Localization.T(key) .. "  " .. meter .. "/" .. Config.MeterMax
-	result.TextColor3 = meterColor(alpha)
-	sub.Text = Localization.T("Meter_Result", { distance, string.format("%.1f", luck) })
-		.. (if zone then "  •  " .. Localization.T(zone.NameKey) else "")
-	result.Visible = true
-	result.Size = UDim2.fromScale(0.25, 0.05)
-	TweenService:Create(
-		result,
-		TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-		{ Size = UDim2.fromScale(0.4, 0.08) }
-	):Play()
-	local shownText = result.Text
-	task.delay(2.2, function()
-		if result.Text == shownText then
-			result.Visible = false
-		end
-	end)
-end
-
 local function updateMeter()
 	local panel = ui.Meter
 	if not panel then
 		return
 	end
-	-- Some ao lançar e só volta quando o personagem chocado já entrou no inventário
-	local show = atDock and state == "idle"
+	-- Só aparece com o boneco ajoelhado (depois da entrada); some ao lançar
+	local show = atDock and (state == "aiming" or (state == "casting" and os.clock() < frozenUntil))
 	panel.Visible = show
 	if not show then
 		return
@@ -481,169 +328,30 @@ local function updateMeter()
 		hint.Text = if FishingController:IsAutoEnabled()
 			then Localization.T("Fish_Auto")
 			else Localization.T("Meter_Hint" .. inputKind())
-		hint.TextTransparency = if state == "idle" then 0 else 0.6
 	end
 	local reach = ui.MeterReach :: TextLabel?
 	if reach then
 		reach.Text = Localization.T("Meter_Reach", { FishingController:GetPower() })
 	end
-	panel.BackgroundTransparency = if state == "idle" then 0.15 else 0.45
+end
+
+local function buildGui(): ScreenGui
+	local screen = Instance.new("ScreenGui")
+	screen.Name = "FishingGui"
+	screen.ResetOnSpawn = false
+	screen.IgnoreGuiInset = true
+	screen.DisplayOrder = 5
+	screen.Parent = player:WaitForChild("PlayerGui")
+	buildMeter(screen)
+	return screen
+end
+
+function FishingController:IsRodEquipped(): boolean
+	return rodEquipped
 end
 
 ---------------------------------------------------------------------
--- Minigame de puxar
----------------------------------------------------------------------
-
-local function finishReel(success: boolean)
-	local current = reel
-	if not current then
-		return
-	end
-	reel = nil
-	Remotes.Events.ReelResult:FireServer(current.sessionId, success)
-	sessionId = nil
-	if ui.Panel then
-		ui.Panel.Visible = false
-	end
-	if success then
-		SoundController:Play("Hatch")
-		showTitle(Localization.T("Fish_Caught"), Color3.fromHex("#5CD65C"))
-	else
-		showTitle(Localization.T("Fish_Lost"), Color3.fromHex("#FF4D4D"))
-	end
-	if success and not current.isEvent then
-		-- Espera a animação de chocar terminar (personagem no inventário) para liberar o medidor
-		hatchingSince = os.clock()
-		setState("hatching")
-	else
-		setState("idle")
-	end
-	lastCast = os.clock()
-end
-
-local function startReel(info: any)
-	if type(info) ~= "table" or type(info.sessionId) ~= "string" or info.sessionId ~= sessionId then
-		return
-	end
-	local zoneId = if type(info.zoneId) == "string" then info.zoneId else "sakura"
-	local fruitId = if type(info.fruitId) == "string" then info.fruitId else Fruits.DefaultId
-	local data = DataController:Get()
-	local params = Formulas.reelParams(zoneId, fruitId, data and data.Upgrades)
-	local rng = Random.new()
-	reel = {
-		sessionId = info.sessionId,
-		params = params,
-		zonePos = math.max(0, 0.5 - params.catchZone / 2),
-		zoneVel = 0,
-		markerPos = 0.5,
-		markerTarget = rng:NextNumber(0.1, 0.9),
-		markerPause = 0,
-		progress = params.start,
-		started = os.clock(),
-		auto = FishingController:IsAutoEnabled(),
-		rng = rng,
-		isEvent = zoneId == Zones.Event.Id,
-	}
-	setState("reeling")
-	local zone = ui.Zone
-	if zone then
-		zone.Size = UDim2.fromScale(1, params.catchZone)
-	end
-	local hint = ui.Hint :: TextLabel?
-	if hint then
-		local kind = inputKind()
-		hint.Text = if reel.auto
-			then Localization.T("Fish_Auto")
-			elseif kind == "Touch" then Localization.T("Fish_HoldTouch")
-			elseif kind == "Pad" then Localization.T("Fish_HoldPad")
-			else Localization.T("Fish_HoldMouse")
-	end
-	if ui.Panel then
-		ui.Panel.Visible = true
-	end
-	showTitle(Localization.T("Fish_Bite"), Color3.fromHex("#FFD54F"))
-end
-
-local ZONE_ACCEL = 2.6
-local ZONE_MAX_SPEED = 1.1
-
-local function stepReel(dt: number)
-	local current = reel
-	if not current then
-		return
-	end
-	local params = current.params
-	local rng = current.rng
-	local zoneSize = params.catchZone
-
-	if current.markerPause > 0 then
-		current.markerPause -= dt
-	else
-		local delta = current.markerTarget - current.markerPos
-		local step = params.markerSpeed * dt * (0.7 + math.abs(math.sin(os.clock() * 2.3)) * 0.8)
-		if math.abs(delta) <= step then
-			current.markerPos = current.markerTarget
-			current.markerTarget = math.clamp(current.markerPos + rng:NextNumber(-0.6, 0.6), 0.04, 0.96)
-			if rng:NextNumber() < 0.35 then
-				current.markerPause = rng:NextNumber(0.15, 0.6)
-			end
-		else
-			current.markerPos += math.sign(delta) * step
-		end
-	end
-
-	local up: boolean
-	if current.auto then
-		local zoneCenter = current.zonePos + zoneSize / 2
-		up = current.markerPos > zoneCenter + current.zoneVel * 0.25
-	else
-		up = holding
-	end
-	current.zoneVel = math.clamp(
-		current.zoneVel + (if up then ZONE_ACCEL else -ZONE_ACCEL) * dt,
-		-ZONE_MAX_SPEED,
-		ZONE_MAX_SPEED
-	)
-	current.zonePos += current.zoneVel * dt
-	if current.zonePos < 0 then
-		current.zonePos = 0
-		current.zoneVel = math.max(0, -current.zoneVel * 0.3)
-	elseif current.zonePos > 1 - zoneSize then
-		current.zonePos = 1 - zoneSize
-		current.zoneVel = math.min(0, -current.zoneVel * 0.3)
-	end
-
-	local inside = current.markerPos >= current.zonePos and current.markerPos <= current.zonePos + zoneSize
-	if inside then
-		current.progress += params.fill * dt
-	else
-		current.progress -= params.drain * dt
-	end
-
-	local zone = ui.Zone
-	if zone then
-		zone.Position = UDim2.fromScale(0, 1 - current.zonePos)
-		zone.BackgroundColor3 = if inside then Color3.fromHex("#5CD65C") else Color3.fromHex("#FFA726")
-	end
-	local marker = ui.Marker
-	if marker then
-		marker.Position = UDim2.fromScale(-0.05, 1 - current.markerPos)
-		marker.Rotation = math.sin(os.clock() * 12) * (if inside then 8 else 22)
-	end
-	local fill = ui.ProgressFill
-	if fill then
-		fill.Size = UDim2.fromScale(1, math.clamp(current.progress, 0, 1))
-	end
-
-	if current.progress >= 1 then
-		finishReel(true)
-	elseif current.progress <= 0 or os.clock() - current.started > 28 then
-		finishReel(false)
-	end
-end
-
----------------------------------------------------------------------
--- Lançar / recolher
+-- Preparar / lançar
 ---------------------------------------------------------------------
 
 local function faceSea(angle: number)
@@ -654,16 +362,23 @@ local function faceSea(angle: number)
 	end
 end
 
+local function cancel()
+	if state == "entry" or state == "aiming" or state == "cinematic" or state == "casting" then
+		CastCinematicController:Cancel()
+		setState("idle")
+	end
+end
+
 local function cast()
 	local clickTime = Workspace:GetServerTimeNow()
 	local aim = aimAngle()
 	frozenAlpha = Formulas.meterAlpha(clickTime)
 	frozenUntil = os.clock() + 1.2
-	faceSea(aim)
 	setState("casting")
 	lastCast = os.clock()
 	autoTarget = Random.new():NextInteger(13, Config.MeterMax)
 	FishingController.Thrown:Fire(FishingController:GetCooldown())
+	local auto = FishingController:IsAutoEnabled()
 	task.spawn(function()
 		local ok, result = pcall(function()
 			return Remotes.Functions.CastBait:InvokeServer(clickTime, aim)
@@ -671,40 +386,23 @@ local function cast()
 		if state ~= "casting" then
 			return
 		end
-		if ok and type(result) == "table" and result.ok and type(result.sessionId) == "string" then
-			sessionId = result.sessionId
-			waitingSince = os.clock()
-			setState("waiting")
-			if type(result.meter) == "number" then
-				frozenAlpha = result.meter / Config.MeterMax
-				showResult(
-					result.meter,
-					tonumber(result.distance) or 0,
-					tonumber(result.luck) or 1,
-					result.zoneId
-				)
-			end
-			if not result.hasEgg then
-				NotificationController:ShowKey("Fish_NoEgg", nil, "info")
-			end
+		if ok and type(result) == "table" and result.ok then
+			setState("cinematic")
+			CastCinematicController:Cast(result, auto, function()
+				lastCast = os.clock()
+				setState("idle")
+			end)
 		else
 			if ok and type(result) == "table" and type(result.err) == "string" then
 				NotificationController:ShowKey(result.err, nil, "error")
 			end
+			CastCinematicController:Cancel()
 			setState("idle")
 		end
 	end)
 end
 
-local function reelIn()
-	if sessionId then
-		Remotes.Events.ReelResult:FireServer(sessionId, false)
-	end
-	sessionId = nil
-	setState("idle")
-	lastCast = os.clock()
-end
-
+-- Clique parado na doca: prepara (entrada) e mostra o medidor.
 function FishingController:TryCast(fromMouse: boolean?)
 	if not DataController.Ready or state ~= "idle" then
 		return
@@ -716,6 +414,9 @@ function FishingController:TryCast(fromMouse: boolean?)
 	then
 		return
 	end
+	if not rodEquipped then
+		return
+	end
 	if not atDock then
 		if not fromMouse and os.clock() - lastDockHint > 2 then
 			lastDockHint = os.clock()
@@ -723,7 +424,28 @@ function FishingController:TryCast(fromMouse: boolean?)
 		end
 		return
 	end
-	if os.clock() - lastCast < FishingController:GetCooldown() then
+	if os.clock() - lastCast < 0.4 then
+		return
+	end
+	faceSea(aimAngle())
+	setState("entry")
+	CastCinematicController:Entry(function()
+		if state == "entry" then
+			setState("aiming")
+		end
+	end)
+end
+
+-- Clique com o medidor na tela: lança.
+local function tryLaunch(fromMouse: boolean)
+	if state ~= "aiming" or not atDock then
+		return
+	end
+	if
+		fromMouse
+		and UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+		and pointerOverGui()
+	then
 		return
 	end
 	cast()
@@ -734,6 +456,38 @@ function FishingController:SetTouchButton(button: GuiButton?)
 	if touchBinding then
 		touchBinding.UIButton = button
 	end
+end
+
+local function updateHints()
+	local prepHint = ui.PrepHint :: TextLabel?
+	if not prepHint then
+		return
+	end
+	local kind = inputKind()
+	if state == "idle" and atDock and not FishingController:IsAutoEnabled() then
+		prepHint.Visible = true
+		prepHint.Text = if rodEquipped
+			then Localization.T("Prep_Hint" .. kind)
+			else Localization.T("Fish_EquipRod" .. (if kind == "Mouse" then "Key" else ""))
+	else
+		prepHint.Visible = false
+	end
+end
+
+local function watchTools(character: Model)
+	local function refresh()
+		local tool = character:FindFirstChild("FishingRod")
+		local equipped = tool ~= nil and tool:IsA("Tool")
+		if equipped ~= rodEquipped then
+			rodEquipped = equipped
+			if not equipped then
+				cancel()
+			end
+		end
+	end
+	character.ChildAdded:Connect(refresh)
+	character.ChildRemoved:Connect(refresh)
+	refresh()
 end
 
 function FishingController:Init()
@@ -767,41 +521,20 @@ function FishingController:Init()
 	context.Parent = player:WaitForChild("PlayerScripts")
 
 	fishAction.Pressed:Connect(function()
-		holding = true
+		if player:GetAttribute("ScopeOpen") then
+			return
+		end
 		local byMouse = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
 		if state == "idle" then
 			FishingController:TryCast(byMouse)
-		elseif state == "waiting" and os.clock() - waitingSince > 0.6 then
-			-- Clicar enquanto espera a mordida recolhe a isca
-			reelIn()
-		end
-	end)
-	fishAction.Released:Connect(function()
-		holding = false
-	end)
-
-	Remotes.Events.Hooked.OnClientEvent:Connect(startReel)
-
-	-- O servidor encerrou a pesca (ovo escapou, morreu, isca sem ovo recolhida, etc.)
-	Remotes.Events.FishingState.OnClientEvent:Connect(function(who: Player, newState: string)
-		if who ~= player or newState ~= "ended" then
-			return
-		end
-		if reel then
-			reel = nil
-			if ui.Panel then
-				ui.Panel.Visible = false
-			end
-		end
-		if state == "waiting" or state == "reeling" then
-			sessionId = nil
-			setState("idle")
+		elseif state == "aiming" then
+			tryLaunch(byMouse)
 		end
 	end)
 
-	RunService.RenderStepped:Connect(function(dt)
-		stepReel(dt)
+	RunService.RenderStepped:Connect(function()
 		updateMeter()
+		updateHints()
 	end)
 
 	local lastScan = 0
@@ -818,39 +551,33 @@ function FishingController:Init()
 		if nowAtDock ~= atDock then
 			atDock = nowAtDock
 			FishingController.DockChanged:Fire(atDock)
-		end
-		-- Chocando: libera o medidor quando a animação acaba (ou se o resultado nunca chegar)
-		if state == "hatching" then
-			local elapsed = os.clock() - hatchingSince
-			if (elapsed > 1.5 and not HatchAnimationController:IsBusy()) or elapsed > 20 then
-				lastCast = os.clock() - FishingController:GetCooldown() + 0.4
-				setState("idle")
+			-- Saiu da doca no meio da preparação/mira: cancela
+			if not atDock and (state == "entry" or state == "aiming") then
+				cancel()
 			end
 		end
-		-- Isca sem ovo: recolhe sozinha depois de um tempo
-		if state == "waiting" and sessionId and os.clock() - waitingSince > 14 then
-			reelIn()
-		end
-		-- Pesca automática (passe): clica quando o ponteiro passa do alvo sorteado
+		-- Pesca automática (passe): com a vara na mão, lança direto quando o ponteiro passa do alvo
 		if
 			state == "idle"
 			and atDock
+			and rodEquipped
 			and FishingController:IsAutoEnabled()
 			and os.clock() - lastCast >= FishingController:GetCooldown() + 0.3
 			and Formulas.meterValue(Workspace:GetServerTimeNow()) >= autoTarget
 		then
+			faceSea(aimAngle())
 			cast()
 		end
 	end)
 
-	player.CharacterAdded:Connect(function()
-		reel = nil
-		sessionId = nil
-		if ui.Panel then
-			ui.Panel.Visible = false
-		end
+	player.CharacterAdded:Connect(function(character)
+		rodEquipped = false
 		setState("idle")
+		watchTools(character)
 	end)
+	if player.Character then
+		watchTools(player.Character)
+	end
 end
 
 return FishingController
