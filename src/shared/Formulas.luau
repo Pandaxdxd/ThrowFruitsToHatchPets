@@ -124,7 +124,7 @@ function Formulas.luckMultiplier(
 end
 
 function Formulas.teamSlots(data: any, passes: Passes?): number
-	local level = (data.Upgrades and data.Upgrades.TeamSlots) or 0
+	local level = math.min((data.Upgrades and data.Upgrades.TeamSlots) or 0, Upgrades.ById.TeamSlots.MaxLevel)
 	local extra = if passes and passes.ExtraSlots then Monetization.ExtraSlotsAmount else 0
 	return Config.BaseTeamSlots + Upgrades.SlotsPerLevel * level + extra
 end
@@ -249,15 +249,23 @@ export type ReelParams = {
 }
 
 -- Parâmetros do minigame de puxar. A isca (Ease) aumenta a zona e acalma o ovo; a zona define a agitação.
-function Formulas.reelParams(zoneId: string, fruitId: string): ReelParams
+-- Os upgrades ReelSpeed (enche mais rápido) e CatchZone (zona verde maior) vêm de data.Upgrades.
+function Formulas.reelParams(zoneId: string, fruitId: string, upgrades: { [string]: number }?): ReelParams
 	local zone = Zones.get(zoneId)
 	local difficulty = if zone then zone.Difficulty else 1
 	local fruit = Fruits.get(fruitId)
 	local ease = if fruit then fruit.Ease else 0
-	local fill = Config.ReelFillPerSecond
+	local speedLevel = (upgrades and upgrades.ReelSpeed) or 0
+	local zoneLevel = (upgrades and upgrades.CatchZone) or 0
+	local fill = Config.ReelFillPerSecond * (1 + Upgrades.ReelSpeedPerLevel * speedLevel)
 	local start = Config.ReelStartProgress
+	local zoneBonus = 1 + Upgrades.CatchZonePerLevel * zoneLevel
 	return {
-		catchZone = math.clamp(Config.BaseCatchZone * (1 + ease * 1.2) / math.sqrt(difficulty), 0.12, 0.6),
+		catchZone = math.clamp(
+			Config.BaseCatchZone * (1 + ease * 1.2) * zoneBonus / math.sqrt(difficulty),
+			0.12,
+			0.7
+		),
 		markerSpeed = Config.BaseMarkerSpeed * difficulty * (1 - ease * 0.45),
 		fill = fill,
 		drain = Config.ReelDrainPerSecond * (1 - ease * 0.4),

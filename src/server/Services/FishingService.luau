@@ -271,7 +271,8 @@ local function onReelResult(player: Player, sessionId: any, success: any)
 		return
 	end
 
-	local params = Formulas.reelParams(session.zoneId, session.fruitId)
+	local data = DataService:Get(player)
+	local params = Formulas.reelParams(session.zoneId, session.fruitId, data and data.Upgrades)
 	local elapsed = os.clock() - session.hookAt
 	local legit = elapsed >= params.minTime * Config.ReelMinTimeFactor
 		and elapsed <= Config.ReelTimeoutSeconds + 2

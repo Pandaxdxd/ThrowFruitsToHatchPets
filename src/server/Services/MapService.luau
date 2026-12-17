@@ -23,6 +23,8 @@ local PEN_XS = { -165, -99, -33, 33, 99, 165 }
 local PEN_ZS = { 92, 140 }
 local ISLAND_HALF = 260 -- meia largura da ilha inicial (paredes invisíveis ficam aqui)
 local ISLAND_BACK_Z = 230 -- fundo da ilha (atrás dos cercados)
+local WALL_H = 16 -- altura da muralha da ilha
+local WALL_T = 4 -- espessura da muralha da ilha
 
 type PartProps = {
 	Name: string?,
@@ -47,17 +49,45 @@ local function make(props: PartProps): BasePart
 	part.Size = props.Size
 	part.CFrame = props.CFrame
 	part.Color = props.Color or Color3.new(1, 1, 1)
-	part.Material = props.Material or Enum.Material.SmoothPlastic
 	part.Transparency = props.Transparency or 0
 	part.Anchored = true
 	part.CanCollide = if props.CanCollide == nil then true else props.CanCollide
 	part.CanQuery = if props.CanQuery == nil then true else props.CanQuery
 	part.CanTouch = false
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
+	-- Estilo LEGO: todo plástico vira bloco com pinos em cima (os pinos só aparecem no material Plastic).
+	-- Outros materiais (Neon, areia, madeira...) ficam lisos.
+	local material = props.Material or Enum.Material.Plastic
+	if material == Enum.Material.SmoothPlastic then
+		material = Enum.Material.Plastic
+	end
+	part.Material = material
+	if material == Enum.Material.Plastic and props.Transparency == nil then
+		part.TopSurface = Enum.SurfaceType.Studs
+		part.BottomSurface = Enum.SurfaceType.Inlet
+	else
+		part.TopSurface = Enum.SurfaceType.Smooth
+		part.BottomSurface = Enum.SurfaceType.Smooth
+	end
 	part.Parent = props.Parent
 	return part
 end
+
+-- Pinos também nas faces laterais (tijolo de LEGO visto de lado, como nas muralhas).
+local function studSides(part: BasePart): BasePart
+	part.FrontSurface = Enum.SurfaceType.Studs
+	part.BackSurface = Enum.SurfaceType.Studs
+	part.LeftSurface = Enum.SurfaceType.Studs
+	part.RightSurface = Enum.SurfaceType.Studs
+	return part
+end
+
+-- Paleta das muralhas (tijolo creme, acabamento amarelo, topo de arbusto, detalhe azul)
+local BRICK = Color3.fromHex("#F2EBDC")
+local BRICK_DARK = Color3.fromHex("#E2D6BE")
+local BRICK_TRIM = Color3.fromHex("#FFD23F")
+local BRICK_BLUE = Color3.fromHex("#2F6FE0")
+local HEDGE = Color3.fromHex("#4CAF50")
+local HEDGE_LIGHT = Color3.fromHex("#7CD957")
 
 local function folder(name: string, parent: Instance): Folder
 	local f = Instance.new("Folder")
@@ -1863,6 +1893,106 @@ local ISLAND_BUILDERS: { [string]: (Instance, Vector3, Random) -> () } = {
 -- Mar, praia e docas
 ---------------------------------------------------------------------
 
+-- Portal estilo LEGO que emoldura a faixa de pesca no começo de cada área: pilares de tijolo creme,
+-- arco na cor da área, placa com nome e força necessária (texto preenchido pelo WorldController),
+-- arbustos e bandeiras em cima. Os pilares ficam fora da faixa onde os ovos aparecem.
+local function zoneGate(parent: Instance, zone: Zones.Zone, z: number)
+	local gate = folder("Gate_" .. zone.Id, parent)
+	local halfSpan = Zones.EggHalfWidth + 16
+	local bottom = -8
+	local height = 46
+	local pillar = 16
+	local beamH = 8
+	for _, side in { -1, 1 } do
+		local x = side * halfSpan
+		local levels = 6
+		local levelH = (height - bottom) / levels
+		for i = 0, levels - 1 do
+			studSides(
+				cube(
+					gate,
+					"GatePillar",
+					Vector3.new(pillar, levelH, 10),
+					Vector3.new(x, bottom + levelH * (i + 0.5), z),
+					if i % 2 == 0 then BRICK else BRICK_DARK
+				)
+			)
+		end
+		studSides(
+			cube(gate, "GateBand", Vector3.new(pillar + 0.6, 2.4, 10.6), Vector3.new(x, 6, z), BRICK_BLUE)
+		)
+		-- degrau do arco (quina interna)
+		studSides(
+			cube(
+				gate,
+				"GateArch",
+				Vector3.new(6, 6, 9),
+				Vector3.new(x - side * (pillar / 2 + 3), height - beamH - 3, z),
+				zone.ThemeColor
+			)
+		)
+		-- arbusto e bandeira em cima do pilar
+		local top = Vector3.new(x, height + 2.4, z)
+		cube(gate, "GateBush", Vector3.new(pillar + 2, 4, 12), top + Vector3.new(0, 2, 0), HEDGE)
+		cube(gate, "GateBush", Vector3.new(8, 3, 7), top + Vector3.new(-3, 5, 1), HEDGE_LIGHT)
+		cube(gate, "GateBush", Vector3.new(7, 3, 6), top + Vector3.new(4, 5, -1), HEDGE)
+		cube(gate, "FlagPole", Vector3.new(0.8, 14, 0.8), top + Vector3.new(0, 10, 0), BRICK_BLUE)
+		for stripe = 0, 2 do
+			cube(
+				gate,
+				"Flag",
+				Vector3.new(6, 1.4, 0.4),
+				top + Vector3.new(side * -3.4, 15.4 - stripe * 1.4, 0),
+				if stripe % 2 == 0 then zone.ThemeColor else BRICK_TRIM
+			)
+		end
+	end
+	-- viga do arco na cor da área, com acabamento amarelo
+	studSides(
+		cube(
+			gate,
+			"GateBeam",
+			Vector3.new(halfSpan * 2 + pillar, beamH, 10),
+			Vector3.new(0, height - beamH / 2, z),
+			zone.ThemeColor
+		)
+	)
+	studSides(
+		cube(
+			gate,
+			"GateTrim",
+			Vector3.new(halfSpan * 2 + pillar + 1, 1.4, 11),
+			Vector3.new(0, height + 0.7, z),
+			BRICK_TRIM
+		)
+	)
+	-- placa no meio da viga
+	local signPos = Vector3.new(0, height + 9, z)
+	studSides(
+		cube(gate, "GateSignFrame", Vector3.new(74, 20, 2), signPos + Vector3.new(0, 0, 5.6), BRICK_TRIM)
+	)
+	local sign = make({
+		Name = "ZoneSign_" .. zone.Id,
+		Size = Vector3.new(70, 16, 1),
+		CFrame = CFrame.new(signPos + Vector3.new(0, 0, 6.8)),
+		Color = Color3.fromHex("#1E2A5A"),
+		Material = Enum.Material.SmoothPlastic,
+		Transparency = 0, -- sem pinos na placa (o texto fica limpo)
+		CanCollide = false,
+		CanQuery = false,
+		Parent = gate,
+	})
+	for _, sx in { -1, 1 } do
+		cube(gate, "GateSignBush", Vector3.new(10, 5, 4), signPos + Vector3.new(sx * 34, 9, 5.6), HEDGE)
+	end
+	local label = surfaceLabel(sign, Enum.NormalId.Back, zone.Id, zone.ThemeColor, "ZoneSignGui")
+	local gui = label.Parent :: SurfaceGui
+	gui.PixelsPerStud = 12
+	gui.MaxDistance = 2500
+	gui:SetAttribute("ZoneNameKey", zone.NameKey)
+	gui:SetAttribute("MinDistance", zone.MinDistance)
+end
+
 local function buildSea(map: Instance)
 	local sea = folder("Sea", map)
 	local half = Zones.SeaHalfWidth
@@ -1930,48 +2060,9 @@ local function buildSea(map: Instance)
 				buoy(sea, Vector3.new(x, Zones.WaterLevel, zStart), zone.ThemeColor)
 			end
 		end
-		local signZ = zStart - 6
-		local sign = make({
-			Name = "ZoneSign_" .. zone.Id,
-			Size = Vector3.new(40, 10, 1),
-			CFrame = CFrame.new(0, Zones.WaterLevel + 14 + zone.Order * 3, signZ),
-			Color = Color3.fromHex("#4E342E"),
-			CanCollide = false,
-			CanQuery = false,
-			Parent = sea,
-		})
-		-- Moldura em blocos na cor da área
-		cube(
-			sea,
-			"ZoneSignFrame",
-			Vector3.new(42, 12, 0.8),
-			sign.Position + Vector3.new(0, 0, -0.6),
-			zone.ThemeColor
-		)
-		for _, corner in
-			{ Vector3.new(-21, 6, 0), Vector3.new(21, 6, 0), Vector3.new(-21, -6, 0), Vector3.new(21, -6, 0) }
-		do
-			cube(
-				sea,
-				"ZoneSignCorner",
-				Vector3.new(2, 2, 1.6),
-				sign.Position + corner,
-				Color3.fromHex("#FFC93C")
-			)
-		end
-		local label = surfaceLabel(sign, Enum.NormalId.Back, zone.Id, zone.ThemeColor, "ZoneSignGui")
-		local gui = label.Parent :: SurfaceGui
-		gui:SetAttribute("ZoneNameKey", zone.NameKey)
-		gui:SetAttribute("MinDistance", zone.MinDistance)
-		for _, side in { -1, 1 } do
-			local poleHeight = sign.Position.Y + 6
-			cube(
-				sea,
-				"SignPole",
-				Vector3.new(1.4, poleHeight, 1.4),
-				Vector3.new(side * 18, poleHeight / 2 - 6, signZ - 1),
-				Color3.fromHex("#5D4037")
-			)
+		-- Portal de tijolos no começo de cada área (a primeira começa nas docas e não tem portal)
+		if zone.MinDistance > 0 then
+			zoneGate(sea, zone, zStart - 6)
 		end
 
 		-- Ilhas temáticas dos dois lados da faixa da área (fora da faixa onde os ovos aparecem)
@@ -2809,159 +2900,355 @@ local function buildPlaza(map: Instance)
 end
 
 ---------------------------------------------------------------------
--- Muralha de pedra em volta da ilha (laterais e fundo), com ameias e torres
+-- Vegetação voxel da ilha inicial: arbustos fofos, pinheiros e árvores redondas (verdes e de outono)
 ---------------------------------------------------------------------
 
-local WALL_H = 16
-local WALL_T = 4
+local BUSH_GREENS = { Color3.fromHex("#3FA34D"), Color3.fromHex("#4CAF50"), Color3.fromHex("#66BB44") }
+local FLOWER_COLORS = { Color3.fromHex("#B388FF"), Color3.fromHex("#FFD54F"), Color3.fromHex("#FF80AB") }
+local TREE_GREENS = { Color3.fromHex("#43A047"), Color3.fromHex("#66BB6A"), Color3.fromHex("#7CB342") }
+local AUTUMN = { Color3.fromHex("#FF7043"), Color3.fromHex("#FFA726"), Color3.fromHex("#E64A19") }
 
-local function wallSegment(parent: Instance, from: Vector3, to: Vector3)
-	local dir = (to - from).Unit
-	local length = (to - from).Magnitude
-	local alongX = math.abs(dir.X) > 0.5
-	local mid = (from + to) / 2
-	local function sized(along: number, height: number, thick: number): Vector3
-		return if alongX then Vector3.new(along, height, thick) else Vector3.new(thick, height, along)
+local function voxelBush(parent: Instance, base: Vector3, size: number, rng: Random)
+	local s = size
+	local function green(): Color3
+		return BUSH_GREENS[rng:NextInteger(1, #BUSH_GREENS)]
 	end
-	local stone = Color3.fromHex("#A7A9AC")
-	local dark = Color3.fromHex("#8C8F93")
-	-- Corpo da muralha em fiadas alternadas (cara de blocos de pedra)
-	local courses = 4
-	for i = 0, courses - 1 do
-		local h = WALL_H / courses
-		make({
-			Name = "Wall",
-			Size = sized(length, h, WALL_T),
-			CFrame = CFrame.new(mid + Vector3.new(0, GROUND_Y + h * (i + 0.5), 0)),
-			Color = if i % 2 == 0 then stone else dark,
-			CanQuery = false,
-			Parent = parent,
-		})
+	cube(
+		parent,
+		"BushBase",
+		Vector3.new(s * 1.3, 0.6, s * 1.3),
+		base + Vector3.new(0, 0.3, 0),
+		Color3.fromHex("#2E7D32")
+	)
+	cube(parent, "Bush", Vector3.new(s, s * 0.55, s), base + Vector3.new(0, s * 0.3, 0), green())
+	cube(parent, "Bush", Vector3.new(s * 0.7, s * 0.35, s * 0.7), base + Vector3.new(0, s * 0.7, 0), green())
+	for i = 1, 5 do
+		local angle = i * 1.25 + rng:NextNumber(0, 0.6)
+		local b = s * rng:NextNumber(0.35, 0.5)
+		cube(
+			parent,
+			"Bush",
+			Vector3.new(b, b * 0.8, b),
+			base
+				+ Vector3.new(
+					math.cos(angle) * s * 0.4,
+					s * rng:NextNumber(0.2, 0.55),
+					math.sin(angle) * s * 0.4
+				),
+			green()
+		)
 	end
-	-- Blocos salientes aleatórios para quebrar a parede lisa
-	local rng = Random.new(math.floor(from.X * 3 + from.Z * 7))
-	for _ = 1, math.floor(length / 6) do
-		local t = rng:NextNumber(-0.5, 0.5) * length
-		local offset = dir * t + Vector3.new(0, GROUND_Y + rng:NextInteger(1, 7) * 2, 0)
-		local outward = if alongX then Vector3.new(0, 0, 1) else Vector3.new(1, 0, 0)
-		for _, s in { -1, 1 } do
-			cube(
-				parent,
-				"WallStone",
-				sized(3, 2, 0.6),
-				mid + offset + outward * s * (WALL_T / 2 + 0.2),
-				Color3.fromHex("#B8BABD")
-			)
-		end
-	end
-	-- Passarela e ameias no topo
-	make({
-		Name = "WallTop",
-		Size = sized(length, 1, WALL_T + 1.2),
-		CFrame = CFrame.new(mid + Vector3.new(0, GROUND_Y + WALL_H + 0.5, 0)),
-		Color = Color3.fromHex("#7E8185"),
-		CanQuery = false,
-		Parent = parent,
-	})
-	local count = math.floor(length / 5)
-	for i = 0, count - 1 do
-		local p = from + dir * ((i + 0.5) * length / count)
-		for _, s in { -1, 1 } do
-			local outward = if alongX then Vector3.new(0, 0, 1) else Vector3.new(1, 0, 0)
-			cube(
-				parent,
-				"Merlon",
-				sized(2.5, 2.4, 1.2),
-				p + outward * s * (WALL_T / 2) + Vector3.new(0, GROUND_Y + WALL_H + 2.2, 0),
-				if i % 2 == 0 then stone else dark
-			)
-		end
+	if rng:NextNumber() < 0.6 then
+		cube(
+			parent,
+			"Flower",
+			Vector3.new(0.9, 0.9, 0.9),
+			base + Vector3.new(s * 0.45, s * 0.5, s * 0.1),
+			FLOWER_COLORS[rng:NextInteger(1, #FLOWER_COLORS)]
+		)
 	end
 end
 
-local BANNER_COLORS = { "#E53935", "#1E88E5", "#43A047", "#FDD835", "#8E24AA", "#FB8C00" }
-
-local function wallTower(parent: Instance, position: Vector3, index: number)
-	local size = 12
-	local height = WALL_H + 10
-	local stone = Color3.fromHex("#9A9DA1")
-	for i = 0, 4 do
-		local h = height / 5
+local function pineTree(parent: Instance, base: Vector3, rng: Random, scale: number?)
+	local s = (scale or 1) * rng:NextNumber(0.85, 1.15)
+	cube(
+		parent,
+		"Trunk",
+		Vector3.new(2, 4, 2) * s,
+		base + Vector3.new(0, 2 * s, 0),
+		Color3.fromHex("#6D4C41"),
+		nil,
+		true
+	)
+	for i = 0, 3 do
 		cube(
 			parent,
-			"Tower",
-			Vector3.new(size, h, size),
-			position + Vector3.new(0, GROUND_Y + h * (i + 0.5), 0),
-			if i % 2 == 0 then stone else Color3.fromHex("#86898D"),
-			nil,
-			true
+			"PineLayer",
+			Vector3.new(9 - i * 2, 2.6, 9 - i * 2) * s,
+			base + Vector3.new(0, (4.6 + i * 2.4) * s, 0),
+			if i % 2 == 0 then Color3.fromHex("#2E7D32") else Color3.fromHex("#388E3C")
 		)
 	end
 	cube(
 		parent,
-		"TowerTop",
-		Vector3.new(size + 2, 1.2, size + 2),
-		position + Vector3.new(0, GROUND_Y + height + 0.6, 0),
-		Color3.fromHex("#7E8185")
+		"PineTop",
+		Vector3.new(1.6, 2, 1.6) * s,
+		base + Vector3.new(0, 13.6 * s, 0),
+		Color3.fromHex("#43A047")
 	)
-	for i = 0, 3 do
-		for _, corner in
-			{ Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) }
-		do
-			local edge = corner * (size / 2)
-			local along = if i < 2
-				then Vector3.new(corner.X * (i * 3.5), 0, 0)
-				else Vector3.new(0, 0, corner.Z * ((i - 2) * 3.5))
-			cube(
-				parent,
-				"TowerMerlon",
-				Vector3.new(2.2, 2.6, 2.2),
-				position + edge - along + Vector3.new(0, GROUND_Y + height + 2.5, 0),
-				stone
+end
+
+local function roundTree(parent: Instance, base: Vector3, rng: Random, colors: { Color3 })
+	local height = rng:NextInteger(3, 4) * 2
+	cube(
+		parent,
+		"Trunk",
+		Vector3.new(2, height, 2),
+		base + Vector3.new(0, height / 2, 0),
+		Color3.fromHex("#6D4C41"),
+		nil,
+		true
+	)
+	blockCanopy(parent, base + Vector3.new(0, height + 2.5, 0), rng:NextNumber(7, 9), colors, rng)
+end
+
+-- Áreas da ilha inicial onde não pode ter planta (praça, cercados, caminhos)
+local GREENERY_BLOCKED: { { number } } = {
+	{ -82, 82, -26, 68 }, -- praça, lojas e placar
+	{ -197, 197, 70, 164 }, -- cercados e caminho entre eles
+	{ -12, 12, 50, 114 }, -- caminho praça -> cercados
+}
+
+local function greeneryFree(x: number, z: number, margin: number): boolean
+	for _, r in GREENERY_BLOCKED do
+		if x > r[1] - margin and x < r[2] + margin and z > r[3] - margin and z < r[4] + margin then
+			return false
+		end
+	end
+	return true
+end
+
+local function buildGreenery(map: Instance)
+	local greenery = folder("Greenery", map)
+	local rng = Random.new(2024)
+	local inner = ISLAND_HALF - WALL_T - 5
+	local backInner = ISLAND_BACK_Z - WALL_T - 5
+	-- Fileira de arbustos encostada na muralha (laterais e fundo)
+	for z = -12, backInner, 20 do
+		for _, side in { -1, 1 } do
+			voxelBush(
+				greenery,
+				Vector3.new(side * inner, GROUND_Y, z + rng:NextNumber(-3, 3)),
+				rng:NextNumber(7, 9),
+				rng
 			)
 		end
 	end
-	-- Janela acesa, tocha e bandeira colorida
-	cube(
-		parent,
-		"TowerWindow",
-		Vector3.new(size + 0.2, 3, 2),
-		position + Vector3.new(0, GROUND_Y + height * 0.65, 0),
-		Color3.fromHex("#FFCA6B"),
-		Enum.Material.Neon
-	)
-	cube(
-		parent,
-		"TowerWindow",
-		Vector3.new(2, 3, size + 0.2),
-		position + Vector3.new(0, GROUND_Y + height * 0.65, 0),
-		Color3.fromHex("#FFCA6B"),
-		Enum.Material.Neon
-	)
-	cube(
-		parent,
-		"BannerPole",
-		Vector3.new(0.6, 10, 0.6),
-		position + Vector3.new(0, GROUND_Y + height + 6, 0),
-		Color3.fromHex("#5D4037")
-	)
-	cube(
-		parent,
-		"Banner",
-		Vector3.new(0.3, 3.6, 5.5),
-		position + Vector3.new(0, GROUND_Y + height + 8.8, 2.9),
-		Color3.fromHex(BANNER_COLORS[(index - 1) % #BANNER_COLORS + 1])
-	)
-	local torch = cube(
-		parent,
-		"Torch",
-		Vector3.new(1.4, 1.4, 1.4),
-		position + Vector3.new(0, GROUND_Y + height + 1.9, 0),
-		Color3.fromHex("#FF9100"),
-		Enum.Material.Neon
-	)
-	pointLight(torch, Color3.fromHex("#FFB74D"), 30, 1.6)
+	for x = -inner + 20, inner - 20, 20 do
+		voxelBush(
+			greenery,
+			Vector3.new(x + rng:NextNumber(-3, 3), GROUND_Y, backInner),
+			rng:NextNumber(7, 9),
+			rng
+		)
+	end
+	-- Bosques nos gramados livres: pinheiros, árvores redondas verdes e de outono, com arbustos entre elas
+	local placed: { Vector3 } = {}
+	local function farFromOthers(p: Vector3, distance: number): boolean
+		for _, q in placed do
+			if (p - q).Magnitude < distance then
+				return false
+			end
+		end
+		return true
+	end
+	local trees, bushes = 0, 0
+	for _ = 1, 600 do
+		if trees >= 46 and bushes >= 40 then
+			break
+		end
+		local p = Vector3.new(
+			rng:NextNumber(-inner + 10, inner - 10),
+			GROUND_Y,
+			rng:NextNumber(-14, backInner - 10)
+		)
+		local wantTree = trees < 46 and (bushes >= 40 or rng:NextNumber() < 0.55)
+		local margin = if wantTree then 8 else 5
+		if greeneryFree(p.X, p.Z, margin) and farFromOthers(p, if wantTree then 13 else 8) then
+			table.insert(placed, p)
+			if wantTree then
+				trees += 1
+				local roll = rng:NextNumber()
+				if roll < 0.4 then
+					pineTree(greenery, p, rng)
+				elseif roll < 0.75 then
+					roundTree(greenery, p, rng, TREE_GREENS)
+				else
+					roundTree(greenery, p, rng, AUTUMN)
+				end
+			else
+				bushes += 1
+				voxelBush(greenery, p, rng:NextNumber(5, 8), rng)
+			end
+		end
+	end
+	-- Arbustos dos dois lados da entrada da praça e do caminho para os cercados
+	for _, x in { -14, 14 } do
+		voxelBush(greenery, Vector3.new(x, GROUND_Y, 68), 5, rng)
+	end
+	for _, x in { -86, 86 } do
+		voxelBush(greenery, Vector3.new(x, GROUND_Y, -16), 6, rng)
+		voxelBush(greenery, Vector3.new(x, GROUND_Y, 56), 6, rng)
+	end
 end
+
+---------------------------------------------------------------------
+-- Muralha de pedra em volta da ilha (laterais e fundo), com ameias e torres
+---------------------------------------------------------------------
+
+local BANNER_COLORS = { "#E53935", "#1E88E5", "#43A047", "#FDD835", "#8E24AA", "#FB8C00" }
+
+type WallStyle = { bottom: number, top: number, thick: number, chunk: number }
+
+-- Muralha de tijolos estilo LEGO (usada na ilha e no mar): corpo creme em fiadas com pinos dos lados,
+-- uma faixa azul logo acima do chão/água, acabamento amarelo e topo de arbusto com tufos.
+local function brickWallRun(parent: Instance, from: Vector3, to: Vector3, style: WallStyle)
+	local length = (to - from).Magnitude
+	local dir = (to - from).Unit
+	local alongX = math.abs(dir.X) > 0.5
+	local function sized(along: number, height: number, thick: number): Vector3
+		return if alongX then Vector3.new(along, height, thick) else Vector3.new(thick, height, along)
+	end
+	local chunks = math.ceil(length / style.chunk)
+	local chunkLength = length / chunks
+	local height = style.top - style.bottom
+	local courses = math.max(3, math.floor(height / 6))
+	local courseH = height / courses
+	-- faixa azul: segunda fiada acima do chão (ou da água)
+	local blue = 0
+	while style.bottom + courseH * blue < 0 do
+		blue += 1
+	end
+	blue += 1
+	for c = 0, chunks - 1 do
+		local mid = from + dir * ((c + 0.5) * chunkLength)
+		for i = 0, courses - 1 do
+			studSides(make({
+				Name = "Wall",
+				Size = sized(chunkLength, courseH, style.thick),
+				CFrame = CFrame.new(mid.X, style.bottom + courseH * (i + 0.5), mid.Z),
+				Color = if i == blue then BRICK_BLUE elseif i % 2 == 0 then BRICK else BRICK_DARK,
+				CanQuery = false,
+				Parent = parent,
+			}))
+		end
+		studSides(make({
+			Name = "WallTrim",
+			Size = sized(chunkLength, 1.2, style.thick + 1.2),
+			CFrame = CFrame.new(mid.X, style.top + 0.6, mid.Z),
+			Color = BRICK_TRIM,
+			CanQuery = false,
+			Parent = parent,
+		}))
+		make({
+			Name = "WallHedge",
+			Size = sized(chunkLength, 2.4, style.thick - 0.4),
+			CFrame = CFrame.new(mid.X, style.top + 2.4, mid.Z),
+			Color = HEDGE,
+			CanQuery = false,
+			Parent = parent,
+		})
+	end
+	-- Tufos de arbusto em cima do muro
+	local count = math.floor(length / math.max(6, style.thick * 1.4))
+	local rng = Random.new(math.floor(from.X * 3 + from.Z * 7))
+	for i = 0, count - 1 do
+		local p = from + dir * ((i + 0.5) * length / count)
+		local s = style.thick * rng:NextNumber(0.55, 0.8)
+		cube(
+			parent,
+			"WallTuft",
+			Vector3.new(s, s * 0.7, s),
+			Vector3.new(p.X, style.top + 3.6 + s * 0.2, p.Z),
+			if rng:NextNumber() < 0.5 then HEDGE else HEDGE_LIGHT
+		)
+	end
+end
+
+-- Torre de tijolos: faixa azul com janela acesa, tampa amarela, copa de arbusto e duas bandeiras listradas.
+local function brickTower(
+	parent: Instance,
+	position: Vector3,
+	index: number,
+	size: number,
+	bottom: number,
+	top: number
+)
+	local k = size / 12
+	local levels = math.max(3, math.floor((top - bottom) / 8))
+	local levelH = (top - bottom) / levels
+	for i = 0, levels - 1 do
+		studSides(
+			cube(
+				parent,
+				"Tower",
+				Vector3.new(size, levelH, size),
+				Vector3.new(position.X, bottom + levelH * (i + 0.5), position.Z),
+				if i % 2 == 0 then BRICK else BRICK_DARK,
+				nil,
+				true
+			)
+		)
+	end
+	local center = Vector3.new(position.X, top, position.Z)
+	studSides(
+		cube(
+			parent,
+			"TowerBand",
+			Vector3.new(size + 0.6, 3 * k, size + 0.6),
+			center - Vector3.new(0, 4 * k, 0),
+			BRICK_BLUE
+		)
+	)
+	local glow = Color3.fromHex("#FFE066")
+	for _, s in { Vector3.new(size + 0.8, 1.8 * k, 2.4 * k), Vector3.new(2.4 * k, 1.8 * k, size + 0.8) } do
+		local window =
+			cube(parent, "TowerWindow", s, center - Vector3.new(0, 4 * k, 0), glow, Enum.Material.Neon)
+		if s.X > s.Z then
+			pointLight(window, Color3.fromHex("#FFB74D"), 30 * k, 1.6)
+		end
+	end
+	studSides(
+		cube(
+			parent,
+			"TowerCap",
+			Vector3.new(size + 2, 1.4 * k, size + 2),
+			center + Vector3.new(0, 0.7 * k, 0),
+			BRICK_TRIM
+		)
+	)
+	-- copa de arbusto em blocos
+	local crownY = top + 1.4 * k
+	cube(
+		parent,
+		"TowerBush",
+		Vector3.new(size, 3 * k, size),
+		Vector3.new(center.X, crownY + 1.5 * k, center.Z),
+		HEDGE
+	)
+	for _, o in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
+		cube(
+			parent,
+			"TowerBush",
+			Vector3.new(size * 0.5, 2.6 * k, size * 0.5),
+			Vector3.new(center.X, crownY + 3.6 * k, center.Z) + o * size * 0.22,
+			if (o.X + o.Z) == 0 then HEDGE_LIGHT else HEDGE
+		)
+	end
+	-- duas bandeiras listradas nos cantos
+	local flagColor = Color3.fromHex(BANNER_COLORS[(index - 1) % #BANNER_COLORS + 1])
+	for _, sx in { -1, 1 } do
+		local pole = Vector3.new(center.X + sx * size * 0.4, crownY, center.Z - size * 0.4)
+		cube(
+			parent,
+			"FlagPole",
+			Vector3.new(0.6 * k, 12 * k, 0.6 * k),
+			pole + Vector3.new(0, 6 * k, 0),
+			BRICK_BLUE
+		)
+		for stripe = 0, 2 do
+			cube(
+				parent,
+				"Flag",
+				Vector3.new(4.4 * k, 1 * k, 0.3 * k),
+				pole + Vector3.new(sx * 2.5 * k, (10.8 - stripe) * k, 0),
+				if stripe % 2 == 0 then flagColor else BRICK_TRIM
+			)
+		end
+	end
+end
+
+local ISLAND_WALL: WallStyle = { bottom = GROUND_Y, top = GROUND_Y + WALL_H, thick = WALL_T, chunk = 500 }
 
 local function buildWall(map: Instance)
 	local wall = folder("Wall", map)
@@ -2970,9 +3257,14 @@ local function buildWall(map: Instance)
 	local frontZ = Zones.ShoreZ + 6 -- termina na praia
 	-- Laterais e fundo
 	for _, side in { -1, 1 } do
-		wallSegment(wall, Vector3.new(side * inset, 0, frontZ), Vector3.new(side * inset, 0, backZ))
+		brickWallRun(
+			wall,
+			Vector3.new(side * inset, 0, frontZ),
+			Vector3.new(side * inset, 0, backZ),
+			ISLAND_WALL
+		)
 	end
-	wallSegment(wall, Vector3.new(-inset, 0, backZ), Vector3.new(inset, 0, backZ))
+	brickWallRun(wall, Vector3.new(-inset, 0, backZ), Vector3.new(inset, 0, backZ), ISLAND_WALL)
 	-- Torres nos cantos, no meio de cada lado e na ponta da praia
 	local towers = {
 		Vector3.new(-inset, 0, backZ),
@@ -2986,7 +3278,44 @@ local function buildWall(map: Instance)
 		Vector3.new(inset / 2, 0, backZ),
 	}
 	for i, position in towers do
-		wallTower(wall, position, i)
+		brickTower(wall, position, i, 12, GROUND_Y, GROUND_Y + WALL_H + 10)
+	end
+end
+
+-- Muralha do mar: cerca o mar inteiro (laterais até depois da última ilha, fim do mar e atrás da ilha),
+-- alta o bastante para esconder a borda do mundo. Fica em X = ±SeaHalfWidth, fora do alcance da isca
+-- (o lançamento é limitado a SeaHalfWidth - 150 para os lados e a SeaEndDistance para frente).
+local SEA_WALL_H = 70 -- acima da água
+local SEA_WALL_T = 10
+local SEA_WALL_BOTTOM = -14 -- abaixo do fundo do mar
+local SEA_WALL: WallStyle = { bottom = SEA_WALL_BOTTOM, top = SEA_WALL_H, thick = SEA_WALL_T, chunk = 500 }
+
+local function buildSeaWall(map: Instance)
+	local wall = folder("SeaWall", map)
+	local x = Zones.SeaHalfWidth
+	local backZ = ISLAND_BACK_Z + 220 -- onde termina a água atrás da ilha
+	local endZ = Zones.DockTipZ - (Zones.SeaEndDistance + 120) -- fim da água, depois da Galáxia
+	for _, side in { -1, 1 } do
+		brickWallRun(wall, Vector3.new(side * x, 0, backZ), Vector3.new(side * x, 0, endZ), SEA_WALL)
+	end
+	brickWallRun(wall, Vector3.new(-x, 0, endZ), Vector3.new(x, 0, endZ), SEA_WALL)
+	brickWallRun(wall, Vector3.new(-x, 0, backZ), Vector3.new(x, 0, backZ), SEA_WALL)
+	-- Torres a cada ~400 studs nas laterais, nos cantos e espalhadas no fim e atrás
+	local index = 0
+	local function tower(px: number, pz: number)
+		index += 1
+		brickTower(wall, Vector3.new(px, 0, pz), index, 24, SEA_WALL_BOTTOM, SEA_WALL_H + 20)
+	end
+	local sideCount = math.ceil((backZ - endZ) / 400)
+	for i = 0, sideCount do
+		local z = backZ + (endZ - backZ) * i / sideCount
+		tower(-x, z)
+		tower(x, z)
+	end
+	for i = 1, 4 do
+		local px = -x + 2 * x * i / 5
+		tower(px, endZ)
+		tower(px, backZ)
 	end
 end
 
@@ -3104,8 +3433,10 @@ local function buildMap(): Instance
 
 	buildPlaza(map)
 	buildPens(map)
+	buildGreenery(map)
 	buildBeachAndDocks(map)
 	buildSea(map)
+	buildSeaWall(map)
 	return map
 end
 

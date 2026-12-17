@@ -72,6 +72,12 @@ Strings["pt-br"] = {
 	UpgradeEffectMax_Luck = "Sorte: +{1}",
 	UpgradeEffectMax_TeamSlots = "Vagas: {1}",
 	UpgradeEffectMax_Backpack = "Capacidade: {1}",
+	Upgrade_ReelSpeed = "Pesca Rápida",
+	Upgrade_CatchZone = "Zona de Captura",
+	UpgradeEffect_ReelSpeed = "Velocidade: +{1} → +{2}",
+	UpgradeEffect_CatchZone = "Zona verde: +{1} → +{2}",
+	UpgradeEffectMax_ReelSpeed = "Velocidade: +{1}",
+	UpgradeEffectMax_CatchZone = "Zona verde: +{1}",
 
 	-- Passes e produtos
 	Pass_DoubleLuck = "2x Sorte",
@@ -137,6 +143,9 @@ Strings["pt-br"] = {
 	Meter_Reach = "Alcance máx: {1}",
 	HUD_GoToDock = "🎣 Vá até uma doca para pescar",
 	HUD_Power = "💪 {1}",
+	HUD_NextZone = "🧭 Próxima fase: {1}",
+	HUD_NextZonePower = "💪 {1} / {2}  •  faltam {3}",
+	HUD_AllZones = "🏆 Todas as fases liberadas!",
 	HUD_Rods = "Varas",
 	HUD_Baits = "Iscas",
 
@@ -380,6 +389,12 @@ Strings["en-us"] = {
 	UpgradeEffectMax_Luck = "Luck: +{1}",
 	UpgradeEffectMax_TeamSlots = "Slots: {1}",
 	UpgradeEffectMax_Backpack = "Capacity: {1}",
+	Upgrade_ReelSpeed = "Fast Reel",
+	Upgrade_CatchZone = "Catch Zone",
+	UpgradeEffect_ReelSpeed = "Speed: +{1} → +{2}",
+	UpgradeEffect_CatchZone = "Green zone: +{1} → +{2}",
+	UpgradeEffectMax_ReelSpeed = "Speed: +{1}",
+	UpgradeEffectMax_CatchZone = "Green zone: +{1}",
 
 	Pass_DoubleLuck = "2x Luck",
 	Pass_DoubleCoins = "2x Coins",
@@ -442,6 +457,9 @@ Strings["en-us"] = {
 	Meter_Reach = "Max reach: {1}",
 	HUD_GoToDock = "🎣 Go to a dock to fish",
 	HUD_Power = "💪 {1}",
+	HUD_NextZone = "🧭 Next area: {1}",
+	HUD_NextZonePower = "💪 {1} / {2}  •  {3} to go",
+	HUD_AllZones = "🏆 All areas unlocked!",
 	HUD_Rods = "Rods",
 	HUD_Baits = "Baits",
 

@@ -527,7 +527,8 @@ local function startReel(info: any)
 	end
 	local zoneId = if type(info.zoneId) == "string" then info.zoneId else "sakura"
 	local fruitId = if type(info.fruitId) == "string" then info.fruitId else Fruits.DefaultId
-	local params = Formulas.reelParams(zoneId, fruitId)
+	local data = DataController:Get()
+	local params = Formulas.reelParams(zoneId, fruitId, data and data.Upgrades)
 	local rng = Random.new()
 	reel = {
 		sessionId = info.sessionId,

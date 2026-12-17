@@ -29,9 +29,31 @@ local List: { Upgrade } = {
 		Order = 1,
 		NameKey = "Upgrade_TeamSlots",
 		EffectKey = "UpgradeEffect_TeamSlots",
-		MaxLevel = 47,
+		MaxLevel = 45, -- 5 vagas iniciais + 45 = 50
 		BaseCost = 250,
 		Growth = 1.45,
+		ResetOnRebirth = false,
+	},
+	{
+		-- Pesca mais rápida: a barra de captura enche mais depressa no minigame.
+		Id = "ReelSpeed",
+		Order = 2,
+		NameKey = "Upgrade_ReelSpeed",
+		EffectKey = "UpgradeEffect_ReelSpeed",
+		MaxLevel = 50,
+		BaseCost = 300,
+		Growth = 1.4,
+		ResetOnRebirth = false,
+	},
+	{
+		-- Hitbox maior: a zona verde do minigame fica mais alta.
+		Id = "CatchZone",
+		Order = 4,
+		NameKey = "Upgrade_CatchZone",
+		EffectKey = "UpgradeEffect_CatchZone",
+		MaxLevel = 50,
+		BaseCost = 300,
+		Growth = 1.4,
 		ResetOnRebirth = false,
 	},
 	{
@@ -59,6 +81,8 @@ local Upgrades = {
 	LuckPerLevel = 0.05,
 	SlotsPerLevel = 1,
 	BackpackPerLevel = 25,
+	ReelSpeedPerLevel = 0.04, -- +4% de velocidade de captura por nível (x3 no 50)
+	CatchZonePerLevel = 0.02, -- +2% de zona verde por nível (x2 no 50)
 }
 
 function Upgrades.get(id: string): Upgrade?

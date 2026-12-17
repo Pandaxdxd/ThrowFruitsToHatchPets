@@ -27,7 +27,7 @@ local TEMPLATE = {
 	OwnedRods = { wooden = true },
 	EquippedRod = "wooden",
 	RodLevels = { wooden = 0 },
-	Upgrades = { Luck = 0, TeamSlots = 0, Backpack = 0 },
+	Upgrades = { Luck = 0, TeamSlots = 0, Backpack = 0, ReelSpeed = 0, CatchZone = 0 },
 	UnlockedZones = { sakura = true }, -- áreas do mar já pescadas (escala a renda do evento)
 	Inventory = {}, -- lista de { uid, id, locked }
 	Equipped = {}, -- lista de uids

@@ -19,6 +19,8 @@ local EMOJIS = {
 	Luck = "🍀",
 	TeamSlots = "🏡",
 	Backpack = "🎒",
+	ReelSpeed = "⚡",
+	CatchZone = "🎯",
 }
 
 local function passes(): { [string]: boolean }
@@ -37,6 +39,10 @@ local function effectValue(upgradeId: string, level: number): string
 		local copy = { Upgrades = table.clone(data.Upgrades or {}) }
 		copy.Upgrades.TeamSlots = level
 		return tostring(Formulas.teamSlots(copy, passes()))
+	elseif upgradeId == "ReelSpeed" then
+		return Format.percent(Upgrades.ReelSpeedPerLevel * level)
+	elseif upgradeId == "CatchZone" then
+		return Format.percent(Upgrades.CatchZonePerLevel * level)
 	elseif upgradeId == "Backpack" then
 		local copy = { Upgrades = table.clone(data.Upgrades or {}) }
 		copy.Upgrades.Backpack = level
@@ -53,6 +59,7 @@ function UpgradesWindow.Create(track: (any) -> ()): Components.Window
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Padding = UDim.new(0, 8)
 	layout.Parent = scroll
+	Components.FitCanvas(scroll, layout)
 
 	type Row = { level: TextLabel, effect: TextLabel, button: TextButton }
 	local rows: { [string]: Row } = {}
@@ -64,6 +71,9 @@ function UpgradesWindow.Create(track: (any) -> ()): Components.Window
 		row.Parent = scroll
 		local aspect = Instance.new("UIAspectRatioConstraint")
 		aspect.AspectRatio = 6.5
+		-- altura vem da largura (com FitWithinMaxSize e altura 0 a linha ficava invisível)
+		aspect.AspectType = Enum.AspectType.ScaleWithParentSize
+		aspect.DominantAxis = Enum.DominantAxis.Width
 		aspect.Parent = row
 
 		Components.Label({

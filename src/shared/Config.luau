@@ -46,7 +46,7 @@ return {
 	IncomeTickSeconds = 1,
 	SellMultiplierSeconds = 30, -- vender = renda/s * 30
 	AutoSellOnFullSeconds = 60, -- inventário cheio: vende auto por renda/s * 60
-	BaseTeamSlots = 3,
+	BaseTeamSlots = 5,
 	BaseInventorySize = 50,
 	IndexZoneBonus = 0.10, -- +10% de renda por zona com índice completo
 	RebirthIncomeBonus = 0.50, -- +50% por rebirth

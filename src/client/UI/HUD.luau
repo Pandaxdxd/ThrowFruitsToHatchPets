@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared.Util.Format)
 local Localization = require(Shared.Localization)
+local Zones = require(Shared.Zones)
 
 local AdminWindow = require(script.Parent.AdminWindow)
 local Components = require(script.Parent.Components)
@@ -158,6 +159,103 @@ local function buildCoins(root: ScreenGui)
 	track(DataController:OnChanged("RodLevels", renderPower))
 	track(DataController:OnChanged("EquippedRod", renderPower))
 	renderPower()
+end
+
+-- Próxima fase: força necessária para o lançamento máximo alcançar a próxima área do mar.
+-- Clicar abre a loja de varas (é onde se ganha força).
+local function buildNextZone(root: ScreenGui)
+	local T = Localization.T
+	local panel = Instance.new("TextButton")
+	panel.Name = "NextZone"
+	panel.Text = ""
+	panel.AutoButtonColor = false
+	-- pequeno, na direita, entre o topo e o botão Auto
+	panel.AnchorPoint = Vector2.new(1, 0.5)
+	panel.Position = UDim2.fromScale(0.985, 0.33)
+	panel.Size = UDim2.fromScale(0.3, 0.065)
+	panel.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	panel.BackgroundColor3 = Theme.Background
+	panel.BackgroundTransparency = 0.15
+	panel.Parent = root
+	Theme.corner(panel, 0.25)
+	local stroke = Theme.stroke(panel, 2, Theme.Secondary)
+
+	local title = Components.Label({
+		Name = "Title",
+		Text = "",
+		Font = Theme.TitleFont,
+		Size = UDim2.fromScale(0.92, 0.42),
+		Position = UDim2.fromScale(0.04, 0.06),
+		XAlign = Enum.TextXAlignment.Left,
+		MaxSize = 15,
+		Parent = panel,
+	})
+	local barBack = Instance.new("Frame")
+	barBack.Name = "Bar"
+	barBack.Position = UDim2.fromScale(0.04, 0.56)
+	barBack.Size = UDim2.fromScale(0.92, 0.34)
+	barBack.BackgroundColor3 = Theme.Panel
+	barBack.Parent = panel
+	Theme.corner(barBack, 0.5)
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.BackgroundColor3 = Theme.Secondary
+	fill.Parent = barBack
+	Theme.corner(fill, 0.5)
+	local amount = Components.Label({
+		Name = "Amount",
+		Text = "",
+		Font = Theme.TitleFont,
+		Size = UDim2.fromScale(0.96, 0.9),
+		Position = UDim2.fromScale(0.02, 0.05),
+		MaxSize = 13,
+		Parent = barBack,
+	})
+	amount.ZIndex = 3
+
+	local function render()
+		local power = FishingController:GetPower()
+		local next: Zones.Zone? = nil
+		for _, zone in Zones.List do
+			if zone.MinDistance > power then
+				next = zone
+				break
+			end
+		end
+		if not next then
+			title.Text = T("HUD_AllZones")
+			title.TextColor3 = Theme.Coins
+			stroke.Color = Theme.Coins
+			fill.BackgroundColor3 = Theme.Coins
+			fill.Size = UDim2.fromScale(1, 1)
+			amount.Text = T("HUD_Power", { power })
+			return
+		end
+		local need = next.MinDistance
+		local previous = 0
+		for _, zone in Zones.List do
+			if zone.MinDistance <= power and zone.MinDistance > previous then
+				previous = zone.MinDistance
+			end
+		end
+		title.Text = T("HUD_NextZone", { T(next.NameKey) })
+		title.TextColor3 = next.ThemeColor
+		stroke.Color = next.ThemeColor
+		fill.BackgroundColor3 = next.ThemeColor
+		local alpha = math.clamp((power - previous) / math.max(need - previous, 1), 0, 1)
+		fill.Size = UDim2.fromScale(alpha, 1)
+		amount.Text = T("HUD_NextZonePower", { power, need, need - power })
+	end
+	panel.Activated:Connect(function()
+		local rods = windows.Rods
+		if rods then
+			rods:Open()
+		end
+	end)
+	track(DataController:OnChanged("RodLevels", render))
+	track(DataController:OnChanged("EquippedRod", render))
+	render()
 end
 
 local function buildDockHint(root: ScreenGui)
@@ -372,6 +470,7 @@ local function build()
 	Components.SetRoot(root)
 
 	buildCoins(root)
+	buildNextZone(root)
 	buildMenu(root)
 	buildThrowButtons(root)
 	buildEventBanner(root)
