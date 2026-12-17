@@ -1202,6 +1202,646 @@ local function cosmicIsland(parent: Instance, center: Vector3, rng: Random)
 	end
 end
 
+---------------------------------------------------------------------
+-- Enfeites espalhados pelo mar de cada zona (deixam cada faixa com a cara da zona)
+---------------------------------------------------------------------
+
+local W = Zones.WaterLevel
+
+local function hexes(list: { string }): { Color3 }
+	local out = {}
+	for _, h in list do
+		table.insert(out, Color3.fromHex(h))
+	end
+	return out
+end
+
+local SEA_PROPS: { [string]: { (Instance, Vector3, Random) -> () } } = {
+	sakura = {
+		function(p, at, rng) -- vitória-régia com flor
+			cube(p, "LilyPad", Vector3.new(4, 0.3, 4), at + Vector3.new(0, W, 0), Color3.fromHex("#66BB6A"))
+			cube(
+				p,
+				"Lotus",
+				Vector3.new(1.4, 1, 1.4),
+				at + Vector3.new(0.5, W + 0.6, 0.5),
+				pick(rng, hexes({ "#FF8FC0", "#FFFFFF" }))
+			)
+		end,
+		function(p, at) -- lanterna de papel boiando
+			cube(
+				p,
+				"FloatLantern",
+				Vector3.new(1.6, 0.4, 1.6),
+				at + Vector3.new(0, W + 0.2, 0),
+				Color3.fromHex("#8D6E63")
+			)
+			local l = cube(
+				p,
+				"FloatLantern",
+				Vector3.new(1.4, 1.8, 1.4),
+				at + Vector3.new(0, W + 1.3, 0),
+				Color3.fromHex("#FF7043"),
+				Enum.Material.Neon
+			)
+			pointLight(l, Color3.fromHex("#FFAB91"), 10, 0.8)
+		end,
+		function(p, at, rng) -- pedra com cerejeirinha
+			cube(p, "Rock", Vector3.new(6, 3, 5), at + Vector3.new(0, W + 0.5, 0), Color3.fromHex("#9E9E9E"))
+			cherryTree(p, at + Vector3.new(0, W + 2, 0), rng, 0.5)
+		end,
+	},
+	bamboo = {
+		function(p, at) -- jangada de bambu
+			for i = -2, 2 do
+				cube(
+					p,
+					"Raft",
+					Vector3.new(1.2, 0.8, 7),
+					at + Vector3.new(i * 1.3, W + 0.2, 0),
+					Color3.fromHex("#9CCC65")
+				)
+			end
+			cube(
+				p,
+				"RaftTie",
+				Vector3.new(7, 0.3, 0.6),
+				at + Vector3.new(0, W + 0.7, 2),
+				Color3.fromHex("#5D4037")
+			)
+		end,
+		function(p, at, rng) -- touceira de bambu saindo da água
+			for _ = 1, 3 do
+				bambooStalk(
+					p,
+					at + Vector3.new(rng:NextInteger(-3, 3), W - 1, rng:NextInteger(-3, 3)),
+					rng,
+					rng:NextInteger(8, 16)
+				)
+			end
+		end,
+		function(p, at) -- flor de lótus grande
+			cube(p, "LilyPad", Vector3.new(5, 0.3, 5), at + Vector3.new(0, W, 0), Color3.fromHex("#43A047"))
+			for _, d in
+				{ Vector3.new(1, 0, 0), Vector3.new(-1, 0, 0), Vector3.new(0, 0, 1), Vector3.new(0, 0, -1) }
+			do
+				cube(
+					p,
+					"Lotus",
+					Vector3.new(1.2, 1.4, 1.2),
+					at + d + Vector3.new(0, W + 0.9, 0),
+					Color3.fromHex("#F8BBD0")
+				)
+			end
+		end,
+	},
+	volcano = {
+		function(p, at, rng) -- rocha de lava com rachaduras
+			local s = rng:NextInteger(4, 8)
+			cube(
+				p,
+				"LavaRock",
+				Vector3.new(s, s * 0.6, s),
+				at + Vector3.new(0, W + s * 0.2, 0),
+				Color3.fromHex("#212121")
+			)
+			cube(
+				p,
+				"LavaCrack",
+				Vector3.new(s * 0.6, 0.3, 0.6),
+				at + Vector3.new(0, W + s * 0.5 + 0.1, 0),
+				Color3.fromHex("#FF6D00"),
+				Enum.Material.Neon
+			)
+		end,
+		function(p, at) -- fumarola com fumaça
+			cube(p, "Vent", Vector3.new(3, 2, 3), at + Vector3.new(0, W + 0.6, 0), Color3.fromHex("#3E2723"))
+			local hole = cube(
+				p,
+				"VentGlow",
+				Vector3.new(1.4, 0.3, 1.4),
+				at + Vector3.new(0, W + 1.7, 0),
+				Color3.fromHex("#FF3D00"),
+				Enum.Material.Neon
+			)
+			local smoke = Instance.new("ParticleEmitter")
+			smoke.Color = ColorSequence.new(Color3.fromHex("#616161"))
+			smoke.Size = NumberSequence.new(1, 5)
+			smoke.Transparency = NumberSequence.new(0.4, 1)
+			smoke.Lifetime = NumberRange.new(2, 3)
+			smoke.Rate = 2
+			smoke.Speed = NumberRange.new(3, 5)
+			smoke.Parent = hole
+		end,
+		function(p, at, rng) -- espinho de obsidiana
+			local h = rng:NextInteger(5, 10)
+			cube(
+				p,
+				"Obsidian",
+				Vector3.new(2, h, 2),
+				at + Vector3.new(0, W + h / 2 - 1, 0),
+				Color3.fromHex("#311B92")
+			)
+			cube(
+				p,
+				"Obsidian",
+				Vector3.new(1.2, 2, 1.2),
+				at + Vector3.new(0, W + h, 0),
+				Color3.fromHex("#4527A0")
+			)
+		end,
+	},
+	neon = {
+		function(p, at, rng) -- cubo holográfico flutuando
+			cube(
+				p,
+				"HoloCube",
+				Vector3.one * 2.4,
+				at + Vector3.new(0, W + rng:NextInteger(3, 7), 0),
+				pick(rng, hexes({ "#00E5FF", "#FF4FD8", "#B388FF" })),
+				Enum.Material.Neon
+			).Transparency =
+				0.3
+		end,
+		function(p, at, rng) -- pilar cyber com anéis de luz
+			local h = rng:NextInteger(6, 12)
+			cube(
+				p,
+				"CyberPillar",
+				Vector3.new(2, h, 2),
+				at + Vector3.new(0, W + h / 2 - 1, 0),
+				Color3.fromHex("#1F1B33")
+			)
+			for k = 1, math.floor(h / 3) do
+				cube(
+					p,
+					"CyberRing",
+					Vector3.new(2.4, 0.3, 2.4),
+					at + Vector3.new(0, W + k * 3 - 1, 0),
+					pick(rng, hexes({ "#00E5FF", "#FF4FD8" })),
+					Enum.Material.Neon
+				)
+			end
+		end,
+		function(p, at) -- boia neon
+			cube(
+				p,
+				"NeonBuoy",
+				Vector3.new(2, 1.2, 2),
+				at + Vector3.new(0, W + 0.3, 0),
+				Color3.fromHex("#263238")
+			)
+			cube(
+				p,
+				"NeonBuoyLight",
+				Vector3.new(0.8, 2, 0.8),
+				at + Vector3.new(0, W + 1.9, 0),
+				Color3.fromHex("#18FFFF"),
+				Enum.Material.Neon
+			)
+		end,
+	},
+	coral = {
+		function(p, at, rng) -- coral saindo da água
+			local color = pick(rng, hexes({ "#FF6F61", "#BA68C8", "#FFB74D", "#4DD0E1" }))
+			for _ = 1, 3 do
+				local h = rng:NextInteger(2, 6)
+				local o = Vector3.new(rng:NextInteger(-2, 2), 0, rng:NextInteger(-2, 2))
+				cube(p, "Coral", Vector3.new(1.2, h, 1.2), at + o + Vector3.new(0, W + h / 2 - 1, 0), color)
+				cube(p, "Coral", Vector3.new(2.4, 1, 1), at + o + Vector3.new(0.6, W + h - 1.5, 0), color)
+			end
+		end,
+		function(p, at) -- banco de areia com estrela-do-mar e baú
+			cube(p, "Sandbar", Vector3.new(8, 1, 6), at + Vector3.new(0, W, 0), Color3.fromHex("#FFE0B2"))
+			cube(
+				p,
+				"Starfish",
+				Vector3.new(1.6, 0.3, 1.6),
+				at + Vector3.new(-2, W + 0.6, 1),
+				Color3.fromHex("#FF7043")
+			)
+			cube(
+				p,
+				"Chest",
+				Vector3.new(2.4, 1.6, 1.6),
+				at + Vector3.new(2, W + 1.3, -1),
+				Color3.fromHex("#8D6E63")
+			)
+			cube(
+				p,
+				"ChestGold",
+				Vector3.new(2, 0.4, 1.2),
+				at + Vector3.new(2, W + 2.2, -1),
+				Color3.fromHex("#FFD54F"),
+				Enum.Material.Neon
+			)
+		end,
+		function(p, at) -- peixinho pulando
+			cube(
+				p,
+				"JumpFish",
+				Vector3.new(0.8, 1.2, 2),
+				at + Vector3.new(0, W + 3, 0),
+				Color3.fromHex("#FFB300")
+			)
+			cube(
+				p,
+				"JumpFishTail",
+				Vector3.new(0.4, 1.4, 0.6),
+				at + Vector3.new(0, W + 3, 1.2),
+				Color3.fromHex("#FF6F00")
+			)
+		end,
+	},
+	ice = {
+		function(p, at, rng) -- placa de gelo flutuando
+			local s = rng:NextInteger(5, 10)
+			cube(
+				p,
+				"IceFloe",
+				Vector3.new(s, 1, s * 0.8),
+				at + Vector3.new(0, W + 0.2, 0),
+				Color3.fromHex("#E1F5FE")
+			)
+			cube(
+				p,
+				"Snow",
+				Vector3.new(s * 0.5, 0.6, s * 0.4),
+				at + Vector3.new(0, W + 1, 0),
+				Color3.fromHex("#FFFFFF")
+			)
+		end,
+		function(p, at, rng) -- iceberg pequeno
+			for i = 0, 3 do
+				local w = 7 - i * 1.6
+				cube(
+					p,
+					"MiniBerg",
+					Vector3.new(w, 2, w),
+					at + Vector3.new(0, W + i * 2, 0),
+					if i % 2 == 0 then Color3.fromHex("#B3E5FC") else Color3.fromHex("#E1F5FE")
+				)
+			end
+			if rng:NextNumber() < 0.5 then
+				cube(
+					p,
+					"PenguinBody",
+					Vector3.new(1.2, 1.8, 1),
+					at + Vector3.new(0, W + 8.4, 0),
+					Color3.fromHex("#263238")
+				)
+				cube(
+					p,
+					"PenguinBelly",
+					Vector3.new(0.8, 1.2, 0.2),
+					at + Vector3.new(0, W + 8.2, -0.5),
+					Color3.fromHex("#FFFFFF")
+				)
+			end
+		end,
+	},
+	desert = {
+		function(p, at, rng) -- atol de areia com cacto
+			cube(p, "Sandbar", Vector3.new(7, 1, 7), at + Vector3.new(0, W, 0), Color3.fromHex("#FFD27F"))
+			local h = rng:NextInteger(3, 6)
+			cube(
+				p,
+				"Cactus",
+				Vector3.new(1.2, h, 1.2),
+				at + Vector3.new(0, W + h / 2 + 0.4, 0),
+				Color3.fromHex("#43A047")
+			)
+		end,
+		function(p, at) -- caixote boiando
+			cube(
+				p,
+				"Crate",
+				Vector3.new(2.6, 2.6, 2.6),
+				at + Vector3.new(0, W + 0.8, 0),
+				Color3.fromHex("#A1887F")
+			)
+			cube(
+				p,
+				"CrateBand",
+				Vector3.new(2.8, 0.4, 2.8),
+				at + Vector3.new(0, W + 1.2, 0),
+				Color3.fromHex("#5D4037")
+			)
+		end,
+		function(p, at) -- mini pirâmide
+			for i = 0, 3 do
+				local w = 8 - i * 2
+				cube(
+					p,
+					"MiniPyramid",
+					Vector3.new(w, 1.6, w),
+					at + Vector3.new(0, W + i * 1.6, 0),
+					Color3.fromHex("#E8B96A")
+				)
+			end
+		end,
+	},
+	swamp = {
+		function(p, at) -- tora com cogumelos brilhantes
+			cube(
+				p,
+				"Log",
+				Vector3.new(7, 1.6, 1.6),
+				at + Vector3.new(0, W + 0.3, 0),
+				Color3.fromHex("#5D4037")
+			)
+			for _, x in { -2, 1, 3 } do
+				cube(
+					p,
+					"GlowShroom",
+					Vector3.new(0.8, 1, 0.8),
+					at + Vector3.new(x, W + 1.6, 0),
+					Color3.fromHex("#B2FF59"),
+					Enum.Material.Neon
+				)
+			end
+		end,
+		function(p, at, rng) -- toco morto
+			local h = rng:NextInteger(3, 7)
+			cube(
+				p,
+				"Stump",
+				Vector3.new(2, h, 2),
+				at + Vector3.new(0, W + h / 2 - 1, 0),
+				Color3.fromHex("#4E342E")
+			)
+			cube(
+				p,
+				"StumpMoss",
+				Vector3.new(2.2, 0.4, 2.2),
+				at + Vector3.new(0, W + h - 0.8, 0),
+				Color3.fromHex("#827717")
+			)
+		end,
+		function(p, at, rng) -- luzinha fantasma
+			local l = cube(
+				p,
+				"Wisp",
+				Vector3.one,
+				at + Vector3.new(0, W + rng:NextInteger(2, 6), 0),
+				Color3.fromHex("#B2FF59"),
+				Enum.Material.Neon
+			)
+			pointLight(l, Color3.fromHex("#B2FF59"), 10, 1)
+		end,
+	},
+	mushroom = {
+		function(p, at, rng) -- cogumelo saindo da água
+			local h = rng:NextInteger(4, 9)
+			local cap = pick(rng, hexes({ "#E53935", "#8E24AA", "#FB8C00" }))
+			cube(
+				p,
+				"Stem",
+				Vector3.new(1.6, h, 1.6),
+				at + Vector3.new(0, W + h / 2 - 1, 0),
+				Color3.fromHex("#FFF3E0")
+			)
+			cube(p, "Cap", Vector3.new(6, 1.6, 6), at + Vector3.new(0, W + h, 0), cap)
+			cube(
+				p,
+				"CapDot",
+				Vector3.new(1, 0.3, 1),
+				at + Vector3.new(1, W + h + 0.9, 1),
+				Color3.new(1, 1, 1)
+			)
+		end,
+		function(p, at, rng) -- esporos brilhando
+			for _ = 1, 4 do
+				cube(
+					p,
+					"Spore",
+					Vector3.one * 0.6,
+					at
+						+ Vector3.new(
+							rng:NextInteger(-3, 3),
+							W + rng:NextInteger(1, 5),
+							rng:NextInteger(-3, 3)
+						),
+					Color3.fromHex("#EA80FC"),
+					Enum.Material.Neon
+				)
+			end
+		end,
+	},
+	candy = {
+		function(p, at, rng) -- donut boiando
+			local frosting = pick(rng, hexes({ "#FF80AB", "#80D8FF", "#FFF59D" }))
+			cube(
+				p,
+				"Donut",
+				Vector3.new(5, 1.4, 5),
+				at + Vector3.new(0, W + 0.3, 0),
+				Color3.fromHex("#D4883A")
+			)
+			cube(
+				p,
+				"DonutHole",
+				Vector3.new(2, 1.6, 2),
+				at + Vector3.new(0, W + 0.4, 0),
+				Color3.fromHex("#5FD3F7")
+			)
+			cube(p, "Frosting", Vector3.new(5.2, 0.4, 5.2), at + Vector3.new(0, W + 1.1, 0), frosting)
+		end,
+		function(p, at, rng) -- pirulito saindo da água
+			local h = rng:NextInteger(5, 9)
+			cube(
+				p,
+				"LollipopStick",
+				Vector3.new(0.6, h, 0.6),
+				at + Vector3.new(0, W + h / 2 - 1, 0),
+				Color3.new(1, 1, 1)
+			)
+			cube(
+				p,
+				"Lollipop",
+				Vector3.new(4, 4, 1),
+				at + Vector3.new(0, W + h + 1, 0),
+				pick(rng, hexes({ "#FF4081", "#40C4FF", "#69F0AE" }))
+			)
+		end,
+		function(p, at) -- boia de bengala doce
+			for k = 0, 3 do
+				cube(
+					p,
+					"CaneBuoy",
+					Vector3.new(1.4, 1.2, 1.4),
+					at + Vector3.new(0, W + k * 1.2, 0),
+					if k % 2 == 0 then Color3.fromHex("#E53935") else Color3.new(1, 1, 1)
+				)
+			end
+		end,
+	},
+	sky = {
+		function(p, at, rng) -- nuvem baixa sobre a água
+			cloud(p, at + Vector3.new(0, W + rng:NextInteger(4, 10), 0), rng)
+		end,
+		function(p, at) -- mini ilha flutuante
+			cube(
+				p,
+				"FloatIsle",
+				Vector3.new(6, 2, 6),
+				at + Vector3.new(0, W + 9, 0),
+				Color3.fromHex("#8BD46E")
+			)
+			cube(
+				p,
+				"FloatIsleRock",
+				Vector3.new(4, 3, 4),
+				at + Vector3.new(0, W + 6.5, 0),
+				Color3.fromHex("#A1887F")
+			)
+		end,
+	},
+	abyss = {
+		function(p, at, rng) -- água-viva brilhando
+			local c = pick(rng, hexes({ "#E040FB", "#00E5FF" }))
+			cube(
+				p,
+				"Jelly",
+				Vector3.new(2.4, 1.4, 2.4),
+				at + Vector3.new(0, W + 1.6, 0),
+				c,
+				Enum.Material.Neon
+			).Transparency =
+				0.25
+			for _, x in { -0.8, 0, 0.8 } do
+				cube(p, "JellyTentacle", Vector3.new(0.2, 1.6, 0.2), at + Vector3.new(x, W + 0.3, 0), c)
+			end
+		end,
+		function(p, at, rng) -- alga escura com ponta que brilha
+			local h = rng:NextInteger(4, 9)
+			cube(
+				p,
+				"Kelp",
+				Vector3.new(0.8, h, 0.8),
+				at + Vector3.new(0, W + h / 2 - 1, 0),
+				Color3.fromHex("#1B5E20")
+			)
+			cube(
+				p,
+				"KelpGlow",
+				Vector3.new(1, 1, 1),
+				at + Vector3.new(0, W + h, 0),
+				Color3.fromHex("#00E5FF"),
+				Enum.Material.Neon
+			)
+		end,
+		function(p, at) -- rocha escura
+			cube(
+				p,
+				"AbyssRock",
+				Vector3.new(5, 3, 4),
+				at + Vector3.new(0, W + 0.5, 0),
+				Color3.fromHex("#151B3B")
+			)
+		end,
+	},
+	crystal = {
+		function(p, at, rng) -- cristal saindo da água
+			local h = rng:NextInteger(4, 12)
+			local c = pick(rng, hexes({ "#EA80FC", "#80DEEA", "#B388FF" }))
+			cube(
+				p,
+				"SeaCrystal",
+				Vector3.new(2, h, 2),
+				at + Vector3.new(0, W + h / 2 - 1, 0),
+				c,
+				Enum.Material.Glass
+			)
+			cube(
+				p,
+				"SeaCrystalTip",
+				Vector3.new(1.2, 1.4, 1.2),
+				at + Vector3.new(0, W + h, 0),
+				c,
+				Enum.Material.Neon
+			)
+		end,
+		function(p, at, rng) -- aglomerado de gemas
+			for _ = 1, 4 do
+				cube(
+					p,
+					"Gem",
+					Vector3.one * 1.2,
+					at
+						+ Vector3.new(
+							rng:NextInteger(-2, 2),
+							W + rng:NextNumber(0, 1.5),
+							rng:NextInteger(-2, 2)
+						),
+					pick(rng, hexes({ "#FF80AB", "#80DEEA", "#FFD54F" })),
+					Enum.Material.Neon
+				)
+			end
+		end,
+	},
+	cosmic = {
+		function(p, at, rng) -- asteroide flutuando
+			local s = rng:NextInteger(3, 6)
+			cube(
+				p,
+				"Asteroid",
+				Vector3.new(s, s, s),
+				at + Vector3.new(0, W + rng:NextInteger(4, 12), 0),
+				Color3.fromHex("#5D4037")
+			)
+		end,
+		function(p, at, rng) -- estrela caída na água
+			local c = pick(rng, hexes({ "#FFD54F", "#FFFFFF", "#B388FF" }))
+			cube(
+				p,
+				"SeaStar",
+				Vector3.new(2, 0.6, 0.6),
+				at + Vector3.new(0, W + 0.6, 0),
+				c,
+				Enum.Material.Neon
+			)
+			cube(
+				p,
+				"SeaStar",
+				Vector3.new(0.6, 0.6, 2),
+				at + Vector3.new(0, W + 0.6, 0),
+				c,
+				Enum.Material.Neon
+			)
+		end,
+		function(p, at, rng) -- orbe brilhante
+			local o = cube(
+				p,
+				"Orb",
+				Vector3.one * 1.6,
+				at + Vector3.new(0, W + rng:NextInteger(2, 6), 0),
+				Color3.fromHex("#7C4DFF"),
+				Enum.Material.Neon
+			)
+			pointLight(o, Color3.fromHex("#B388FF"), 12, 1)
+		end,
+	},
+}
+
+local function fillSea(parent: Instance, zone: Zones.Zone, rng: Random)
+	local props = SEA_PROPS[zone.Id]
+	if not props then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "SeaProps_" .. zone.Id
+	folder.Parent = parent
+	local count = math.clamp(math.floor((zone.MaxDistance - zone.MinDistance) * 0.4), 60, 110)
+	for _ = 1, count do
+		local distance =
+			rng:NextNumber(zone.MinDistance + 12, math.min(zone.MaxDistance, Zones.SeaEndDistance) - 12)
+		-- deixa livre uma faixa no meio, na frente das docas, para ver a isca e os ovos
+		local x = rng:NextNumber(50, Zones.SeaHalfWidth - 80) * (if rng:NextNumber() < 0.5 then -1 else 1)
+		props[rng:NextInteger(1, #props)](folder, Vector3.new(x, 0, Zones.DockTipZ - distance), rng)
+	end
+end
+
 local ISLAND_BUILDERS: { [string]: (Instance, Vector3, Random) -> () } = {
 	sakura = sakuraIsland,
 	bamboo = bambooIsland,
@@ -1351,6 +1991,7 @@ local function buildSea(map: Instance)
 					village(islands, islandCenter, zone.Id, rng)
 				end
 			end
+			fillSea(sea, zone, rng)
 		end
 	end
 

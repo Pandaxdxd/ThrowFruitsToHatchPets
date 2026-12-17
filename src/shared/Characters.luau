@@ -195,20 +195,51 @@ local List: { CharacterDef } = {
 
 	-- (zonas 5 a 14 são acrescentadas logo abaixo da lista)
 
-	-- Ovo Celestial (evento)
-	c("event_tenshi", "Tenshi do Festival", "Rare", 3000, "event", "#FFF59D", "#FFFFFF", { "wings" }),
-	c("event_lantern", "Guardião das Lanternas", "Epic", 8000, "event", "#FF7043", "#212121", { "staff" }),
+	-- Ovo Celestial (evento): animais voxel de festival celeste
+	c(
+		"event_tenshi",
+		"Tenshi, a Raposa Celestial",
+		"Rare",
+		3000,
+		"event",
+		"#FFF8E1",
+		"#FFD54F",
+		{ "wings" },
+		"beast"
+	),
+	c(
+		"event_lantern",
+		"Lumi, o Tanuki das Lanternas",
+		"Epic",
+		8000,
+		"event",
+		"#A1887F",
+		"#FF7043",
+		{ "none" },
+		"beast"
+	),
 	c(
 		"event_thunder",
-		"Senhor do Trovão",
+		"Trovão, o Tigre Elétrico",
 		"Legendary",
 		30000,
 		"event",
 		"#3949AB",
 		"#FFEB3B",
-		{ "horns", "sword" }
+		{ "ears" },
+		"beast"
 	),
-	c("event_moon", "Imperador Lunar", "Mythic", 200000, "event", "#1A237E", "#E0E0E0", { "wings", "staff" }),
+	c(
+		"event_moon",
+		"Imperador Lunar",
+		"Mythic",
+		200000,
+		"event",
+		"#1A237E",
+		"#FFD54F",
+		{ "horns", "wings" },
+		"beast"
+	),
 }
 
 -- Zonas 5 a 14: seis animais cada (Comum → Mítico). Renda base 1/2/5/12/40/150 × 10^(zona-1).

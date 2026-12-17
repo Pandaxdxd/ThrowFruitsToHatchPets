@@ -231,3 +231,31 @@ PETS = [
 
 def build(pet_id, template, spec):
     return TEMPLATES[template](pet_id, spec)
+
+
+# ---------------- Ovo Celestial (evento): tema de festival celeste, dourado e brilhante
+def halo(color='Gold'):
+    def f(a):
+        top = max(k[2] for k in a.v)
+        for i in range(12):
+            ang = i / 12 * math.tau
+            a.set(color, round(math.cos(ang) * 3), round(math.sin(ang) * 1.5), top + 2)
+    return f
+
+
+def lantern_hold(frame='Frame', light='Lantern'):
+    def f(a):
+        for z in range(3, 9):
+            a.set(frame, 6, -3, z)
+        a.fill(frame, 5, 7, -4, -2, 9, 9)
+        a.ball(light, 6, -3, 7, 1.6, 1.6, 2)
+        a.fill(frame, 5, 7, -4, -2, 5, 5)
+    return f
+
+
+EVENT_PETS = [
+    ('event_tenshi', 'sitter', {'colors': {'Body': '#FFF8E1', 'Belly': '#FFFFFF', 'Inner': '#FFD54F', 'Tip': ('#FFD54F', N), 'Gold': ('#FFD54F', N), 'Wing': '#FFFFFF'}, 'ears': 'pointy', 'ear_inner': 'Inner', 'tail': 'fluffy', 'tail_tip': 'Tip', 'extras': [halo(), bat_wings('Wing')]}),
+    ('event_lantern', 'sitter', {'colors': {'Body': '#A1887F', 'Belly': '#FFF3E0', 'Frame': '#3E2723', 'Lantern': ('#FF7043', N), 'Mask': '#5D4037'}, 'ears': 'round', 'muzzle': 'Belly', 'tail': 'ringed', 'tail_tip': 'Mask', 'extras': [lantern_hold(), spots('Mask', [(2, 11), (3, 11), (-2, 11), (-3, 11)])]}),
+    ('event_thunder', 'quad', {'colors': {'Body': '#3949AB', 'Hoof': '#1A237E', 'Belly': '#C5CAE9', 'Stripe': ('#FFEB3B', N), 'Glow': ('#FFEB3B', N)}, 'ears': 'pointy', 'ear_inner': 'Glow', 'tail': 'long', 'tail_tip': 'Glow', 'bulk': 1.0, 'extras': [side_paint('Stripe', 5, 14)]}),
+    ('event_moon', 'dragon', {'colors': {'Body': '#1A237E', 'Belly': '#E0E0E0', 'Horn': ('#FFD54F', N), 'Wing': '#C5CAE9', 'Gold': ('#FFD54F', N)}, 'extras': [moon_mark(), crown()]}),
+]

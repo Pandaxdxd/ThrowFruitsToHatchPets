@@ -1,0 +1,130 @@
+{
+"event_tenshi_Body": [
+"#FFF8E1",
+false
+],
+"event_tenshi_Wing": [
+"#FFFFFF",
+false
+],
+"event_tenshi_Belly": [
+"#FFFFFF",
+false
+],
+"event_tenshi_Eye": [
+"#1C1C24",
+false
+],
+"event_tenshi_White": [
+"#FFFFFF",
+false
+],
+"event_tenshi_Inner": [
+"#FFD54F",
+false
+],
+"event_tenshi_Nose": [
+"#1C1C24",
+false
+],
+"event_tenshi_Tip": [
+"#FFD54F",
+true
+],
+"event_tenshi_Gold": [
+"#FFD54F",
+true
+],
+"event_lantern_Body": [
+"#A1887F",
+false
+],
+"event_lantern_Belly": [
+"#FFF3E0",
+false
+],
+"event_lantern_Eye": [
+"#1C1C24",
+false
+],
+"event_lantern_Mask": [
+"#5D4037",
+false
+],
+"event_lantern_Nose": [
+"#1C1C24",
+false
+],
+"event_lantern_Frame": [
+"#3E2723",
+false
+],
+"event_lantern_Lantern": [
+"#FF7043",
+true
+],
+"event_thunder_Body": [
+"#3949AB",
+false
+],
+"event_thunder_Stripe": [
+"#FFEB3B",
+true
+],
+"event_thunder_Belly": [
+"#C5CAE9",
+false
+],
+"event_thunder_Hoof": [
+"#1A237E",
+false
+],
+"event_thunder_Eye": [
+"#1C1C24",
+false
+],
+"event_thunder_White": [
+"#FFFFFF",
+false
+],
+"event_thunder_Nose": [
+"#1C1C24",
+false
+],
+"event_thunder_Glow": [
+"#FFEB3B",
+true
+],
+"event_moon_Body": [
+"#1A237E",
+false
+],
+"event_moon_Wing": [
+"#C5CAE9",
+false
+],
+"event_moon_Belly": [
+"#E0E0E0",
+false
+],
+"event_moon_Pink": [
+"#FF9EB5",
+false
+],
+"event_moon_Eye": [
+"#1C1C24",
+false
+],
+"event_moon_White": [
+"#FFFFFF",
+false
+],
+"event_moon_Horn": [
+"#FFD54F",
+true
+],
+"event_moon_Gold": [
+"#FFD54F",
+true
+]
+}
