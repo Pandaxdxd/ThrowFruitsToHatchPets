@@ -45,26 +45,60 @@ local function makePlayer(asset: string, looping: boolean, volume: number): Audi
 	return if ok then player else nil
 end
 
+-- Cada efeito fica pré-carregado num pequeno grupo de AudioPlayers reutilizados: criar o player na hora
+-- de tocar fazia o som carregar (e atrasar) a cada vez.
+local POOL_MAX = 4
+local SFX_VOLUME = 0.6
+local pools: { [string]: { AudioPlayer } } = {}
+
+local function poolFor(name: string): { AudioPlayer }?
+	local pool = pools[name]
+	if pool then
+		return pool
+	end
+	local asset = assetFor(name)
+	if not asset then
+		return nil
+	end
+	local first = makePlayer(asset, false, SFX_VOLUME)
+	if not first then
+		return nil
+	end
+	pool = { first }
+	pools[name] = pool
+	return pool
+end
+
 function SoundController:Play(name: string)
 	local settings = DataController:Get("Settings")
 	if settings and settings.SFX == false then
 		return
 	end
-	local asset = assetFor(name)
-	if not asset then
+	local pool = poolFor(name)
+	if not pool then
 		return
 	end
-	local player = makePlayer(asset, false, 0.6)
-	if player then
-		player:Play()
-		player.Ended:Once(function()
-			player:Destroy()
-		end)
-		task.delay(10, function()
-			if player.Parent then
-				player:Destroy()
+	local player: AudioPlayer? = nil
+	for _, p in pool do
+		if not p.IsPlaying then
+			player = p
+			break
+		end
+	end
+	if not player then
+		if #pool < POOL_MAX then
+			player = makePlayer(pool[1].Asset, false, SFX_VOLUME)
+			if player then
+				table.insert(pool, player)
 			end
-		end)
+		else
+			player = pool[1] -- todos ocupados: reinicia o mais antigo
+		end
+	end
+	if player then
+		player:Stop()
+		player.TimePosition = 0
+		player:Play()
 	end
 end
 
@@ -99,6 +133,12 @@ function SoundController:Init()
 end
 
 function SoundController:Start()
+	-- Pré-carrega todos os efeitos para tocarem sem atraso na primeira vez.
+	for name in Config.Sounds :: any do
+		if name ~= "Music" then
+			poolFor(name)
+		end
+	end
 	DataController:WaitForData()
 	updateMusic()
 	DataController:OnChanged("Settings.Music", updateMusic)

@@ -61,12 +61,18 @@ return {
 
 	-- Som (deixe "" para desativar; o SoundController ignora IDs vazios)
 	Sounds = {
-		Throw = "",
-		Hit = "",
-		Hatch = "",
-		Legendary = "",
-		Purchase = "",
-		Error = "",
-		Music = "",
+		Throw = "rbxassetid://72030649628265",
+		Hit = "rbxassetid://118157289825929",
+		Hatch = "rbxassetid://138643850888082",
+		Legendary = "rbxassetid://82576161863867",
+		Purchase = "rbxassetid://82004990042179",
+		Error = "rbxassetid://79546399426805",
+		Music = "rbxassetid://108148069472494",
+		BaitHook = "rbxassetid://111722052536688",
+		ChargeLoop = "rbxassetid://128380872502947",
+		DiceRoll = "rbxassetid://78527783977446",
+		DiceConverge = "rbxassetid://83339996560543",
+		WaterSplash = "rbxassetid://92731431144653",
+		EggSuspense = "rbxassetid://110789497675999",
 	},
 }

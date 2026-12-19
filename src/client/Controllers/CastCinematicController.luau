@@ -390,6 +390,12 @@ local function startVfx(): AnimeCastVFX.Handle?
 end
 
 -- Dispara no efeito os marcadores (da lista) por que a animação já passou; fired guarda os já disparados.
+-- Som tocado quando a animação passa por cada marcador.
+local MARKER_SOUNDS: { [string]: string } = {
+	IscaNoAnzol = "BaitHook",
+	CargaEnergia = "ChargeLoop",
+}
+
 local function triggerMarkers(timePosition: number, names: { string }, fired: { [string]: boolean })
 	for _, name in names do
 		local at = (ArremessoPesca.Markers :: { [string]: number })[name]
@@ -397,6 +403,10 @@ local function triggerMarkers(timePosition: number, names: { string }, fired: { 
 			fired[name] = true
 			if vfx then
 				vfx:Trigger(name)
+			end
+			local sound = MARKER_SOUNDS[name]
+			if sound then
+				SoundController:Play(sound)
 			end
 		end
 	end
@@ -721,6 +731,7 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 			if vfx then
 				vfx:Trigger("CargaEnergia")
 			end
+			SoundController:Play("ChargeLoop")
 			if not wait((RELEASE_TIME - READY_TIME) / speed, myId) then
 				return
 			end
@@ -760,11 +771,17 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 		banner.Visible = true
 		diceRow.Visible = false
 		setBanner(1, true)
+		if not fast then
+			SoundController:Play("DiceRoll")
+		end
 		local diceLuck = flightFx:PlayDiceSequence(result.dice or {}, fast, {
 			OnDieLocked = function(_index: number, _roll: any, runningLuck: number)
 				SoundController:Play("Hit")
 				setBanner(runningLuck, true)
 				shake(0.08, 0.14)
+			end,
+			OnConverge = function()
+				SoundController:Play("DiceConverge")
 			end,
 			IsCancelled = cancelled,
 		})
@@ -806,7 +823,7 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 			OnSplash = function(position: Vector3)
 				fruit.Transparency = 1
 				splash(position, Color3.fromRGB(220, 245, 255), 22)
-				SoundController:Play("Hit")
+				SoundController:Play("WaterSplash")
 				zoneBadge.Visible = false
 				banner.Visible = false
 			end,
@@ -895,6 +912,9 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 				if not fast then
 					shake(0.08, 0.14)
 				end
+			end,
+			OnSuspenseStart = function()
+				SoundController:Play("EggSuspense")
 			end,
 			OnCrack = function()
 				flash(1, 0.5)
