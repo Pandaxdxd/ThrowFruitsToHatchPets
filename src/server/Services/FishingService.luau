@@ -22,7 +22,6 @@ local DataService = require(script.Parent.DataService)
 local EggService = require(script.Parent.EggService)
 local EventEggService = require(script.Parent.EventEggService)
 local HatchService = require(script.Parent.HatchService)
-local MapService = require(script.Parent.MapService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local ZoneService = require(script.Parent.ZoneService)
 
@@ -49,20 +48,6 @@ end
 
 local function horizontalDistance(a: Vector3, b: Vector3): number
 	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
-end
-
--- Ponta de doca mais próxima do jogador (ou nil se ele não estiver numa).
-local function nearestSpot(position: Vector3): Vector3?
-	local best: Vector3? = nil
-	local bestDistance = Config.DockRadius + 2 -- tolerância de lag
-	for _, spot in MapService:GetCastSpots() do
-		local distance = horizontalDistance(spot, position)
-		if distance <= bestDistance then
-			best = spot
-			bestDistance = distance
-		end
-	end
-	return best
 end
 
 -- Direção do lançamento: mira enviada pelo cliente (ângulo da câmera) ou para onde o personagem olha,
@@ -102,10 +87,11 @@ local function castBait(player: Player, clickTime: any, aim: any)
 	if not rodTool or not rodTool:IsA("Tool") then
 		return { ok = false, err = "Fish_EquipRod" }
 	end
-	local spot = nearestSpot(root.Position)
-	if not spot then
+	-- Só lança quem está na doca depois da linha amarela (2 studs de folga para o lag)
+	if not Zones.inCastArea(root.Position, 2) then
 		return { ok = false, err = "Fish_GoToDock" }
 	end
+	local spot = root.Position
 
 	-- Isca equipada (sempre infinita depois de comprada)
 	local fruit = Fruits.get(data.SelectedFruit or "")
@@ -126,7 +112,6 @@ local function castBait(player: Player, clickTime: any, aim: any)
 	local power = Formulas.playerPower(data)
 	local distance = Formulas.castDistance(power, meter)
 	local direction = castDirection(root, aim)
-	local tip = Vector3.new(spot.X, Zones.WaterLevel, Zones.DockTipZ)
 	-- Área escolhida no Mapa do Mar: se o medidor alcança o começo dela, a isca cai DENTRO dela
 	-- (nunca passa); se o medidor ficou curto, cai antes, onde a força levou.
 	local targetZone = Formulas.targetZone(data, power)
@@ -139,6 +124,8 @@ local function castBait(player: Player, clickTime: any, aim: any)
 		)
 		distance = seaDistance / math.max(0.2, -direction.Z) -- mirando de lado, a isca anda mais
 	end
+	local tipX = math.clamp(spot.X, -Zones.CanalHalfWidth + 2, Zones.CanalHalfWidth - 2)
+	local tip = Vector3.new(tipX, Zones.WaterLevel, Zones.DockTipZ)
 	local target = tip + direction * distance
 	-- A isca sempre cai dentro do canal (mirar de lado só a leva para perto da margem)
 	local lateralMax = Zones.CanalHalfWidth - 10

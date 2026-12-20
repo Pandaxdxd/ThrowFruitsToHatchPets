@@ -124,7 +124,7 @@ Strings["pt-br"] = {
 	Rods_Free = "Grátis",
 
 	-- Doca e medidor
-	Fish_GoToDock = "Vá até a ponta de uma doca para pescar! 🎣",
+	Fish_GoToDock = "Passe da linha amarela da doca para pescar! 🎣",
 	Meter_Title = "FORÇA",
 	Meter_HintMouse = "Clique na hora certa!",
 	Meter_HintTouch = "Toque 🎣 na hora certa!",
@@ -152,7 +152,7 @@ Strings["pt-br"] = {
 	SeaMap_AutoTag = "AUTO",
 	SeaMap_HintAny = "Qualquer lançamento chega nesta área: a isca sempre cai aqui.",
 	SeaMap_Hint = "A isca cai nesta área se o medidor chegar em {1} ou mais. Abaixo disso, cai antes.",
-	HUD_GoToDock = "🎣 Vá até uma doca para pescar",
+	HUD_GoToDock = "🎣 Passe da linha amarela da doca para pescar",
 	HUD_Power = "💪 {1}",
 	HUD_NextZone = "🧭 Próxima fase: {1}",
 	HUD_NextZonePower = "💪 {1} / {2}  •  faltam {3}",
@@ -468,7 +468,7 @@ Strings["en-us"] = {
 	Rods_Reach = "Reaches: {1}",
 	Rods_Free = "Free",
 
-	Fish_GoToDock = "Go to the end of a dock to fish! 🎣",
+	Fish_GoToDock = "Step past the yellow line on the dock to fish! 🎣",
 	Meter_Title = "POWER",
 	Meter_HintMouse = "Click at the right time!",
 	Meter_HintTouch = "Tap 🎣 at the right time!",
@@ -496,7 +496,7 @@ Strings["en-us"] = {
 	SeaMap_AutoTag = "AUTO",
 	SeaMap_HintAny = "Any cast reaches this area: the bait always lands here.",
 	SeaMap_Hint = "The bait lands in this area if the meter reaches {1} or more. Below that, it lands short.",
-	HUD_GoToDock = "🎣 Go to a dock to fish",
+	HUD_GoToDock = "🎣 Step past the yellow line on the dock to fish",
 	HUD_Power = "💪 {1}",
 	HUD_NextZone = "🧭 Next area: {1}",
 	HUD_NextZonePower = "💪 {1} / {2}  •  {3} to go",

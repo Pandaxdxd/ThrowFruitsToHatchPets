@@ -104,7 +104,7 @@ local function refreshTexts()
 			"RodStand_Object",
 			"RodStand_Sign"
 		)
-		local board = plaza:FindFirstChild("LeaderboardBoard")
+		local board = plaza:FindFirstChild("LeaderboardBoard", true)
 		local gui = board and board:FindFirstChild("LeaderboardGui")
 		if gui then
 			local title = gui:FindFirstChild("Title") :: TextLabel?
@@ -167,6 +167,16 @@ end
 
 function WorldController:Start()
 	local map = Workspace:WaitForChild("Map")
+	-- Mar voxel do frontend: só no mapa novo (lá a água do Terrain fica invisível, só para a física)
+	if map:GetAttribute("VoxelSea") then
+		local ok, err = pcall(function()
+			local VoxelSea = require(script.Parent.Parent.Visual.VoxelSea) :: any
+			VoxelSea.Create({ CanalHalfWidth = Zones.CanalHalfWidth })
+		end)
+		if not ok then
+			warn("[WorldController] VoxelSea falhou:", err)
+		end
+	end
 	DataController:WaitForData()
 	refreshTexts()
 

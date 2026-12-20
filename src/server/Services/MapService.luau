@@ -2857,6 +2857,18 @@ end
 -- Praça: lojas, placar, spawn
 ---------------------------------------------------------------------
 
+-- Texto da placa e prompt da loja (o WorldController troca os textos pelo idioma do jogador).
+local function standExtras(counter: BasePart, sign: BasePart, signText: string, promptName: string)
+	surfaceLabel(sign, Enum.NormalId.Front, signText, Color3.new(1, 1, 1), "StandSignGui")
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = promptName
+	prompt.ActionText = signText
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = counter
+end
+
 local function buildStand(
 	parent: Instance,
 	name: string,
@@ -2908,15 +2920,82 @@ local function buildStand(
 		Color = stripe,
 		Parent = stand,
 	})
-	surfaceLabel(sign, Enum.NormalId.Front, signText, Color3.new(1, 1, 1), "StandSignGui")
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = promptName
-	prompt.ActionText = signText
-	prompt.HoldDuration = 0
-	prompt.MaxActivationDistance = 14
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = counter
+	standExtras(counter, sign, signText, promptName)
 	return stand
+end
+
+local function makeSpawn(parent: Instance, cf: CFrame, invisible: boolean?)
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "SpawnLocation"
+	spawn.Size = Vector3.new(10, 1, 10)
+	spawn.CFrame = cf
+	spawn.Anchored = true
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Color = Color3.fromHex("#6FD3FF")
+	spawn.Material = Enum.Material.SmoothPlastic
+	spawn.TopSurface = Enum.SurfaceType.Smooth
+	if invisible then
+		spawn.Transparency = 1 -- o SpawnPad do modelo da praça é o visual
+	end
+	spawn.Parent = parent
+end
+
+-- Tela do ranking global (o LeaderboardService preenche as linhas) na face da frente (-Z) do placar.
+local function leaderboardSurface(board: BasePart)
+	local gui = Instance.new("SurfaceGui")
+	gui.Name = "LeaderboardGui"
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 30
+	gui.LightInfluence = 0
+	gui.Parent = board
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0.01, 0)
+	layout.Parent = gui
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.LayoutOrder = 0
+	title.BackgroundTransparency = 1
+	title.Size = UDim2.fromScale(1, 0.12)
+	title.Font = Enum.Font.FredokaOne
+	title.TextScaled = true
+	title.TextColor3 = Color3.fromHex("#FFD54F")
+	title.Text = "🏆"
+	title.Parent = gui
+	for i = 1, 10 do
+		local row = Instance.new("TextLabel")
+		row.Name = "Row" .. i
+		row.LayoutOrder = i
+		row.BackgroundTransparency = if i % 2 == 0 then 1 else 0.85
+		row.BackgroundColor3 = Color3.new(1, 1, 1)
+		row.Size = UDim2.fromScale(1, 0.075)
+		row.Font = Enum.Font.GothamBold
+		row.TextScaled = true
+		row.TextXAlignment = Enum.TextXAlignment.Left
+		row.TextColor3 = if i == 1
+			then Color3.fromHex("#FFD54F")
+			elseif i == 2 then Color3.fromHex("#E0E0E0")
+			elseif i == 3 then Color3.fromHex("#FFAB91")
+			else Color3.new(1, 1, 1)
+		row.Text = ""
+		row.Parent = gui
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft = UDim.new(0.04, 0)
+		padding.Parent = row
+	end
+	local loading = Instance.new("TextLabel")
+	loading.Name = "Loading"
+	loading.LayoutOrder = 11
+	loading.BackgroundTransparency = 1
+	loading.Size = UDim2.fromScale(1, 0.08)
+	loading.Font = Enum.Font.GothamBold
+	loading.TextScaled = true
+	loading.TextColor3 = Color3.fromHex("#B0B0B0")
+	loading.Text = "…"
+	loading.Parent = gui
+	leaderboardGui = gui
 end
 
 local function buildPlaza(map: Instance)
@@ -2954,17 +3033,7 @@ local function buildPlaza(map: Instance)
 		Parent = plaza,
 	})
 
-	local spawn = Instance.new("SpawnLocation")
-	spawn.Name = "SpawnLocation"
-	spawn.Size = Vector3.new(10, 1, 10)
-	spawn.CFrame = CFrame.new(0, GROUND_Y - 0.2, 30)
-	spawn.Anchored = true
-	spawn.Neutral = true
-	spawn.Duration = 0
-	spawn.Color = Color3.fromHex("#6FD3FF")
-	spawn.Material = Enum.Material.SmoothPlastic
-	spawn.TopSurface = Enum.SurfaceType.Smooth
-	spawn.Parent = plaza
+	makeSpawn(plaza, CFrame.new(0, GROUND_Y - 0.2, 30))
 
 	-- Lojas viradas para o centro da praça
 	buildStand(
@@ -3026,59 +3095,7 @@ local function buildPlaza(map: Instance)
 	for _, side in { -1, 1 } do
 		vCylinder(plaza, "BoardPost", 0.8, 12, Vector3.new(side * 7, 0, 60), Color3.fromHex("#FFD54F"))
 	end
-	local gui = Instance.new("SurfaceGui")
-	gui.Name = "LeaderboardGui"
-	gui.Face = Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 30
-	gui.LightInfluence = 0
-	gui.Parent = board
-	local layout = Instance.new("UIListLayout")
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0.01, 0)
-	layout.Parent = gui
-	local title = Instance.new("TextLabel")
-	title.Name = "Title"
-	title.LayoutOrder = 0
-	title.BackgroundTransparency = 1
-	title.Size = UDim2.fromScale(1, 0.12)
-	title.Font = Enum.Font.FredokaOne
-	title.TextScaled = true
-	title.TextColor3 = Color3.fromHex("#FFD54F")
-	title.Text = "🏆"
-	title.Parent = gui
-	for i = 1, 10 do
-		local row = Instance.new("TextLabel")
-		row.Name = "Row" .. i
-		row.LayoutOrder = i
-		row.BackgroundTransparency = if i % 2 == 0 then 1 else 0.85
-		row.BackgroundColor3 = Color3.new(1, 1, 1)
-		row.Size = UDim2.fromScale(1, 0.075)
-		row.Font = Enum.Font.GothamBold
-		row.TextScaled = true
-		row.TextXAlignment = Enum.TextXAlignment.Left
-		row.TextColor3 = if i == 1
-			then Color3.fromHex("#FFD54F")
-			elseif i == 2 then Color3.fromHex("#E0E0E0")
-			elseif i == 3 then Color3.fromHex("#FFAB91")
-			else Color3.new(1, 1, 1)
-		row.Text = ""
-		row.Parent = gui
-		local padding = Instance.new("UIPadding")
-		padding.PaddingLeft = UDim.new(0.04, 0)
-		padding.Parent = row
-	end
-	local loading = Instance.new("TextLabel")
-	loading.Name = "Loading"
-	loading.LayoutOrder = 11
-	loading.BackgroundTransparency = 1
-	loading.Size = UDim2.fromScale(1, 0.08)
-	loading.Font = Enum.Font.GothamBold
-	loading.TextScaled = true
-	loading.TextColor3 = Color3.fromHex("#B0B0B0")
-	loading.Text = "…"
-	loading.Parent = gui
-	leaderboardGui = gui
+	leaderboardSurface(board)
 
 	-- Árvores e lanternas
 	local rng = Random.new(42)
@@ -3557,9 +3574,312 @@ local function buildLighting()
 	color.Parent = Lighting
 end
 
+---------------------------------------------------------------------
+-- Mapa novo com as peças do frontend (Shared.Models.Map + Layout.luau)
+---------------------------------------------------------------------
+
+local MAP_MODELS = Shared:FindFirstChild("Models") and Shared.Models:FindFirstChild("Map")
+
+-- Monta um modelo de Shared.Models.Map/<caminho> (nil e aviso se faltar ou der erro).
+local function mapModel(path: string, params: { [string]: any }?): Model?
+	local node: Instance? = MAP_MODELS
+	for _, name in string.split(path, "/") do
+		node = if node then node:FindFirstChild(name) else nil
+	end
+	if not node or not node:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, model = pcall(function()
+		return (require :: any)(node).build(params)
+	end)
+	if not ok or typeof(model) ~= "Instance" or not model:IsA("Model") then
+		warn("[MapService] Models.Map." .. path .. " falhou:", model)
+		return nil
+	end
+	return model
+end
+
+-- Ancora o modelo (sem soldas), liga a colisão só onde Collide = true e põe a ORIGEM de montagem do
+-- modelo em cf (os módulos são montados em volta de (0, 0, 0); o pivô deles é a PrimaryPart).
+local function placeModel(model: Model, cf: CFrame, parent: Instance): Model
+	for _, item in model:GetDescendants() do
+		if item:IsA("WeldConstraint") then
+			item:Destroy()
+		elseif item:IsA("BasePart") then
+			item.Anchored = true
+			item.Massless = false
+			item.CanCollide = item:GetAttribute("Collide") == true
+			item.CanQuery = false
+			item.CanTouch = false
+		end
+	end
+	model:PivotTo(cf * model:GetPivot())
+	model.Parent = parent
+	return model
+end
+
+local function yawCFrame(position: Vector3, yawDegrees: number?): CFrame
+	return CFrame.new(position) * CFrame.Angles(0, math.rad(yawDegrees or 0), 0)
+end
+
+-- Loja do Layout: nome que o WorldController procura, placa, prompt e a vitrine na DisplayArea.
+local function setupStand(model: Model, role: string)
+	model.Name = role
+	local counter = model:FindFirstChild("Counter", true)
+	local sign = model:FindFirstChild("StandSign", true)
+	if not (counter and counter:IsA("BasePart") and sign and sign:IsA("BasePart")) then
+		warn("[MapService] Stand sem Counter/StandSign")
+		return
+	end
+	local isRods = role == "RodStand"
+	standExtras(counter, sign, if isRods then "🎣" else "🍎", role .. "Prompt")
+	local area = model:FindFirstChild("DisplayArea", true)
+	if not (area and area:IsA("BasePart")) then
+		return
+	end
+	area.Transparency = 1
+	area.CanCollide = false
+	local frame = area.CFrame
+	local width = area.Size.X
+	for i = 1, 6 do
+		local offset = -width / 2 + (i - 0.5) * width / 6
+		if isRods then
+			local rod = Rods.List[i]
+			local display = rod and buildRodDisplay(rod.Id)
+			if display then
+				display:PivotTo(
+					frame * CFrame.new(offset, -area.Size.Y / 2, 0) * CFrame.Angles(math.rad(-10), 0, 0)
+				)
+				display.Parent = model
+			end
+		elseif Fruits.List[i] then
+			local fruit = Fruits.makePart(Fruits.List[i].Id)
+			fruit.Name = "DisplayFruit"
+			fruit.CFrame = frame * CFrame.new(offset, 0, 0)
+			fruit.Parent = model
+		end
+	end
+end
+
+-- Ilha do Layout. Devolve false se faltar uma peça essencial (aí o backend monta o mapa antigo).
+local function buildLayoutIsland(map: Instance, layout: any): boolean
+	local plaza = folder("Plaza", map)
+	local island = folder("Island", map)
+	local essentials = { IslandGround = false, Plaza = false, FruitStand = false, RodStand = false }
+	for _, entry in layout.Island do
+		local model = mapModel(entry.Model, entry.Params)
+		if not model then
+			continue
+		end
+		local inPlaza = entry.Role ~= nil or entry.Model == "Plaza" or entry.Model == "Leaderboard"
+		placeModel(model, yawCFrame(entry.Position, entry.Yaw), if inPlaza then plaza else island)
+		if entry.Role == "FruitStand" or entry.Role == "RodStand" then
+			setupStand(model, entry.Role)
+			essentials[entry.Role] = true
+		elseif entry.Model == "Plaza" then
+			local pad = model:FindFirstChild("SpawnPad", true)
+			if pad and pad:IsA("BasePart") then
+				local top = pad.CFrame * CFrame.new(0, pad.Size.Y / 2, 0)
+				makeSpawn(plaza, top * CFrame.new(0, -0.5, 0), true)
+				essentials.Plaza = true
+			end
+		elseif entry.Model == "Leaderboard" then
+			local board = model:FindFirstChild("Board", true)
+			if board and board:IsA("BasePart") then
+				board.Name = "LeaderboardBoard"
+				leaderboardSurface(board)
+			end
+		elseif entry.Model == "IslandGround" then
+			essentials.IslandGround = true
+		end
+	end
+	for name, ok in essentials do
+		if not ok then
+			warn("[MapService] Layout sem a peça essencial " .. name .. ": usando o mapa antigo")
+			return false
+		end
+	end
+	return true
+end
+
+-- Vila numa margem: 3 casas viradas para o canal e um píer descendo até a água.
+local function layoutVillage(parent: Instance, zone: Zones.Zone, side: number, z: number, rng: Random)
+	local C = Zones.CanalHalfWidth
+	local faceCanal = if side > 0 then 90 else -90 -- a frente (-Z) dos modelos vira para o canal
+	for i = -1, 1 do
+		local house = mapModel("House", { Theme = zone.Id })
+		if house then
+			local x = side * (C + 44 + (if i == 0 then 8 else 0))
+			local position = Vector3.new(x, BANK_TOP, z + i * 22 + rng:NextInteger(-2, 2))
+			placeModel(house, yawCFrame(position, faceCanal), parent)
+		end
+	end
+	local pier = mapModel("Pier")
+	if pier then
+		placeModel(pier, yawCFrame(Vector3.new(side * (C - 2), Zones.WaterLevel, z + 30), faceCanal), parent)
+	end
+end
+
+-- Placa do portal: nome e força da área (texto preenchido pelo WorldController).
+local function gateSign(sign: BasePart, zone: Zones.Zone)
+	local label = surfaceLabel(sign, Enum.NormalId.Back, zone.Id, zone.ThemeColor, "ZoneSignGui")
+	local gui = label.Parent :: SurfaceGui
+	gui.PixelsPerStud = 12
+	gui.MaxDistance = 2500
+	gui:SetAttribute("ZoneNameKey", zone.NameKey)
+	gui:SetAttribute("MinDistance", zone.MinDistance)
+end
+
+-- Canal com as margens, marcos, vilas, portais e o fim do canal do frontend.
+local function buildLayoutCanal(map: Instance, layout: any)
+	local sea = folder("Sea", map)
+	local C = Zones.CanalHalfWidth
+	local rng = Random.new(99)
+	local seaEnd = Zones.DockTipZ - (Zones.SeaEndDistance + 120)
+
+	-- Sem água do Terrain: o visual é o mar voxel do cliente (Visual/VoxelSea, ligado pelo WorldController).
+	-- Uma superfície invisível na altura da água marca o canal para a isca boiar (atributo IsWater).
+	Workspace.Terrain:Clear()
+	local waterFront = Zones.ShoreZ + 2
+	local length = waterFront - seaEnd
+	local chunks = math.ceil(length / 1000)
+	for i = 0, chunks - 1 do
+		local z0 = waterFront - i * length / chunks
+		local surface = make({
+			Name = "WaterSurface",
+			Size = Vector3.new(C * 2, 1, length / chunks),
+			CFrame = CFrame.new(0, Zones.WaterLevel - 0.5, z0 - length / chunks / 2),
+			Transparency = 1,
+			CanCollide = false,
+			CanQuery = true,
+			Parent = sea,
+		})
+		surface:SetAttribute("IsWater", true)
+	end
+
+	local segmentLength = layout.BankSegmentLength or 100
+	local gap = layout.LandmarkGap or 150
+	for _, zone in Zones.List do
+		local zStart = Zones.DockTipZ - zone.MinDistance
+		local zEnd = if zone.Order == #Zones.List
+			then seaEnd
+			else Zones.DockTipZ - math.min(zone.MaxDistance, Zones.SeaEndDistance + 100)
+		local zoneLength = zStart - zEnd
+		local banks = folder("Bank_" .. zone.Id, sea)
+
+		-- Margens em trechos contíguos (sem folga entre um trecho e outro, nem entre áreas)
+		local count = math.max(1, math.ceil(zoneLength / segmentLength))
+		local piece = zoneLength / count
+		for k = 0, count - 1 do
+			local zMid = zStart - piece * (k + 0.5)
+			for _, side in { -1, 1 } do
+				local bank = mapModel("Bank/" .. zone.Id, { Length = piece, Side = side })
+				if bank then
+					placeModel(bank, CFrame.new(side * C, Zones.WaterLevel, zMid), banks)
+				end
+			end
+		end
+
+		-- Marcos e vilas no patamar, alternando de lado
+		local spots = math.max(1, math.floor(zoneLength / gap + 0.5))
+		for k = 1, spots do
+			local z = zStart - zoneLength * (k - 0.5) / spots
+			for _, side in { -1, 1 } do
+				local zSpot = z + side * 18 + rng:NextInteger(-8, 8)
+				if (k + (if side > 0 then 1 else 0)) % 2 == 0 and zone.Id ~= "sky" then
+					layoutVillage(banks, zone, side, zSpot, rng)
+				else
+					local landmark = mapModel("Landmark/" .. zone.Id)
+					if landmark then
+						-- a frente do marco é -X: no lado esquerdo do canal ele gira 180°
+						local position = Vector3.new(side * (C + 63), BANK_TOP, zSpot)
+						placeModel(landmark, yawCFrame(position, if side < 0 then 180 else 0), banks)
+					end
+				end
+			end
+		end
+
+		-- Portal no começo de cada área (a primeira começa na doca) e boias de margem a margem
+		if zone.MinDistance > 0 then
+			local gate = mapModel("ZoneGate", { Width = C * 2, ThemeColor = zone.ThemeColor })
+			if gate then
+				placeModel(gate, CFrame.new(0, Zones.WaterLevel, zStart - 6), sea)
+				local sign = gate:FindFirstChild("ZoneSign", true)
+				if sign and sign:IsA("BasePart") then
+					gateSign(sign, zone)
+				end
+			else
+				zoneGate(sea, zone, zStart - 6)
+			end
+			local span = C - 6
+			for k = 0, 6 do
+				buoy(sea, Vector3.new(-span + 2 * span * k / 6, Zones.WaterLevel, zStart), zone.ThemeColor)
+			end
+		end
+		fillSea(sea, zone, rng)
+	end
+
+	local canalEnd = mapModel("CanalEnd", { Width = C * 2 })
+	if canalEnd then
+		placeModel(canalEnd, CFrame.new(0, Zones.WaterLevel, seaEnd), sea)
+	end
+	for i = 1, 12 do
+		cloud(sea, Vector3.new(rng:NextInteger(-200, 200), rng:NextInteger(90, 140), -150 - i * 60), rng)
+	end
+
+	-- Paredes invisíveis: na ponta da doca (ninguém cai no mar) e nas beiras do canal
+	local edges = folder("Edges", map)
+	invisibleWall(edges, Vector3.new(C * 2 + 4, 200, 2), Vector3.new(0, 100, Zones.DockTipZ - 1))
+	local wallLength = Zones.DockTipZ - seaEnd
+	for _, side in { -1, 1 } do
+		invisibleWall(
+			edges,
+			Vector3.new(2, 200, wallLength),
+			Vector3.new(side * (C + 1), 100, Zones.DockTipZ - wallLength / 2)
+		)
+	end
+end
+
+local function buildLayoutMap(map: Instance, layout: any): boolean
+	if not buildLayoutIsland(map, layout) then
+		return false
+	end
+	buildPens(map)
+	local docks = folder("Docks", map)
+	local dock = mapModel("Dock", { Width = Zones.CanalHalfWidth * 2 })
+	if dock then
+		placeModel(dock, CFrame.new(0, Zones.WaterLevel, (Zones.DockStartZ + Zones.DockTipZ) / 2), docks)
+	end
+	buildLayoutCanal(map, layout)
+	map:SetAttribute("VoxelSea", true) -- o cliente liga o mar voxel (Visual/VoxelSea)
+	return true
+end
+
+local function loadLayout(): any?
+	local module = MAP_MODELS and MAP_MODELS:FindFirstChild("Layout")
+	if not module or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, layout = pcall(require, module)
+	if not ok or type(layout) ~= "table" or type(layout.Island) ~= "table" then
+		warn("[MapService] Models.Map.Layout inválido, usando o mapa antigo:", layout)
+		return nil
+	end
+	return layout
+end
+
 local function buildMap(): Instance
 	local map = Instance.new("Model")
 	map.Name = "Map"
+
+	-- Mapa novo do frontend (Layout + peças); se faltar algo essencial, o mapa antigo abaixo é a reserva
+	local layout = loadLayout()
+	if layout then
+		if buildLayoutMap(map, layout) then
+			return map
+		end
+		map:ClearAllChildren()
+	end
 
 	local minZ, maxZ = -30, 220
 	local ground = folder("Island", map)

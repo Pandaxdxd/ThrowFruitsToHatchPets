@@ -167,8 +167,9 @@ local Zones = {
 	DockDeckY = 2.4, -- topo do deck
 	DockXs = DOCK_XS,
 	SeaHalfWidth = 1000,
-	CanalHalfWidth = 120, -- o mar é um canal reto: água de -120 a 120 em X, margens temáticas fora disso
-	EggHalfWidth = 95, -- ovos boiam nesta faixa de X (meio do canal)
+	CanalHalfWidth = 60, -- o mar é um canal reto: água de -60 a 60 em X (= Models.Map.Layout.CanalHalfWidth)
+	EggHalfWidth = 40, -- ovos boiam nesta faixa de X (meio do canal)
+	CastLineZ = -86, -- linha amarela da doca: só lança quem passou dela (Z menor)
 	SeaEndDistance = 3520, -- fim do mar (depois da última zona, a Galáxia)
 	EventDistance = 65, -- Ovo Celestial: distância da ponta das docas, em X = 0
 }
@@ -185,6 +186,16 @@ end
 -- Ponto do mar a uma distância d, na coordenada X informada.
 function Zones.seaPoint(x: number, distance: number): Vector3
 	return Vector3.new(x, Zones.WaterLevel, Zones.DockTipZ - distance)
+end
+
+-- Jogador em cima da doca e depois da linha amarela (onde pode lançar). tolerance = folga de lag.
+function Zones.inCastArea(position: Vector3, tolerance: number?): boolean
+	local t = tolerance or 0
+	return position.Z <= Zones.CastLineZ + t
+		and position.Z >= Zones.DockTipZ - 4 - t
+		and math.abs(position.X) <= Zones.CanalHalfWidth + t
+		and position.Y > Zones.DockDeckY - 1
+		and position.Y < Zones.DockDeckY + 10
 end
 
 -- Área do mar correspondente a uma distância.

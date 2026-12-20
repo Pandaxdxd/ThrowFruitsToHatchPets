@@ -18,6 +18,7 @@ local Formulas = require(Shared.Formulas)
 local Localization = require(Shared.Localization)
 local Remotes = require(Shared.Remotes)
 local Signal = require(Shared.Util.Signal)
+local Zones = require(Shared.Zones)
 
 local CastCinematicController = require(script.Parent.CastCinematicController)
 local DataController = require(script.Parent.DataController)
@@ -38,7 +39,6 @@ local lastDockHint = -math.huge
 local state = "idle" -- "idle" | "entry" | "aiming" | "casting" | "cinematic"
 local atDock = false
 local rodEquipped = false
-local castSpots: { BasePart } = {}
 local frozenUntil = 0 -- ponteiro parado mostrando o valor escolhido
 local frozenAlpha = 0
 local autoTarget = 16
@@ -79,30 +79,6 @@ function FishingController:IsAutoEnabled(): boolean
 	-- Passe "AutoThrow" ou admin (o painel de admin liga a pesca automática)
 	local allowed = DataController:HasPass("AutoThrow") or player:GetAttribute("IsAdmin") == true
 	return allowed and settings ~= nil and settings.AutoThrow == true
-end
-
-local function refreshCastSpots()
-	local map = Workspace:FindFirstChild("Map")
-	local docks = map and map:FindFirstChild("Docks")
-	local list = {}
-	if docks then
-		for _, descendant in docks:GetDescendants() do
-			if descendant:IsA("BasePart") and descendant:GetAttribute("CastSpot") then
-				table.insert(list, descendant)
-			end
-		end
-	end
-	castSpots = list
-end
-
-local function nearDock(root: BasePart): boolean
-	for _, spot in castSpots do
-		local offset = spot.Position - root.Position
-		if Vector3.new(offset.X, 0, offset.Z).Magnitude <= Config.DockRadius and math.abs(offset.Y) < 8 then
-			return true
-		end
-	end
-	return false
 end
 
 -- Ângulo de mira a partir da câmera (0 = reto mar adentro), limitado aos lados.
@@ -563,17 +539,12 @@ function FishingController:Init()
 		updateHints()
 	end)
 
-	local lastScan = 0
 	RunService.Heartbeat:Connect(function()
 		if not DataController.Ready then
 			return
 		end
-		if #castSpots == 0 and os.clock() - lastScan > 1 then
-			lastScan = os.clock()
-			refreshCastSpots()
-		end
 		local root = getRoot()
-		local nowAtDock = root ~= nil and nearDock(root)
+		local nowAtDock = root ~= nil and Zones.inCastArea(root.Position)
 		if nowAtDock ~= atDock then
 			atDock = nowAtDock
 			FishingController.DockChanged:Fire(atDock)
