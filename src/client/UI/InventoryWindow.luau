@@ -1,5 +1,6 @@
 --!strict
--- Inventário: grade de cards, contador, equipe, "Equipar melhores", venda em massa e painel lateral com 3D.
+-- Inventário no estilo Dark Pixel-Voxel: grade de cards com faixa de raridade, contador,
+-- equipe do cercado, "Melhores no cercado", venda em massa e painel lateral 3D giratório.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -25,94 +26,125 @@ local function passes(): { [string]: boolean }
 	}
 end
 
+local function makeStatBox(parent: Instance, pos: UDim2, size: UDim2, borderCol: Color3): TextLabel
+	local box = Instance.new("Frame")
+	box.BackgroundColor3 = Theme.PanelDeep
+	box.BorderSizePixel = 0
+	box.Position = pos
+	box.Size = size
+	box.Parent = parent
+	Theme.pixelCorner(box, 2)
+	Theme.stroke(box, 2, borderCol)
+	return Components.Label({
+		Text = "",
+		Font = Theme.TitleFont,
+		Size = UDim2.fromScale(0.92, 0.84),
+		Position = UDim2.fromScale(0.04, 0.08),
+		MaxSize = 21,
+		Parent = box,
+	})
+end
+
 function InventoryWindow.Create(track: (any) -> ()): Components.Window
 	local T = Localization.T
-	local window = Components.Window(T("Inventory_Title"), Color3.fromHex("#A64DFF"))
+	local window = Components.Window(T("Inventory_Title"), Color3.fromHex("#8B5CF6"), "bag")
 	local content = window.Content
 
-	-- Barra superior
+	-- Barra superior com contadores em blocos escuros + ações rápidas
 	local top = Instance.new("Frame")
+	top.Name = "TopBar"
 	top.BackgroundTransparency = 1
-	top.Size = UDim2.fromScale(1, 0.12)
+	top.Size = UDim2.fromScale(1, 0.115)
 	top.Parent = content
-	local countLabel = Components.Label({
-		Text = "",
-		Font = Theme.TitleFont,
-		Size = UDim2.fromScale(0.18, 1),
-		XAlign = Enum.TextXAlignment.Left,
-		MaxSize = 24,
-		Parent = top,
-	})
-	local teamLabel = Components.Label({
-		Text = "",
-		Font = Theme.TitleFont,
-		Color = Theme.Secondary,
-		Size = UDim2.fromScale(0.22, 1),
-		Position = UDim2.fromScale(0.18, 0),
-		XAlign = Enum.TextXAlignment.Left,
-		MaxSize = 24,
-		Parent = top,
-	})
+
+	local countLabel =
+		makeStatBox(top, UDim2.fromScale(0, 0.08), UDim2.fromScale(0.175, 0.84), Color3.fromHex("#8B5CF6"))
+	local teamLabel =
+		makeStatBox(top, UDim2.fromScale(0.185, 0.08), UDim2.fromScale(0.215, 0.84), Theme.Secondary)
+	teamLabel.TextColor3 = Color3.fromHex("#7DD3FC")
+
 	local equipBest = Components.Button(T("Inventory_EquipBest"), Theme.Secondary, function()
 		Components.Invoke("EquipBest")
 	end)
-	equipBest.Size = UDim2.fromScale(0.27, 0.85)
-	equipBest.Position = UDim2.fromScale(0.41, 0.075)
+	equipBest.Size = UDim2.fromScale(0.275, 0.84)
+	equipBest.Position = UDim2.fromScale(0.41, 0.08)
 	equipBest.Parent = top
+
 	local sellLow = Components.Button(T("Inventory_SellLow"), Theme.Error, function()
 		Components.ConfirmDialog(T("Inventory_ConfirmSellLow"), function()
 			Components.Invoke("SellBulk", 2)
 		end)
 	end)
-	sellLow.Size = UDim2.fromScale(0.31, 0.85)
-	sellLow.Position = UDim2.fromScale(0.69, 0.075)
+	sellLow.Size = UDim2.fromScale(0.305, 0.84)
+	sellLow.Position = UDim2.fromScale(0.695, 0.08)
 	sellLow.Parent = top
 
-	-- Grade de cards
+	-- Grade de cards (esquerda)
 	local scroll = Components.Scroll(content, UDim2.fromScale(0.64, 0.86), UDim2.fromScale(0, 0.14))
-	Components.ResponsiveGrid(scroll, 4, 1.15)
+	Components.ResponsiveGrid(scroll, 4, 1.16, 8)
 	local emptyLabel = Components.Label({
 		Text = T("Inventory_Empty"),
 		Color = Theme.SubText,
 		Size = UDim2.fromScale(0.6, 0.2),
 		Position = UDim2.fromScale(0.02, 0.4),
-		MaxSize = 24,
+		MaxSize = 22,
 		Parent = content,
 	})
 
-	-- Painel lateral
-	local panel = Components.Card(Theme.Panel)
+	-- Painel lateral de inspeção 3D (direita)
+	local panel = Components.Card(Theme.Panel, Color3.fromHex("#8B5CF6"))
+	panel.Name = "Inspector"
 	panel.Size = UDim2.fromScale(0.34, 0.86)
 	panel.Position = UDim2.fromScale(0.66, 0.14)
 	panel.Parent = content
+
+	local showcaseBox = Instance.new("Frame")
+	showcaseBox.Name = "ShowcaseBox"
+	showcaseBox.BackgroundColor3 = Theme.PanelDeep
+	showcaseBox.BorderSizePixel = 0
+	showcaseBox.Position = UDim2.fromScale(0.06, 0.04)
+	showcaseBox.Size = UDim2.fromScale(0.88, 0.39)
+	showcaseBox.ZIndex = 2
+	showcaseBox.Parent = panel
+	Theme.pixelCorner(showcaseBox, 2)
+	local showcaseStroke = Theme.stroke(showcaseBox, 2.5, Theme.PanelLight)
+
 	local viewportHolder = Instance.new("Frame")
+	viewportHolder.Name = "ViewportHolder"
 	viewportHolder.BackgroundTransparency = 1
-	viewportHolder.Size = UDim2.fromScale(1, 0.42)
-	viewportHolder.Parent = panel
+	viewportHolder.Size = UDim2.fromScale(1, 1)
+	viewportHolder.ZIndex = 3
+	viewportHolder.Parent = showcaseBox
+
 	local hint = Components.Label({
 		Text = T("Inventory_SelectHint"),
 		Color = Theme.SubText,
-		Size = UDim2.fromScale(0.9, 0.2),
-		Position = UDim2.fromScale(0.05, 0.4),
-		MaxSize = 22,
-		Parent = panel,
-	})
-	local nameLabel = Components.Label({
-		Text = "",
-		Font = Theme.TitleFont,
-		Size = UDim2.fromScale(0.92, 0.1),
-		Position = UDim2.fromScale(0.04, 0.42),
-		MaxSize = 26,
-		Parent = panel,
-	})
-	local detailLabel = Components.Label({
-		Text = "",
-		Color = Theme.SubText,
-		Size = UDim2.fromScale(0.92, 0.07),
-		Position = UDim2.fromScale(0.04, 0.52),
+		Size = UDim2.fromScale(0.86, 0.22),
+		Position = UDim2.fromScale(0.07, 0.44),
 		MaxSize = 20,
 		Parent = panel,
 	})
+	hint.ZIndex = 3
+
+	local nameLabel = Components.Label({
+		Text = "",
+		Font = Theme.TitleFont,
+		Size = UDim2.fromScale(0.9, 0.095),
+		Position = UDim2.fromScale(0.05, 0.445),
+		MaxSize = 24,
+		Parent = panel,
+	})
+	nameLabel.ZIndex = 3
+
+	local detailLabel = Components.Label({
+		Text = "",
+		Color = Theme.SubText,
+		Size = UDim2.fromScale(0.9, 0.065),
+		Position = UDim2.fromScale(0.05, 0.54),
+		MaxSize = 18,
+		Parent = panel,
+	})
+	detailLabel.ZIndex = 3
 
 	local selectedUid: string? = nil
 	local spinModel: Model? = nil
@@ -129,9 +161,11 @@ function InventoryWindow.Create(track: (any) -> ()): Components.Window
 			Components.Invoke("Equip", uid)
 		end
 	end)
-	equipButton.Size = UDim2.fromScale(0.9, 0.11)
-	equipButton.Position = UDim2.fromScale(0.05, 0.61)
+	equipButton.Size = UDim2.fromScale(0.88, 0.105)
+	equipButton.Position = UDim2.fromScale(0.06, 0.625)
+	equipButton.ZIndex = 3
 	equipButton.Parent = panel
+
 	local sellButton = Components.Button("", Theme.Error, function()
 		local uid = selectedUid
 		if uid then
@@ -140,16 +174,19 @@ function InventoryWindow.Create(track: (any) -> ()): Components.Window
 			end
 		end
 	end)
-	sellButton.Size = UDim2.fromScale(0.9, 0.11)
-	sellButton.Position = UDim2.fromScale(0.05, 0.735)
+	sellButton.Size = UDim2.fromScale(0.88, 0.105)
+	sellButton.Position = UDim2.fromScale(0.06, 0.745)
+	sellButton.ZIndex = 3
 	sellButton.Parent = panel
+
 	local lockButton = Components.Button("", Theme.PanelLight, function()
 		if selectedUid then
 			Components.Invoke("ToggleLock", selectedUid)
 		end
 	end)
-	lockButton.Size = UDim2.fromScale(0.9, 0.11)
-	lockButton.Position = UDim2.fromScale(0.05, 0.86)
+	lockButton.Size = UDim2.fromScale(0.88, 0.105)
+	lockButton.Position = UDim2.fromScale(0.06, 0.865)
+	lockButton.ZIndex = 3
 	lockButton.Parent = panel
 
 	local cardsByUid: { [string]: Frame } = {}
@@ -166,6 +203,7 @@ function InventoryWindow.Create(track: (any) -> ()): Components.Window
 		end
 		if not entry or not data then
 			selectedUid = nil
+			showcaseStroke.Color = Theme.PanelLight
 			return
 		end
 		local def = Characters.get(entry.id)
@@ -175,6 +213,7 @@ function InventoryWindow.Create(track: (any) -> ()): Components.Window
 		local rarity = Rarities.get(def.Rarity)
 		local maxZone = Formulas.maxZoneOrder(data.UnlockedZones)
 		local income = Formulas.characterIncome(def.Id, maxZone)
+		showcaseStroke.Color = rarity.Color
 		nameLabel.Text = def.Name
 		nameLabel.TextColor3 = rarity.Color
 		detailLabel.Text = T(rarity.NameKey)
@@ -188,7 +227,7 @@ function InventoryWindow.Create(track: (any) -> ()): Components.Window
 		Components.SetButtonColor(sellButton, if entry.locked then Theme.Disabled else Theme.Error)
 		lockButton.Text = if entry.locked then T("Inventory_Unlock") else T("Inventory_Lock")
 		local model = CharacterFactory.create(def.Id, { showName = false })
-		local viewport = Components.ModelViewport(model, 0.7)
+		local viewport = Components.ModelViewport(model, 0.72)
 		viewport.Parent = viewportHolder
 		spinModel = model
 	end
@@ -221,42 +260,45 @@ function InventoryWindow.Create(track: (any) -> ()): Components.Window
 			local def = Characters.get(entry.id)
 			if def then
 				local rarity = Rarities.get(def.Rarity)
+				local isSelected = entry.uid == selectedUid
+				local cardBase = Theme.Panel:Lerp(rarity.Color, 0.18)
+
 				local card = Instance.new("TextButton")
 				card.Name = entry.uid
 				card.LayoutOrder = index
 				card.AutoButtonColor = false
+				card.BorderSizePixel = 0
 				card.Text = ""
-				card.BackgroundColor3 = Theme.darken(rarity.Color, 0.45)
+				card.BackgroundColor3 = cardBase
 				card.Parent = scroll
-				Theme.corner(card, 0.14)
-				local stroke = Theme.stroke(card, 3, rarity.Color)
-				stroke.Color = if entry.uid == selectedUid then Color3.new(1, 1, 1) else rarity.Color
-				Theme.gradient(card, Theme.darken(rarity.Color, 0.25), Theme.darken(rarity.Color, 0.6))
-				Components.Label({
-					Text = def.Name,
-					Font = Theme.TitleFont,
-					Size = UDim2.fromScale(0.92, 0.42),
-					Position = UDim2.fromScale(0.04, 0.2),
-					MaxSize = 18,
-					Parent = card,
-				})
-				Components.Label({
-					Text = T("Inventory_Income", { Format.short(Formulas.characterIncome(def.Id, maxZone)) }),
-					Color = Theme.Coins,
-					Size = UDim2.fromScale(0.92, 0.2),
-					Position = UDim2.fromScale(0.04, 0.68),
-					MaxSize = 16,
-					Parent = card,
-				})
-				Components.Label({
+				Theme.pixelCorner(card, 2)
+				Theme.stroke(
+					card,
+					if isSelected then 3.2 else 2.4,
+					if isSelected then Color3.new(1, 1, 1) else rarity.Color
+				)
+				Theme.pixelBevel(card, cardBase, 3)
+
+				-- Faixa superior colorida de raridade
+				local topStrip = Instance.new("Frame")
+				topStrip.Name = "RarityTop"
+				topStrip.BorderSizePixel = 0
+				topStrip.Size = UDim2.new(1, 0, 0, 4)
+				topStrip.BackgroundColor3 = rarity.Color
+				topStrip.ZIndex = 3
+				topStrip.Parent = card
+
+				local rarityLbl = Components.Label({
 					Text = T(rarity.NameKey),
 					Color = rarity.Color,
-					Size = UDim2.fromScale(0.6, 0.16),
-					Position = UDim2.fromScale(0.04, 0.03),
+					Size = UDim2.fromScale(0.62, 0.16),
+					Position = UDim2.fromScale(0.05, 0.07),
 					XAlign = Enum.TextXAlignment.Left,
 					MaxSize = 12,
 					Parent = card,
 				})
+				rarityLbl.ZIndex = 3
+
 				local icons = ""
 				if table.find(data.Equipped, entry.uid) then
 					icons ..= "✅"
@@ -264,15 +306,48 @@ function InventoryWindow.Create(track: (any) -> ()): Components.Window
 				if entry.locked then
 					icons ..= "🔒"
 				end
-				Components.Label({
+				local statusLbl = Components.Label({
 					Text = icons,
-					Size = UDim2.fromScale(0.4, 0.18),
-					Position = UDim2.fromScale(0.58, 0.02),
+					Size = UDim2.fromScale(0.36, 0.18),
+					Position = UDim2.fromScale(0.6, 0.05),
 					XAlign = Enum.TextXAlignment.Right,
-					MaxSize = 16,
+					MaxSize = 15,
 					Stroke = false,
 					Parent = card,
 				})
+				statusLbl.ZIndex = 3
+
+				local petName = Components.Label({
+					Text = def.Name,
+					Font = Theme.TitleFont,
+					Size = UDim2.fromScale(0.9, 0.38),
+					Position = UDim2.fromScale(0.05, 0.25),
+					MaxSize = 17,
+					Parent = card,
+				})
+				petName.ZIndex = 3
+
+				local incPill = Instance.new("Frame")
+				incPill.Name = "IncomePill"
+				incPill.BackgroundColor3 = Theme.PanelDeep
+				incPill.BorderSizePixel = 0
+				incPill.Position = UDim2.fromScale(0.08, 0.7)
+				incPill.Size = UDim2.fromScale(0.84, 0.22)
+				incPill.ZIndex = 3
+				incPill.Parent = card
+				Theme.pixelCorner(incPill, 2)
+
+				local incLbl = Components.Label({
+					Text = T("Inventory_Income", { Format.short(Formulas.characterIncome(def.Id, maxZone)) }),
+					Font = Theme.TitleFont,
+					Color = Theme.Coins,
+					Size = UDim2.fromScale(0.92, 0.88),
+					Position = UDim2.fromScale(0.04, 0.06),
+					MaxSize = 15,
+					Parent = incPill,
+				})
+				incLbl.ZIndex = 4
+
 				card.Activated:Connect(function()
 					Theme.press(card)
 					selectedUid = entry.uid

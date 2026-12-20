@@ -363,6 +363,14 @@ Strings["pt-br"] = {
 	RodStand_Object = "Loja de Varas",
 	RodStand_Sign = "🎣 VARAS",
 	Leaderboard_Title = "🏆 Top Chocadores",
+	Hotbar_Rod = "Vara",
+	Hotbar_Map = "Mapa",
+	SeaMap_EndPortal = "✦ PORTAL DO FIM DO CANAL ✦",
+	SeaMap_JumpDock = "Doca",
+	SeaMap_JumpTarget = "Alvo",
+	SeaMap_JumpEnd = "Galáxia",
+	SeaMap_IncomeMult = "💰 {1}x",
+	SeaMap_Discovered = "{1} / {2}",
 	Leaderboard_Loading = "Carregando…",
 }
 
@@ -703,6 +711,14 @@ Strings["en-us"] = {
 	RodStand_Object = "Rod Shop",
 	RodStand_Sign = "🎣 RODS",
 	Leaderboard_Title = "🏆 Top Hatchers",
+	Hotbar_Rod = "Rod",
+	Hotbar_Map = "Map",
+	SeaMap_EndPortal = "✦ END OF CANAL PORTAL ✦",
+	SeaMap_JumpDock = "Dock",
+	SeaMap_JumpTarget = "Target",
+	SeaMap_JumpEnd = "Galaxy",
+	SeaMap_IncomeMult = "💰 {1}x",
+	SeaMap_Discovered = "{1} / {2}",
 	Leaderboard_Loading = "Loading…",
 }
 

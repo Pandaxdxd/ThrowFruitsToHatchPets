@@ -1,5 +1,6 @@
 --!strict
--- Upgrades: nível atual/máx., efeito atual → próximo, custo e botão Comprar.
+-- Upgrades no estilo Dark Pixel-Voxel: ícones pixel-art, barra segmentada de nível,
+-- efeito atual → próximo e botão tátil Comprar / MÁX.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -11,15 +12,24 @@ local Training = require(Shared.Training)
 local Upgrades = require(Shared.Upgrades)
 
 local Components = require(script.Parent.Components)
+local PixelIcons = require(script.Parent.PixelIcons)
 local Theme = require(script.Parent.Theme)
 local DataController = require(script.Parent.Parent.Controllers.DataController)
 
 local UpgradesWindow = {}
 
-local EMOJIS = {
-	Luck = "🍀",
-	TeamSlots = "🏡",
-	Backpack = "🎒",
+local ICON_IDS: { [string]: string } = {
+	Luck = "clover",
+	TeamSlots = "home",
+	Backpack = "bag",
+	TrainBoost = "bolt",
+}
+
+local ACCENTS: { [string]: Color3 } = {
+	Luck = Color3.fromHex("#2FA84F"),
+	TeamSlots = Color3.fromHex("#2185E8"),
+	Backpack = Color3.fromHex("#F59E0B"),
+	TrainBoost = Color3.fromHex("#38BDF8"),
 }
 
 local function passes(): { [string]: boolean }
@@ -29,7 +39,6 @@ local function passes(): { [string]: boolean }
 	}
 end
 
--- Valor do efeito no nível informado (texto).
 local function effectValue(upgradeId: string, level: number): string
 	local data = DataController:Get() or {}
 	if upgradeId == "Luck" then
@@ -50,72 +59,108 @@ end
 
 function UpgradesWindow.Create(track: (any) -> ()): Components.Window
 	local T = Localization.T
-	local window = Components.Window(T("Upgrades_Title"), Color3.fromHex("#3FA9F5"))
+	local window = Components.Window(T("Upgrades_Title"), Color3.fromHex("#2563EB"), "up")
 	local scroll = Components.Scroll(window.Content)
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 8)
+	layout.Padding = UDim.new(0, 10)
 	layout.Parent = scroll
 	Components.FitCanvas(scroll, layout)
 
-	type Row = { level: TextLabel, effect: TextLabel, button: TextButton }
+	type Row = {
+		level: TextLabel,
+		effect: TextLabel,
+		bar: Components.ProgressBar,
+		button: TextButton,
+	}
 	local rows: { [string]: Row } = {}
 
 	for _, upgrade in Upgrades.List do
-		local row = Components.Card(Theme.Panel)
+		local accent = ACCENTS[upgrade.Id] or Theme.Secondary
+		local row = Components.Card(Theme.Panel, accent)
+		row.Name = "Upgrade_" .. upgrade.Id
 		row.LayoutOrder = upgrade.Order
 		row.Size = UDim2.new(1, -12, 0, 0)
 		row.Parent = scroll
+
 		local aspect = Instance.new("UIAspectRatioConstraint")
-		aspect.AspectRatio = 6.5
-		-- altura vem da largura (com FitWithinMaxSize e altura 0 a linha ficava invisível)
+		aspect.AspectRatio = 5.4
 		aspect.AspectType = Enum.AspectType.ScaleWithParentSize
 		aspect.DominantAxis = Enum.DominantAxis.Width
 		aspect.Parent = row
 
-		Components.Label({
-			Text = EMOJIS[upgrade.Id] or "⬆️",
-			Size = UDim2.fromScale(0.75, 0.75),
-			Position = UDim2.fromScale(0.015, 0.125),
-			MaxSize = 48,
-			Stroke = false,
-			Parent = row,
-		}).SizeConstraint =
-			Enum.SizeConstraint.RelativeYY
-		Components.Label({
+		-- Moldura escura quadrada para o ícone pixel-art
+		local iconFrame = Instance.new("Frame")
+		iconFrame.Name = "IconFrame"
+		iconFrame.BackgroundColor3 = Theme.PanelDeep
+		iconFrame.BorderSizePixel = 0
+		iconFrame.AnchorPoint = Vector2.new(0, 0.5)
+		iconFrame.Position = UDim2.fromScale(0.025, 0.5)
+		iconFrame.Size = UDim2.fromScale(0.74, 0.74)
+		iconFrame.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		iconFrame.ZIndex = 3
+		iconFrame.Parent = row
+		Theme.pixelCorner(iconFrame, 2)
+		Theme.stroke(iconFrame, 2, accent)
+
+		local art = PixelIcons.Create(ICON_IDS[upgrade.Id] or "up")
+		if art then
+			art.AnchorPoint = Vector2.new(0.5, 0.5)
+			art.Position = UDim2.fromScale(0.5, 0.5)
+			art.Size = UDim2.fromScale(0.72, 0.72)
+			art.ZIndex = 4
+			art.Parent = iconFrame
+		end
+
+		local titleLbl = Components.Label({
 			Text = T(upgrade.NameKey),
 			Font = Theme.TitleFont,
-			Size = UDim2.fromScale(0.36, 0.4),
-			Position = UDim2.fromScale(0.13, 0.08),
+			Size = UDim2.fromScale(0.34, 0.34),
+			Position = UDim2.fromScale(0.155, 0.08),
 			XAlign = Enum.TextXAlignment.Left,
-			MaxSize = 26,
+			MaxSize = 24,
 			Parent = row,
 		})
+		titleLbl.ZIndex = 3
+
 		local level = Components.Label({
 			Text = "",
-			Color = Theme.Secondary,
-			Size = UDim2.fromScale(0.2, 0.4),
-			Position = UDim2.fromScale(0.5, 0.08),
-			XAlign = Enum.TextXAlignment.Left,
-			MaxSize = 20,
-			Parent = row,
-		})
-		local effect = Components.Label({
-			Text = "",
-			Color = Theme.SubText,
-			Size = UDim2.fromScale(0.56, 0.36),
-			Position = UDim2.fromScale(0.13, 0.54),
-			XAlign = Enum.TextXAlignment.Left,
+			Font = Theme.TitleFont,
+			Color = accent,
+			Size = UDim2.fromScale(0.22, 0.32),
+			Position = UDim2.fromScale(0.495, 0.09),
+			XAlign = Enum.TextXAlignment.Right,
 			MaxSize = 18,
 			Parent = row,
 		})
+		level.ZIndex = 3
+
+		local bar = Components.ProgressBar(accent, math.min(upgrade.MaxLevel, 10))
+		bar.Frame.Position = UDim2.fromScale(0.155, 0.44)
+		bar.Frame.Size = UDim2.fromScale(0.56, 0.19)
+		bar.Frame.ZIndex = 3
+		bar.Frame.Parent = row
+
+		local effect = Components.Label({
+			Text = "",
+			Color = Theme.SubText,
+			Size = UDim2.fromScale(0.56, 0.28),
+			Position = UDim2.fromScale(0.155, 0.66),
+			XAlign = Enum.TextXAlignment.Left,
+			MaxSize = 16,
+			Parent = row,
+		})
+		effect.ZIndex = 3
+
 		local button = Components.Button("", Theme.Success, function()
 			Components.Invoke("BuyUpgrade", upgrade.Id)
 		end)
-		button.Size = UDim2.fromScale(0.25, 0.7)
-		button.Position = UDim2.fromScale(0.73, 0.15)
+		button.Size = UDim2.fromScale(0.245, 0.68)
+		button.Position = UDim2.fromScale(0.735, 0.16)
+		button.ZIndex = 3
 		button.Parent = row
-		rows[upgrade.Id] = { level = level, effect = effect, button = button }
+
+		rows[upgrade.Id] = { level = level, effect = effect, bar = bar, button = button }
 	end
 
 	local function refresh()
@@ -128,6 +173,7 @@ function UpgradesWindow.Create(track: (any) -> ()): Components.Window
 			local current = data.Upgrades[upgrade.Id] or 0
 			local maxed = current >= upgrade.MaxLevel
 			row.level.Text = T("Upgrades_Level", { current, upgrade.MaxLevel })
+			row.bar:Set(if upgrade.MaxLevel > 0 then current / upgrade.MaxLevel else 0, "")
 			if maxed then
 				row.effect.Text = T("UpgradeEffectMax_" .. upgrade.Id, { effectValue(upgrade.Id, current) })
 				row.button.Text = T("Upgrades_Max")
