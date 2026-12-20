@@ -101,6 +101,23 @@ function Formulas.castDistance(power: number, meter: number): number
 	return math.clamp(distance, Config.MinCastDistance, Zones.SeaEndDistance - 20)
 end
 
+-- Área escolhida no Mapa do Mar, se ainda estiver ao alcance da força (senão nil = automático).
+function Formulas.targetZone(data: any, power: number): Zones.Zone?
+	local zone = Zones.get(if data and type(data.TargetZone) == "string" then data.TargetZone else "")
+	if zone and Zones.List[zone.Order] == zone and power > zone.MinDistance then
+		return zone
+	end
+	return nil
+end
+
+-- Valor mínimo do medidor para a isca chegar ao começo de uma área (0 = qualquer valor chega).
+function Formulas.meterToReach(zone: Zones.Zone, power: number): number
+	if power <= 0 then
+		return Config.MeterMax
+	end
+	return math.clamp(math.ceil(zone.MinDistance / power * Config.MeterMax), 0, Config.MeterMax)
+end
+
 -- Multiplicador de sorte do lançamento: quanto mais longe (mais alto no medidor), mais sorte.
 function Formulas.throwLuck(meter: number): number
 	return 1 + Config.MeterLuckPerPoint * math.clamp(meter, 0, Config.MeterMax)

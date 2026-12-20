@@ -24,6 +24,7 @@ local TEMPLATE = {
 	Rebirths = 0,
 	OwnedBaits = { apple = true }, -- iscas compradas (infinitas)
 	SelectedFruit = "apple",
+	TargetZone = "", -- área escolhida no Mapa do Mar ("" = automático: a mais longe que a força alcança)
 	OwnedRods = { wooden = true },
 	EquippedRod = "wooden",
 	RodLevels = { wooden = 0 },

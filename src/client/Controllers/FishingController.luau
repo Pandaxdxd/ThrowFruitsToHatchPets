@@ -248,6 +248,22 @@ local function buildMeter(screen: ScreenGui)
 	value.TextXAlignment = Enum.TextXAlignment.Left
 	value.ZIndex = 4
 
+	-- Marca 🎯: valor mínimo do medidor para a isca chegar na área escolhida no Mapa do Mar
+	local targetMark = newFrame("TargetMark", {
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.fromScale(-0.35, 0.5),
+		Size = UDim2.new(1.7, 0, 0, 4),
+		BackgroundColor3 = Color3.fromHex("#4FC3F7"),
+		ZIndex = 2,
+		Visible = false,
+	}, bar)
+	local targetIcon = label("Icon", targetMark, UDim2.fromScale(0.5, 8), UDim2.fromScale(-0.55, 0.5))
+	targetIcon.AnchorPoint = Vector2.new(0, 0.5)
+	targetIcon.SizeConstraint = Enum.SizeConstraint.RelativeXX
+	targetIcon.Size = UDim2.fromScale(0.4, 0.4)
+	targetIcon.Text = "🎯"
+	ui.TargetMark = targetMark
+
 	local hint = label("Hint", panel, UDim2.fromScale(0.92, 0.06), UDim2.fromScale(0.04, 0.84))
 
 	-- Dica parado na doca: "Clique para preparar a vara"
@@ -329,9 +345,19 @@ local function updateMeter()
 			then Localization.T("Fish_Auto")
 			else Localization.T("Meter_Hint" .. inputKind())
 	end
+	local power = FishingController:GetPower()
+	local targetZone = Formulas.targetZone(DataController:Get(), power)
+	local mark = ui.TargetMark
+	if mark then
+		local needed = if targetZone then Formulas.meterToReach(targetZone, power) else 0
+		mark.Visible = needed > 0
+		mark.Position = UDim2.fromScale(-0.35, 1 - needed / Config.MeterMax)
+	end
 	local reach = ui.MeterReach :: TextLabel?
 	if reach then
-		reach.Text = Localization.T("Meter_Reach", { FishingController:GetPower() })
+		reach.Text = if targetZone
+			then Localization.T("Meter_Target", { Localization.T(targetZone.NameKey) })
+			else Localization.T("Meter_Reach", { power })
 	end
 end
 

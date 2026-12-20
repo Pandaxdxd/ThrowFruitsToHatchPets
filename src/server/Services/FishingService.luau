@@ -4,7 +4,7 @@
 -- área do mar onde a isca cai, rola os Dados da Sorte da fruta e já resolve o resultado: o animal chocado
 -- vai para o inventário na hora e volta na resposta para o cliente mostrar a cinemática (dados, câmera
 -- seguindo a fruta e o ovo rachando). Se a isca cair perto do Ovo Celestial, conta como captura do evento.
--- A vara e a luneta são ferramentas na mochila (hotbar 1 e 2); trocar de vara troca a ferramenta.
+-- A vara e o Mapa do Mar são ferramentas na mochila (hotbar 1 e 2); trocar de vara troca a ferramenta.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,7 +29,7 @@ local ZoneService = require(script.Parent.ZoneService)
 local FishingService = {}
 
 local ROD_TOOL = "FishingRod"
-local SCOPE_TOOL = "Luneta"
+local SCOPE_TOOL = "Mapa"
 
 local lastCast: { [Player]: number } = {}
 local rng = Random.new()
@@ -127,6 +127,18 @@ local function castBait(player: Player, clickTime: any, aim: any)
 	local distance = Formulas.castDistance(power, meter)
 	local direction = castDirection(root, aim)
 	local tip = Vector3.new(spot.X, Zones.WaterLevel, Zones.DockTipZ)
+	-- Área escolhida no Mapa do Mar: se o medidor alcança o começo dela, a isca cai DENTRO dela
+	-- (nunca passa); se o medidor ficou curto, cai antes, onde a força levou.
+	local targetZone = Formulas.targetZone(data, power)
+	if targetZone and distance >= targetZone.MinDistance then
+		local reachEnd = math.min(targetZone.MaxDistance, power, Zones.SeaEndDistance - 20)
+		local margin = math.min(8, (reachEnd - targetZone.MinDistance) * 0.2)
+		local seaDistance = rng:NextNumber(
+			targetZone.MinDistance + margin,
+			math.max(targetZone.MinDistance + margin, reachEnd - margin)
+		)
+		distance = seaDistance / math.max(0.2, -direction.Z) -- mirando de lado, a isca anda mais
+	end
 	local target = tip + direction * distance
 	-- A isca sempre cai dentro do canal (mirar de lado só a leva para perto da margem)
 	local lateralMax = Zones.CanalHalfWidth - 10
@@ -191,7 +203,7 @@ local function castBait(player: Player, clickTime: any, aim: any)
 end
 
 ---------------------------------------------------------------------
--- Ferramentas da hotbar: vara (1) e luneta (2)
+-- Ferramentas da hotbar: vara (1) e Mapa do Mar (2)
 ---------------------------------------------------------------------
 
 local function toolPart(name: string, size: Vector3, color: Color3, material: Enum.Material?): Part
@@ -364,43 +376,34 @@ local function buildRodTool(rod: Rods.Rod): Tool
 	return buildVoxelRodTool(rod) or buildLegacyRodTool(rod)
 end
 
--- Luneta de latão em blocos: tubo em 3 partes que afinam, anéis escuros e lente azulada na frente.
+-- Mapa do Mar enrolado em blocos: rolo de papel creme, pontas de madeira e uma fita vermelha.
 local function buildScopeTool(): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = SCOPE_TOOL
 	tool.CanBeDropped = false
 	tool.RequiresHandle = true
-	tool.Grip = CFrame.new(0, 0, 0.2)
-	local brass = Color3.fromHex("#C9A227")
-	local dark = Color3.fromHex("#5C3A1A")
-	local handle = toolPart("Handle", Vector3.new(0.5, 0.5, 1.2), brass, Enum.Material.Metal)
+	tool.Grip = CFrame.new(0, 0, 0) * CFrame.Angles(0, math.rad(90), 0)
+	local paper = Color3.fromHex("#F3E2B8")
+	local wood = Color3.fromHex("#8D5A2B")
+	local handle = toolPart("Handle", Vector3.new(0.6, 0.6, 2), paper)
 	handle.CFrame = CFrame.new()
 	handle.Parent = tool
-	local sizes = { 0.42, 0.36 }
-	for i, size in sizes do
-		local tube = toolPart(
-			"Tube",
-			Vector3.new(size, size, 0.8),
-			brass:Lerp(Color3.new(1, 1, 1), i * 0.1),
-			Enum.Material.Metal
-		)
-		tube.CFrame = CFrame.new(0, 0, -0.6 - i * 0.7)
-		tube.Parent = tool
-		local ring = toolPart("Ring", Vector3.new(size + 0.12, size + 0.12, 0.12), dark)
-		ring.CFrame = CFrame.new(0, 0, -0.25 - i * 0.7)
-		ring.Parent = tool
+	for _, z in { -1.08, 1.08 } do
+		local cap = toolPart("Cap", Vector3.new(0.72, 0.72, 0.18), wood)
+		cap.CFrame = CFrame.new(0, 0, z)
+		cap.Parent = tool
 	end
-	local lens = toolPart("Lens", Vector3.new(0.4, 0.4, 0.08), Color3.fromHex("#9BE7FF"), Enum.Material.Glass)
-	lens.CFrame = CFrame.new(0, 0, -2.36)
-	lens.Parent = tool
-	local eye = toolPart("Eyepiece", Vector3.new(0.56, 0.56, 0.2), dark)
-	eye.CFrame = CFrame.new(0, 0, 0.66)
-	eye.Parent = tool
+	local ribbon = toolPart("Ribbon", Vector3.new(0.66, 0.66, 0.16), Color3.fromHex("#E53935"))
+	ribbon.CFrame = CFrame.new(0, 0, 0)
+	ribbon.Parent = tool
+	local edge = toolPart("Edge", Vector3.new(0.08, 0.5, 1.9), paper:Lerp(Color3.new(0, 0, 0), 0.12))
+	edge.CFrame = CFrame.new(0.32, -0.1, 0)
+	edge.Parent = tool
 	weldAll(tool, handle)
 	return tool
 end
 
--- Dá (ou refaz) a vara e a luneta na mochila, nessa ordem (hotbar 1 e 2). Se a vara estava na mão,
+-- Dá (ou refaz) a vara e o Mapa do Mar na mochila, nessa ordem (hotbar 1 e 2). Se a vara estava na mão,
 -- a nova vara já volta equipada.
 local function giveTools(player: Player)
 	local backpack = player:FindFirstChildOfClass("Backpack") or player:WaitForChild("Backpack", 5)
@@ -437,8 +440,32 @@ local function giveTools(player: Player)
 	end
 end
 
+-- Mapa do Mar: escolhe a área onde a isca deve cair ("" volta ao automático).
+local function selectTargetZone(player: Player, zoneId: any)
+	if typeof(zoneId) ~= "string" then
+		return { ok = false, err = "Err_Generic" }
+	end
+	local data = DataService:Get(player)
+	if not data then
+		return { ok = false, err = "Err_NotLoaded" }
+	end
+	if zoneId ~= "" then
+		local zone = Zones.get(zoneId)
+		if not zone or Zones.List[zone.Order] ~= zone then -- só as áreas do mar (não o evento)
+			return { ok = false, err = "Err_NotFound" }
+		end
+		if Formulas.playerPower(data) <= zone.MinDistance then
+			return { ok = false, err = "SeaMap_Locked" }
+		end
+	end
+	data.TargetZone = zoneId
+	DataService:Replicate(player, "TargetZone")
+	return { ok = true }
+end
+
 function FishingService:Init()
 	RateLimiter:BindFunction("CastBait", castBait)
+	RateLimiter:BindFunction("SelectTargetZone", selectTargetZone)
 
 	local function setup(player: Player)
 		player.CharacterAdded:Connect(function(character)
