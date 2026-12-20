@@ -15,6 +15,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Dice = require(Shared.Dice)
 local Zones = require(Shared.Zones)
+local ModelsFolder = Shared:FindFirstChild("Models")
+local DiceModelsFolder = if ModelsFolder then ModelsFolder:FindFirstChild("Dice") else nil
 
 local BaitFlightAndDiceVFX = {}
 
@@ -141,8 +143,17 @@ type DieFaceUi = {
 	numberLabel: TextLabel,
 }
 
+type DiePartRef = {
+	part: BasePart,
+	relPos: Vector3,
+	relRot: CFrame,
+	baseSize: Vector3,
+}
+
 type DieRig = {
-	part: Part,
+	root: Instance,
+	part: BasePart,
+	parts: { DiePartRef },
 	tier: Dice.Tier,
 	glowColor: Color3,
 	faces: { DieFaceUi },
@@ -445,12 +456,14 @@ local function buildDieFace(part: BasePart, normalId: Enum.NormalId, tier: Dice.
 	local bg = Instance.new("Frame")
 	bg.Size = UDim2.fromScale(1, 1)
 	bg.BackgroundColor3 = tier.Color
+	bg.BackgroundTransparency = 1
 	bg.BorderSizePixel = 0
 	bg.ClipsDescendants = true
 	bg.Parent = gui
 
 	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 8
+	stroke.Thickness = 5
+	stroke.Transparency = 0.55
 	stroke.Color = tier.Color:Lerp(Color3.new(0, 0, 0), 0.5)
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = bg
@@ -480,7 +493,7 @@ local function buildDieFace(part: BasePart, normalId: Enum.NormalId, tier: Dice.
 		dot.Visible = false
 		dot.ZIndex = 3
 		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.CornerRadius = UDim.new(0.18, 0)
 		corner.Parent = dot
 		dot.Parent = bg
 		pips[i] = dot
@@ -532,6 +545,25 @@ local function setDieFace(die: DieRig, face: number)
 	end
 end
 
+local function buildVoxelDieModel(tierId: string): Model?
+	if not DiceModelsFolder then
+		return nil
+	end
+	local mod = DiceModelsFolder:FindFirstChild(tierId) or DiceModelsFolder:FindFirstChild("common")
+	if not mod or not mod:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, builder = pcall(require, mod :: any)
+	if not ok or type(builder) ~= "table" or type(builder.build) ~= "function" then
+		return nil
+	end
+	local okBuild, model = pcall(builder.build, { DynamicFace = true })
+	if okBuild and typeof(model) == "Instance" and model:IsA("Model") then
+		return model
+	end
+	return nil
+end
+
 local function createDieRig(
 	index: number,
 	tierId: string,
@@ -541,30 +573,88 @@ local function createDieRig(
 	local tier = Dice.get(tierId) or Dice.List[1]
 	local glow = TIER_GLOW[tier.Id] or COLOR_MAIN
 
-	local part = Instance.new("Part")
-	part.Name = "LuckDie3D_" .. index
-	part.Size = Vector3.one * 1.28
-	part.CFrame = PARK_CF
-	part.Color = tier.Color
-	part.Material = Enum.Material.SmoothPlastic
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Parent = parent
+	local root: Instance
+	local primaryPart: BasePart
+	local partRefs: { DiePartRef } = {}
+	local faceHostX: BasePart
+	local faceHostY: BasePart
+	local faceHostZ: BasePart
+
+	local voxelModel = buildVoxelDieModel(tier.Id)
+	if voxelModel and voxelModel.PrimaryPart then
+		voxelModel.Name = "LuckDie3D_" .. index
+		local body = voxelModel.PrimaryPart
+		local invBody = body.CFrame:Inverse()
+		for _, desc in voxelModel:GetDescendants() do
+			if desc:IsA("WeldConstraint") then
+				desc:Destroy()
+			elseif desc:IsA("BasePart") then
+				local rel = invBody * desc.CFrame
+				desc.Anchored = true
+				desc.CanCollide = false
+				desc.CanQuery = false
+				desc.CanTouch = false
+				desc.CastShadow = false
+				table.insert(partRefs, {
+					part = desc,
+					relPos = rel.Position,
+					relRot = rel - rel.Position,
+					baseSize = desc.Size,
+				})
+				desc.Size = desc.Size * 1.28
+				desc.CFrame = PARK_CF
+			end
+		end
+		voxelModel.Parent = parent
+		root = voxelModel
+		primaryPart = body
+		local fx = voxelModel:FindFirstChild("FaceAxisX")
+		local fy = voxelModel:FindFirstChild("FaceAxisY")
+		local fz = voxelModel:FindFirstChild("FaceAxisZ")
+		faceHostX = if fx and fx:IsA("BasePart") then fx else body
+		faceHostY = if fy and fy:IsA("BasePart") then fy else body
+		faceHostZ = if fz and fz:IsA("BasePart") then fz else body
+	else
+		local fallback = Instance.new("Part")
+		fallback.Name = "LuckDie3D_" .. index
+		fallback.Size = Vector3.one * 1.28
+		fallback.CFrame = PARK_CF
+		fallback.Color = tier.Color
+		fallback.Material = Enum.Material.Plastic
+		fallback.TopSurface = Enum.SurfaceType.Studs
+		fallback.BottomSurface = Enum.SurfaceType.Inlet
+		fallback.Anchored = true
+		fallback.CanCollide = false
+		fallback.CanQuery = false
+		fallback.CanTouch = false
+		fallback.CastShadow = false
+		fallback.Parent = parent
+		root = fallback
+		primaryPart = fallback
+		faceHostX = fallback
+		faceHostY = fallback
+		faceHostZ = fallback
+		table.insert(partRefs, {
+			part = fallback,
+			relPos = Vector3.zero,
+			relRot = CFrame.identity,
+			baseSize = Vector3.one,
+		})
+	end
 
 	local faces: { DieFaceUi } = table.create(#ALL_FACES)
 	for i, normalId in ALL_FACES do
-		faces[i] = buildDieFace(part, normalId, tier)
+		local host = if normalId == Enum.NormalId.Left or normalId == Enum.NormalId.Right
+			then faceHostX
+			elseif normalId == Enum.NormalId.Top or normalId == Enum.NormalId.Bottom then faceHostY
+			else faceHostZ
+		faces[i] = buildDieFace(host, normalId, tier)
 	end
 
 	local dieAtt = Instance.new("Attachment")
 	dieAtt.Name = "EnergyOrigin"
 	dieAtt.Axis = Vector3.new(0, 1, 0)
-	dieAtt.Parent = part
+	dieAtt.Parent = primaryPart
 
 	local linkBeam = Instance.new("Beam")
 	linkBeam.Name = "EnergyLink"
@@ -589,28 +679,28 @@ local function createDieRig(
 		NumberSequenceKeypoint.new(1, 0.85),
 	})
 	linkBeam.Enabled = false
-	linkBeam.Parent = part
+	linkBeam.Parent = primaryPart
 
 	local hl = Instance.new("Highlight")
 	hl.Name = "DieGlow"
-	hl.Adornee = part
+	hl.Adornee = root
 	hl.DepthMode = Enum.HighlightDepthMode.Occluded
 	hl.FillColor = glow
-	hl.FillTransparency = 0.85
+	hl.FillTransparency = 0.86
 	hl.OutlineColor = glow
 	hl.OutlineTransparency = 0.25
 	hl.Enabled = false
-	hl.Parent = part
+	hl.Parent = root
 
 	local popupGui = Instance.new("BillboardGui")
 	popupGui.Name = "DiePopup"
-	popupGui.Adornee = part
+	popupGui.Adornee = primaryPart
 	popupGui.Size = UDim2.fromScale(2.6, 1.3)
 	popupGui.StudsOffset = Vector3.new(0, 1.25, 0)
 	popupGui.AlwaysOnTop = true
 	popupGui.LightInfluence = 0
 	popupGui.Enabled = false
-	popupGui.Parent = part
+	popupGui.Parent = primaryPart
 
 	local popupLabel = Instance.new("TextLabel")
 	popupLabel.Name = "Text"
@@ -625,7 +715,9 @@ local function createDieRig(
 	popupLabel.Parent = popupGui
 
 	local rig: DieRig = {
-		part = part,
+		root = root,
+		part = primaryPart,
+		parts = partRefs,
 		tier = tier,
 		glowColor = glow,
 		faces = faces,
@@ -1094,9 +1186,28 @@ function BaitFlightAndDiceVFX.Create(params: { [string]: any }): Handle
 
 	local function clearDiceRigs()
 		for _, rig in diceRigs do
-			rig.part:Destroy()
+			rig.root:Destroy()
 		end
 		table.clear(diceRigs)
+	end
+
+	local function parkDieRig(rig: DieRig)
+		for _, ref in rig.parts do
+			queueMove(ref.part, PARK_CF)
+		end
+	end
+
+	local function moveDieRig(rig: DieRig, cf: CFrame, size: number)
+		local rescale = math.abs(rig.lastSize - size) > 0.015
+		if rescale then
+			rig.lastSize = size
+		end
+		for _, ref in rig.parts do
+			if rescale then
+				ref.part.Size = ref.baseSize * size
+			end
+			queueMove(ref.part, cf * CFrame.new(ref.relPos * size) * ref.relRot)
+		end
 	end
 
 	local function setVortexVisible(visible: boolean)
@@ -1244,7 +1355,7 @@ function BaitFlightAndDiceVFX.Create(params: { [string]: any }): Handle
 					+ direction * 0.5
 
 				if elapsed < tStart - 0.08 then
-					queueMove(rig.part, PARK_CF)
+					parkDieRig(rig)
 				elseif elapsed < tLock then
 					local ru = math.clamp((elapsed - tStart) / math.max(0.01, tLock - tStart), 0, 1)
 					local pos = restPos + Vector3.new(0, math.sin(ru * math.pi) * 2.3, 0)
@@ -1254,15 +1365,11 @@ function BaitFlightAndDiceVFX.Create(params: { [string]: any }): Handle
 								then math.clamp((elapsed - (tStart - 0.08)) / 0.08, 0.1, 1)
 								else 1 + math.sin(ru * math.pi) * 0.16
 						)
-					if math.abs(rig.lastSize - size) > 0.015 then
-						rig.lastSize = size
-						rig.part.Size = Vector3.one * size
-					end
 					local facesList = rig.tier.Faces
 					local previewFace = facesList[(math.floor(elapsed * 22 + i) % #facesList) + 1]
 					setDieFace(rig, previewFace)
 					rig.highlight.Enabled = true
-					queueMove(rig.part, CFrame.new(pos) * CFrame.Angles(ru * 12.5 + i, ru * 15.5, ru * 9.2))
+					moveDieRig(rig, CFrame.new(pos) * CFrame.Angles(ru * 12.5 + i, ru * 15.5, ru * 9.2), size)
 				elseif elapsed < absorbStart then
 					if not locked[i] then
 						locked[i] = true
@@ -1288,10 +1395,6 @@ function BaitFlightAndDiceVFX.Create(params: { [string]: any }): Handle
 					end
 					local lu = math.clamp((elapsed - tLock) / 0.28, 0, 1)
 					local size = 1.28 * (1 + math.sin(lu * math.pi) * 0.34 * (1 - lu))
-					if math.abs(rig.lastSize - size) > 0.015 then
-						rig.lastSize = size
-						rig.part.Size = Vector3.one * size
-					end
 					local popU = math.clamp((elapsed - tLock) / 0.72, 0, 1)
 					rig.popupGui.StudsOffset = Vector3.new(0, 1.2 + popU * 1.2, 0)
 					rig.popupLabel.TextTransparency = popU * popU
@@ -1305,7 +1408,7 @@ function BaitFlightAndDiceVFX.Create(params: { [string]: any }): Handle
 							math.sin(elapsed * 2.2 + i) * 0.12,
 							0
 						)
-					queueMove(rig.part, faceCam)
+					moveDieRig(rig, faceCam, size)
 				else
 					if not convergeFired then
 						convergeFired = true
@@ -1322,11 +1425,7 @@ function BaitFlightAndDiceVFX.Create(params: { [string]: any }): Handle
 						+ side * (math.cos(swirl) * (1 - ease) * 0.7)
 						+ Vector3.new(0, math.sin(swirl) * (1 - ease) * 0.5, 0)
 					local size = math.max(0.12, 1.28 * (1 - ease * 0.88))
-					if math.abs(rig.lastSize - size) > 0.015 then
-						rig.lastSize = size
-						rig.part.Size = Vector3.one * size
-					end
-					queueMove(rig.part, CFrame.new(pos) * CFrame.Angles(au * 7, au * 9, 0))
+					moveDieRig(rig, CFrame.new(pos) * CFrame.Angles(au * 7, au * 9, 0), size)
 				end
 			end
 
