@@ -427,6 +427,10 @@ end
 ---------------------------------------------------------------------
 
 -- Ilha em degraus: base de areia/pedra e topo colorido, em blocos.
+-- Margens do canal: os construtores de ilha rodam em cima da margem, sem a base redonda da ilha.
+local BANK_TOP = Zones.WaterLevel + 5 -- topo do patamar das margens (mesma altura das ilhas antigas)
+local onBank = false
+
 local function islandBase(
 	parent: Instance,
 	center: Vector3,
@@ -435,6 +439,9 @@ local function islandBase(
 	side: Color3,
 	rng: Random
 ): number
+	if onBank then
+		return BANK_TOP -- nas margens do canal o chão é a própria margem (sem base de ilha)
+	end
 	local cell = 6
 	local topY = Zones.WaterLevel + 3
 	-- Ilhas maiores (cabe a vilinha) com praia em volta do platô
@@ -1890,12 +1897,13 @@ local function fillSea(parent: Instance, zone: Zones.Zone, rng: Random)
 	local folder = Instance.new("Folder")
 	folder.Name = "SeaProps_" .. zone.Id
 	folder.Parent = parent
-	local count = math.clamp(math.floor((zone.MaxDistance - zone.MinDistance) * 0.4), 60, 110)
+	local count = math.clamp(math.floor((zone.MaxDistance - zone.MinDistance) * 0.08), 8, 28)
 	for _ = 1, count do
 		local distance =
 			rng:NextNumber(zone.MinDistance + 12, math.min(zone.MaxDistance, Zones.SeaEndDistance) - 12)
-		-- deixa livre uma faixa no meio, na frente das docas, para ver a isca e os ovos
-		local x = rng:NextNumber(50, Zones.SeaHalfWidth - 80) * (if rng:NextNumber() < 0.5 then -1 else 1)
+		-- só perto das margens: o meio do canal fica livre para ver a isca e os ovos
+		local x = rng:NextNumber(Zones.EggHalfWidth, Zones.CanalHalfWidth - 6)
+			* (if rng:NextNumber() < 0.5 then -1 else 1)
 		props[rng:NextInteger(1, #props)](folder, Vector3.new(x, 0, Zones.DockTipZ - distance), rng)
 	end
 end
@@ -1926,7 +1934,7 @@ local ISLAND_BUILDERS: { [string]: (Instance, Vector3, Random) -> () } = {
 -- arbustos e bandeiras em cima. Os pilares ficam fora da faixa onde os ovos aparecem.
 local function zoneGate(parent: Instance, zone: Zones.Zone, z: number)
 	local gate = folder("Gate_" .. zone.Id, parent)
-	local halfSpan = Zones.EggHalfWidth + 16
+	local halfSpan = Zones.CanalHalfWidth - 6 -- pilares na beira das margens
 	local bottom = -8
 	local height = 46
 	local pillar = 16
@@ -2021,9 +2029,127 @@ local function zoneGate(parent: Instance, zone: Zones.Zone, z: number)
 	gui:SetAttribute("MinDistance", zone.MinDistance)
 end
 
+-- Cores das margens de cada área: topo (grama/chão) e lateral (terra/pedra), as mesmas das ilhas antigas
+local BANK_COLORS: { [string]: { string } } = {
+	sakura = { "#8BD46E", "#E9D3A0" },
+	bamboo = { "#6FBF4A", "#8D6E63" },
+	volcano = { "#3E2723", "#212121" },
+	neon = { "#2A1B4A", "#14102A" },
+	coral = { "#FFE0B2", "#E8C590" },
+	ice = { "#FFFFFF", "#B3E5FC" },
+	desert = { "#FFD27F", "#E0A84E" },
+	swamp = { "#4E6B3A", "#3E2723" },
+	mushroom = { "#7CB342", "#6D4C41" },
+	candy = { "#F8BBD0", "#FFFFFF" },
+	sky = { "#E3F2FD", "#90CAF9" },
+	abyss = { "#1A237E", "#0D1135" },
+	crystal = { "#4A3B6B", "#2E2346" },
+	cosmic = { "#B0BEC5", "#455A64" },
+}
+
+-- Perfil da margem, medido da beira do canal para fora: faixa de areia baixa, patamar largo (onde
+-- ficam as árvores, vilas e marcos da área) e morros em degraus que escondem o horizonte.
+local BANK_SHORE = 14
+local BANK_TERRACE = 98
+local BANK_HILLS: { { number } } = { { 18, 18 }, { 20, 32 }, { 25, 50 } } -- { largura, altura do topo }
+local BANK_BOTTOM = -12
+local BANK_CHUNK = 400 -- comprimento máximo de cada bloco (limite de tamanho das peças)
+local BANK_SPOT_GAP = 150 -- distância entre os marcos temáticos ao longo da margem
+
+local function bankOuterX(): number
+	local x = Zones.CanalHalfWidth + BANK_SHORE + BANK_TERRACE
+	for _, hill in BANK_HILLS do
+		x += hill[1]
+	end
+	return x
+end
+
+-- Água em volta da ilha vai até esta distância do meio (lá fica a muralha)
+local SEA_HALF = ISLAND_HALF + 160
+
+local function bankSegment(parent: Instance, zone: Zones.Zone, zStart: number, zEnd: number, rng: Random)
+	local bank = folder("Bank_" .. zone.Id, parent)
+	local colors = BANK_COLORS[zone.Id] or BANK_COLORS.sakura
+	local top, side = Color3.fromHex(colors[1]), Color3.fromHex(colors[2])
+	local shoreColor = side:Lerp(Color3.fromHex("#F6DFA4"), 0.5)
+	local length = zStart - zEnd
+	local chunks = math.ceil(length / BANK_CHUNK)
+	local chunkLength = length / chunks
+	local function slab(
+		name: string,
+		x0: number,
+		x1: number,
+		topY: number,
+		color: Color3,
+		z0: number,
+		sign: number
+	)
+		local width = x1 - x0
+		make({
+			Name = name,
+			Size = Vector3.new(width, topY - BANK_BOTTOM, chunkLength),
+			CFrame = CFrame.new(sign * (x0 + width / 2), (topY + BANK_BOTTOM) / 2, z0 - chunkLength / 2),
+			Color = color,
+			Material = Enum.Material.SmoothPlastic,
+			CanQuery = false,
+			Parent = bank,
+		})
+	end
+	local function cap(x0: number, x1: number, topY: number, color: Color3, z0: number, sign: number)
+		local width = x1 - x0
+		make({
+			Name = "BankTop",
+			Size = Vector3.new(width, 1, chunkLength),
+			CFrame = CFrame.new(sign * (x0 + width / 2), topY + 0.5, z0 - chunkLength / 2),
+			Color = color,
+			CanQuery = false,
+			Parent = bank,
+		})
+	end
+	for c = 0, chunks - 1 do
+		local z0 = zStart - c * chunkLength
+		for _, sign in { -1, 1 } do
+			local x = Zones.CanalHalfWidth
+			slab("BankShore", x, x + BANK_SHORE, Zones.WaterLevel + 0.6, shoreColor, z0, sign)
+			x += BANK_SHORE
+			slab("BankTerrace", x, x + BANK_TERRACE, BANK_TOP - 1, side, z0, sign)
+			cap(x, x + BANK_TERRACE, BANK_TOP - 1, top, z0, sign)
+			x += BANK_TERRACE
+			for i, hill in BANK_HILLS do
+				local hillColor = side:Lerp(Color3.new(0, 0, 0), 0.08 * i)
+				slab("BankHill", x, x + hill[1], hill[2] - 1, hillColor, z0, sign)
+				cap(x, x + hill[1], hill[2] - 1, top:Lerp(Color3.new(0, 0, 0), 0.06 * i), z0, sign)
+				x += hill[1]
+			end
+		end
+	end
+
+	-- Marcos temáticos (as antigas ilhas da área) no patamar dos dois lados, alternando com vilas
+	local builder = ISLAND_BUILDERS[zone.Id]
+	if not builder then
+		return
+	end
+	local spots = math.max(1, math.floor(length / BANK_SPOT_GAP + 0.5))
+	local terraceMid = Zones.CanalHalfWidth + BANK_SHORE + BANK_TERRACE / 2
+	onBank = true
+	for k = 1, spots do
+		local z = zStart - length * (k - 0.5) / spots
+		for _, sign in { -1, 1 } do
+			local center = Vector3.new(sign * terraceMid, 0, z + sign * 18 + rng:NextInteger(-8, 8))
+			-- vila num lado e marco no outro, trocando a cada ponto (o Reino das Nuvens não tem vila)
+			if (k + (if sign > 0 then 1 else 0)) % 2 == 0 and zone.Id ~= "sky" then
+				village(bank, center, zone.Id, rng)
+			else
+				builder(bank, center, rng)
+			end
+		end
+	end
+	onBank = false
+end
+
 local function buildSea(map: Instance)
 	local sea = folder("Sea", map)
-	local half = Zones.SeaHalfWidth
+	local half = SEA_HALF
 	local rng = Random.new(99)
 
 	-- Mar de verdade (água do Terrain, com ondas e reflexo). O fundo muda de material em cada área,
@@ -2067,8 +2193,10 @@ local function buildSea(map: Instance)
 	}
 	local seaFront = Zones.ShoreZ + 2
 	local seaEnd = Zones.DockTipZ - (Zones.SeaEndDistance + 120)
-	fillWater(-half, half, seaFront, Zones.DockTipZ, Enum.Material.Sand)
-	-- Em volta da ilha (laterais e atrás)
+	-- O canal entra um pouco embaixo da faixa de areia das margens (a borda da água não aparece)
+	local waterHalf = Zones.CanalHalfWidth + BANK_SHORE
+	fillWater(-waterHalf, waterHalf, seaFront, Zones.DockTipZ, Enum.Material.Sand)
+	-- Em volta da ilha (laterais e atrás), até a muralha
 	for _, side in { -1, 1 } do
 		fillWater(side * (ISLAND_HALF + 4), side * half, seaFront, ISLAND_BACK_Z + 220, Enum.Material.Sand)
 	end
@@ -2080,12 +2208,13 @@ local function buildSea(map: Instance)
 		if zone.Order == #Zones.List then
 			zEnd = seaEnd
 		end
-		fillWater(-half, half, zStart, zEnd, BEDS[zone.Id] or Enum.Material.Sand, 3)
+		fillWater(-waterHalf, waterHalf, zStart, zEnd, BEDS[zone.Id] or Enum.Material.Sand, 3)
 
-		-- Linha de boias marcando o começo da área + placa flutuante com a força necessária
+		-- Linha de boias de margem a margem marcando o começo da área
 		if zone.MinDistance > 0 then
-			for x = -600, 600, 30 do
-				buoy(sea, Vector3.new(x, Zones.WaterLevel, zStart), zone.ThemeColor)
+			local span = Zones.CanalHalfWidth - 6
+			for k = 0, 8 do
+				buoy(sea, Vector3.new(-span + 2 * span * k / 8, Zones.WaterLevel, zStart), zone.ThemeColor)
 			end
 		end
 		-- Portal de tijolos no começo de cada área (a primeira começa nas docas e não tem portal)
@@ -2093,30 +2222,14 @@ local function buildSea(map: Instance)
 			zoneGate(sea, zone, zStart - 6)
 		end
 
-		-- Ilhas temáticas dos dois lados da faixa da área (fora da faixa onde os ovos aparecem)
-		local builder = ISLAND_BUILDERS[zone.Id]
-		if builder then
-			local mid = (zone.MinDistance + math.min(zone.MaxDistance, Zones.SeaEndDistance)) / 2
-			local islands = folder("Islands_" .. zone.Id, sea)
-			for _, side in { -1, 1 } do
-				local x = side
-					* math.min(
-						Zones.EggHalfWidth + mid * 0.25 + 70 + rng:NextInteger(0, 30),
-						Zones.SeaHalfWidth - 70
-					)
-				local islandCenter = Vector3.new(x, 0, Zones.DockTipZ - mid + rng:NextInteger(-15, 15))
-				builder(islands, islandCenter, rng)
-				if zone.Id ~= "sky" then -- o Reino das Nuvens tem ilhas flutuantes, sem chão para a vila
-					village(islands, islandCenter, zone.Id, rng)
-				end
-			end
-			fillSea(sea, zone, rng)
-		end
+		-- Margens temáticas dos dois lados do canal, do começo ao fim da área
+		bankSegment(sea, zone, zStart, zEnd, rng)
+		fillSea(sea, zone, rng)
 	end
 
 	-- Nuvens de blocos
 	for i = 1, 14 do
-		cloud(sea, Vector3.new(rng:NextInteger(-600, 600), rng:NextInteger(90, 140), -150 - i * 50), rng)
+		cloud(sea, Vector3.new(rng:NextInteger(-300, 300), rng:NextInteger(90, 140), -150 - i * 50), rng)
 	end
 	for i = 1, 6 do
 		cloud(sea, Vector3.new(rng:NextInteger(-300, 300), rng:NextInteger(90, 120), 60 + i * 40), rng)
@@ -2154,7 +2267,7 @@ local function buildSea(map: Instance)
 	smoke.Parent = crater
 	for i = 0, 9 do
 		local height = rng:NextNumber(60, 160)
-		local x = 120 + i * 32
+		local x = Zones.CanalHalfWidth + 40 + i * 32
 		local tower = make({
 			Name = "NeonTower",
 			Size = Vector3.new(26, height, 26),
@@ -3372,8 +3485,8 @@ local function buildWall(map: Instance)
 end
 
 -- Muralha do mar: cerca o mar inteiro (laterais até depois da última ilha, fim do mar e atrás da ilha),
--- alta o bastante para esconder a borda do mundo. Fica em X = ±SeaHalfWidth, fora do alcance da isca
--- (o lançamento é limitado a SeaHalfWidth - 150 para os lados e a SeaEndDistance para frente).
+-- alta o bastante para esconder a borda do mundo. Cerca a água em volta da ilha e fecha o fim do canal
+-- (a isca fica dentro do canal: CanalHalfWidth para os lados e SeaEndDistance para frente).
 local SEA_WALL_H = 70 -- acima da água
 local SEA_WALL_T = 10
 local SEA_WALL_BOTTOM = -14 -- abaixo do fundo do mar
@@ -3381,31 +3494,35 @@ local SEA_WALL: WallStyle = { bottom = SEA_WALL_BOTTOM, top = SEA_WALL_H, thick 
 
 local function buildSeaWall(map: Instance)
 	local wall = folder("SeaWall", map)
-	local x = Zones.SeaHalfWidth
+	-- Em volta da ilha: laterais e fundo; na frente a muralha encosta no começo das margens do canal.
+	-- No fim do canal, uma muralha de margem a margem fecha a água depois da Galáxia.
+	local x = SEA_HALF
+	local bankOuter = bankOuterX()
 	local backZ = ISLAND_BACK_Z + 220 -- onde termina a água atrás da ilha
+	local frontZ = Zones.ShoreZ - 4 -- começo das margens
 	local endZ = Zones.DockTipZ - (Zones.SeaEndDistance + 120) -- fim da água, depois da Galáxia
 	for _, side in { -1, 1 } do
-		brickWallRun(wall, Vector3.new(side * x, 0, backZ), Vector3.new(side * x, 0, endZ), SEA_WALL)
+		brickWallRun(wall, Vector3.new(side * x, 0, backZ), Vector3.new(side * x, 0, frontZ), SEA_WALL)
+		brickWallRun(
+			wall,
+			Vector3.new(side * x, 0, frontZ),
+			Vector3.new(side * bankOuter, 0, frontZ),
+			SEA_WALL
+		)
 	end
-	brickWallRun(wall, Vector3.new(-x, 0, endZ), Vector3.new(x, 0, endZ), SEA_WALL)
+	brickWallRun(wall, Vector3.new(-bankOuter, 0, endZ), Vector3.new(bankOuter, 0, endZ), SEA_WALL)
 	brickWallRun(wall, Vector3.new(-x, 0, backZ), Vector3.new(x, 0, backZ), SEA_WALL)
-	-- Torres a cada ~400 studs nas laterais, nos cantos e espalhadas no fim e atrás
 	local index = 0
 	local function tower(px: number, pz: number)
 		index += 1
 		brickTower(wall, Vector3.new(px, 0, pz), index, 24, SEA_WALL_BOTTOM, SEA_WALL_H + 20)
 	end
-	local sideCount = math.ceil((backZ - endZ) / 400)
-	for i = 0, sideCount do
-		local z = backZ + (endZ - backZ) * i / sideCount
-		tower(-x, z)
-		tower(x, z)
+	for _, side in { -1, 1 } do
+		tower(side * x, backZ)
+		tower(side * x, frontZ)
+		tower(side * Zones.CanalHalfWidth * 0.5, endZ)
 	end
-	for i = 1, 4 do
-		local px = -x + 2 * x * i / 5
-		tower(px, endZ)
-		tower(px, backZ)
-	end
+	tower(0, backZ)
 end
 
 local function buildLighting()

@@ -167,7 +167,8 @@ local Zones = {
 	DockDeckY = 2.4, -- topo do deck
 	DockXs = DOCK_XS,
 	SeaHalfWidth = 1000,
-	EggHalfWidth = 170, -- ovos boiam nesta faixa de X (dentro do campo de visão das docas)
+	CanalHalfWidth = 120, -- o mar é um canal reto: água de -120 a 120 em X, margens temáticas fora disso
+	EggHalfWidth = 95, -- ovos boiam nesta faixa de X (meio do canal)
 	SeaEndDistance = 3520, -- fim do mar (depois da última zona, a Galáxia)
 	EventDistance = 65, -- Ovo Celestial: distância da ponta das docas, em X = 0
 }

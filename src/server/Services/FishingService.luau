@@ -126,15 +126,11 @@ local function castBait(player: Player, clickTime: any, aim: any)
 	local power = Formulas.playerPower(data)
 	local distance = Formulas.castDistance(power, meter)
 	local direction = castDirection(root, aim)
-	-- Em lançamentos muito longos, fecha o ângulo para a isca não cair fora do mar pelos lados
-	local lateralMax = Zones.SeaHalfWidth - 150
-	if math.abs(direction.X * distance) > lateralMax then
-		local sideX = math.sign(direction.X) * lateralMax / distance
-		direction = Vector3.new(sideX, 0, -math.sqrt(1 - sideX * sideX))
-	end
 	local tip = Vector3.new(spot.X, Zones.WaterLevel, Zones.DockTipZ)
 	local target = tip + direction * distance
-	target = Vector3.new(target.X, Zones.WaterLevel, target.Z)
+	-- A isca sempre cai dentro do canal (mirar de lado só a leva para perto da margem)
+	local lateralMax = Zones.CanalHalfWidth - 10
+	target = Vector3.new(math.clamp(target.X, -lateralMax, lateralMax), Zones.WaterLevel, target.Z)
 	local seaDistance = Zones.seaDistance(target)
 	local zone = Zones.forDistance(seaDistance)
 	-- Sorte bruta do lançamento: Dados da Sorte × força (upgrades, passes e evento entram na chocagem)
