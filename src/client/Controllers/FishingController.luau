@@ -23,6 +23,7 @@ local Zones = require(Shared.Zones)
 local CastCinematicController = require(script.Parent.CastCinematicController)
 local DataController = require(script.Parent.DataController)
 local NotificationController = require(script.Parent.NotificationController)
+local PixelIcons = require(script.Parent.Parent.UI.PixelIcons)
 
 local FishingController = {
 	Thrown = Signal.new(), -- (cooldown)
@@ -233,11 +234,16 @@ local function buildMeter(screen: ScreenGui)
 		ZIndex = 2,
 		Visible = false,
 	}, bar)
-	local targetIcon = label("Icon", targetMark, UDim2.fromScale(0.5, 8), UDim2.fromScale(-0.55, 0.5))
-	targetIcon.AnchorPoint = Vector2.new(0, 0.5)
-	targetIcon.SizeConstraint = Enum.SizeConstraint.RelativeXX
-	targetIcon.Size = UDim2.fromScale(0.4, 0.4)
-	targetIcon.Text = "🎯"
+	local targetIcon = PixelIcons.Create("target")
+	if targetIcon then
+		targetIcon.Name = "Icon"
+		targetIcon.AnchorPoint = Vector2.new(0, 0.5)
+		targetIcon.Position = UDim2.fromScale(-0.5, 0.5)
+		targetIcon.SizeConstraint = Enum.SizeConstraint.RelativeXX
+		targetIcon.Size = UDim2.fromScale(0.36, 0.36)
+		targetIcon.ZIndex = 4
+		targetIcon.Parent = targetMark
+	end
 	ui.TargetMark = targetMark
 
 	local hint = label("Hint", panel, UDim2.fromScale(0.92, 0.06), UDim2.fromScale(0.04, 0.84))

@@ -54,11 +54,11 @@ local function refreshSign(index: number)
 		local maxed = upgrade ~= nil and level >= upgrade.MaxLevel
 		pen:SetAttribute("ExpandCost", if maxed then 0 else Upgrades.cost("TeamSlots", level))
 		if label then
-			label.Text = string.format("🏡 %s\n👥 %d/%d", owner.DisplayName, countEquipped(owner), slots)
+			label.Text = string.format("%s\n%d/%d", owner.DisplayName, countEquipped(owner), slots)
 		end
 		if prompt then
 			prompt.Enabled = not maxed
-			prompt.ActionText = "+1 👥  " .. Format.short(Upgrades.cost("TeamSlots", level)) .. " 💰"
+			prompt.ActionText = "+1  " .. Format.short(Upgrades.cost("TeamSlots", level))
 			prompt.ObjectText = owner.DisplayName
 		end
 	else
@@ -67,7 +67,7 @@ local function refreshSign(index: number)
 		pen:SetAttribute("Count", 0)
 		pen:SetAttribute("Slots", 0)
 		if label then
-			label.Text = "🏡"
+			label.Text = ""
 		end
 		if prompt then
 			prompt.Enabled = false

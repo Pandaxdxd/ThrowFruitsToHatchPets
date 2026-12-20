@@ -14,6 +14,7 @@ local Localization = require(Shared.Localization)
 local Rarities = require(Shared.Rarities)
 
 local Components = require(script.Parent.Components)
+local PixelIcons = require(script.Parent.PixelIcons)
 local Theme = require(script.Parent.Theme)
 local DataController = require(script.Parent.Parent.Controllers.DataController)
 
@@ -216,10 +217,7 @@ function InventoryWindow.Create(track: (any) -> ()): Components.Window
 		showcaseStroke.Color = rarity.Color
 		nameLabel.Text = def.Name
 		nameLabel.TextColor3 = rarity.Color
-		detailLabel.Text = T(rarity.NameKey)
-			.. " • "
-			.. T("Inventory_Income", { Format.short(income) })
-			.. " 💰"
+		detailLabel.Text = T(rarity.NameKey) .. " • " .. T("Inventory_Income", { Format.short(income) })
 		local isEquipped = table.find(data.Equipped, entry.uid) ~= nil
 		equipButton.Text = if isEquipped then T("Inventory_Unequip") else T("Inventory_Equip")
 		Components.SetButtonColor(equipButton, if isEquipped then Theme.PanelLight else Theme.Success)
@@ -299,23 +297,32 @@ function InventoryWindow.Create(track: (any) -> ()): Components.Window
 				})
 				rarityLbl.ZIndex = 3
 
-				local icons = ""
-				if table.find(data.Equipped, entry.uid) then
-					icons ..= "✅"
+				-- equipado / travado em ícones pixel art no canto do card
+				local status = Instance.new("Frame")
+				status.Name = "Status"
+				status.BackgroundTransparency = 1
+				status.Size = UDim2.fromScale(0.36, 0.18)
+				status.Position = UDim2.fromScale(0.6, 0.05)
+				status.ZIndex = 3
+				status.Parent = card
+				local statusLayout = Instance.new("UIListLayout")
+				statusLayout.FillDirection = Enum.FillDirection.Horizontal
+				statusLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+				statusLayout.Padding = UDim.new(0.04, 0)
+				statusLayout.Parent = status
+				for _, iconId in
+					{
+						if table.find(data.Equipped, entry.uid) then "check" else nil,
+						if entry.locked then "lock" else nil,
+					}
+				do
+					local icon = PixelIcons.Create(iconId)
+					if icon then
+						icon.Size = UDim2.fromScale(1, 1)
+						icon.ZIndex = 4
+						icon.Parent = status
+					end
 				end
-				if entry.locked then
-					icons ..= "🔒"
-				end
-				local statusLbl = Components.Label({
-					Text = icons,
-					Size = UDim2.fromScale(0.36, 0.18),
-					Position = UDim2.fromScale(0.6, 0.05),
-					XAlign = Enum.TextXAlignment.Right,
-					MaxSize = 15,
-					Stroke = false,
-					Parent = card,
-				})
-				statusLbl.ZIndex = 3
 
 				local petName = Components.Label({
 					Text = def.Name,

@@ -52,7 +52,7 @@ end
 
 local function updateTop(state: EggService.EggState)
 	local list = sortedContributors(state)
-	local lines = { "🏆" }
+	local lines = { "TOP 3" }
 	for i = 1, math.min(3, #list) do
 		table.insert(
 			lines,

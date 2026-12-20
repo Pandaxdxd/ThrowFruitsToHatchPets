@@ -50,7 +50,7 @@ local function localizeEgg(egg: Instance)
 		local zone = Zones.get(tostring(egg:GetAttribute("ZoneId")))
 		local need = if zone and not egg:GetAttribute("IsEvent") then Training.required(zone) else 0
 		local tooFar = need > strength()
-		label.Text = (if tooFar then "💪 " .. Format.short(need) .. " " else "") .. T(key)
+		label.Text = (if tooFar then T("Egg_NeedPower", { Format.short(need) }) .. " " else "") .. T(key)
 	end
 end
 
@@ -200,6 +200,18 @@ function WorldController:Start()
 			warn("[WorldController] VoxelSea falhou:", err)
 		end
 	end
+	-- Água e monumentos animados dos lagos de treino (efeito do frontend; acompanha os upgrades sozinho)
+	task.spawn(function()
+		if map:FindFirstChild("Ponds") or map:WaitForChild("Ponds", 10) then
+			local ok, err = pcall(function()
+				local TrainingPondVFX = require(script.Parent.Parent.Visual.TrainingPondVFX) :: any
+				TrainingPondVFX.Create()
+			end)
+			if not ok then
+				warn("[WorldController] TrainingPondVFX falhou:", err)
+			end
+		end
+	end)
 	DataController:WaitForData()
 	refreshTexts()
 

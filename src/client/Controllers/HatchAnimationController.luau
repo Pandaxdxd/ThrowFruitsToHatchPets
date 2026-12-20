@@ -256,7 +256,7 @@ local function play(result: any)
 		Text = T(rarity.NameKey) .. " (1/" .. Format.short(finalOdds) .. ")  •  " .. T(
 			"Inventory_Income",
 			{ Format.short(income) }
-		) .. " 💰",
+		),
 		Color = Theme.Text,
 		Size = UDim2.fromScale(1, 0.25),
 		Position = UDim2.fromScale(0, 0.42),

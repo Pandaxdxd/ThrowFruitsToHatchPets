@@ -2577,7 +2577,7 @@ local function buildBeachAndDocks(map: Instance)
 			CanQuery = false,
 			Parent = dock,
 		})
-		surfaceLabel(sign, Enum.NormalId.Back, "🎣 " .. index, Color3.new(1, 1, 1), "DockSignGui")
+		surfaceLabel(sign, Enum.NormalId.Back, tostring(index), Color3.new(1, 1, 1), "DockSignGui")
 		for _, side in { -1, 1 } do
 			vCylinder(
 				dock,
@@ -2597,7 +2597,7 @@ end
 
 -- Placa do dono (texto escrito pelo PenService) + prompt de expandir, na peça PenSign do cercado
 local function penSignExtras(sign: BasePart)
-	surfaceLabel(sign, Enum.NormalId.Front, "🏡", Color3.new(1, 1, 1), "PenSignGui")
+	surfaceLabel(sign, Enum.NormalId.Front, "", Color3.new(1, 1, 1), "PenSignGui")
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "ExpandPrompt"
 	prompt.ActionText = "Expand"
@@ -2967,7 +2967,7 @@ local function leaderboardSurface(board: BasePart)
 	title.Font = Enum.Font.FredokaOne
 	title.TextScaled = true
 	title.TextColor3 = Color3.fromHex("#FFD54F")
-	title.Text = "🏆"
+	title.Text = "TOP"
 	title.Parent = gui
 	for i = 1, 10 do
 		local row = Instance.new("TextLabel")
@@ -3047,7 +3047,7 @@ local function buildPlaza(map: Instance)
 		Vector3.new(-36, 0, 14),
 		Vector3.new(1, 0, 0),
 		Color3.fromHex("#E53935"),
-		"🍎",
+		"Iscas",
 		"FruitStandPrompt"
 	)
 	buildStand(
@@ -3056,7 +3056,7 @@ local function buildPlaza(map: Instance)
 		Vector3.new(36, 0, 14),
 		Vector3.new(-1, 0, 0),
 		Color3.fromHex("#1E88E5"),
-		"🎣",
+		"Varas",
 		"RodStandPrompt"
 	)
 	-- Varas expostas na loja (modelos voxel das 6 primeiras varas; cilindro colorido de reserva)
@@ -3637,7 +3637,7 @@ local function setupStand(model: Model, role: string)
 		return
 	end
 	local isRods = role == "RodStand"
-	standExtras(counter, sign, if isRods then "🎣" else "🍎", role .. "Prompt")
+	standExtras(counter, sign, if isRods then "Varas" else "Iscas", role .. "Prompt")
 	local area = model:FindFirstChild("DisplayArea", true)
 	if not (area and area:IsA("BasePart")) then
 		return
@@ -3916,7 +3916,7 @@ local function buildPond(index: number, level: number)
 	local pad = pond:FindFirstChild("TrainPad", true) :: BasePart
 	pad.CanQuery = true -- o servidor confere quem está em cima
 	local sign = pond:FindFirstChild("PondSign", true) :: BasePart
-	surfaceLabel(sign, Enum.NormalId.Front, "🎣", Color3.new(1, 1, 1), "PondSignGui")
+	surfaceLabel(sign, Enum.NormalId.Front, "", Color3.new(1, 1, 1), "PondSignGui")
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "TrainPrompt"
 	prompt.ActionText = "Upgrade"

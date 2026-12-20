@@ -22,7 +22,7 @@ local ICON_IDS: { [string]: string } = {
 	Luck = "clover",
 	TeamSlots = "home",
 	Backpack = "bag",
-	TrainBoost = "bolt",
+	TrainBoost = "strength",
 }
 
 local ACCENTS: { [string]: Color3 } = {

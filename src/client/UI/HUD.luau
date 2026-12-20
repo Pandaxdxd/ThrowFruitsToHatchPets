@@ -179,7 +179,7 @@ local function buildCoins(root: ScreenGui)
 	powerPanel.Size = UDim2.fromScale(0.28, 0.056)
 	powerPanel.SizeConstraint = Enum.SizeConstraint.RelativeYY
 
-	local boltIcon = PixelIcons.Create("bolt")
+	local boltIcon = PixelIcons.Create("strength")
 	if boltIcon then
 		boltIcon.AnchorPoint = Vector2.new(0, 0.5)
 		boltIcon.Position = UDim2.fromScale(0.05, 0.5)

@@ -153,6 +153,119 @@ local ICONS: { [string]: Icon } = {
 		},
 		palette = { Y = "#FFD54F", L = "#FFF59D", D = "#C68400" },
 	},
+	-- =====================================================================
+	-- Ícones de estado (substituem os emojis da interface)
+	-- =====================================================================
+	lock = {
+		rows = {
+			"...KKKK...",
+			"..KGGGGK..",
+			".KG.KK.GK.",
+			".KG.KK.GK.",
+			"KKKKKKKKKK",
+			"KYYYYYYYYK",
+			"KYLYKKYYDK",
+			"KYYYKKYYDK",
+			"KYDDDDDDDK",
+			"KKKKKKKKKK",
+		},
+		palette = { G = "#B0BEC5", Y = "#FFC93C", L = "#FFF59D", D = "#C68400" },
+	},
+	target = {
+		rows = {
+			".KKKKKKKK.",
+			"KRRRRRRRRK",
+			"KRWWWWWWRK",
+			"KRWRRRRWRK",
+			"KRWRYYRWRK",
+			"KRWRYYRWRK",
+			"KRWRRRRWRK",
+			"KRWWWWWWRK",
+			"KRRRRRRRRK",
+			".KKKKKKKK.",
+		},
+		palette = { R = "#E8334A", W = "#FFFFFF", Y = "#FFC93C" },
+	},
+	check = {
+		rows = {
+			".........K",
+			"........KG",
+			".......KGK",
+			"K.....KGGK",
+			"GK...KGGK.",
+			"KGK.KGGK..",
+			".KGKGGK...",
+			"..KGGGK...",
+			"...KGK....",
+			"....K.....",
+		},
+		palette = { G = "#4ADE80" },
+	},
+	trophy = {
+		rows = {
+			"KKKKKKKKKK",
+			"KYLYYYYYDK",
+			"YKYLYYYDKY",
+			"YKYYYYYDKY",
+			".KKYYYYDK.",
+			"...KYYDK..",
+			"....KDK...",
+			"...KYYDK..",
+			"..KBBBBBK.",
+			"..KKKKKKK.",
+		},
+		palette = { Y = "#FFC93C", L = "#FFF59D", D = "#C68400", B = "#8D5A2B" },
+	},
+	fish = {
+		rows = {
+			"..........",
+			"..KKKK...K",
+			".KBBBBK.KB",
+			"KBWKBBBKBK",
+			"KBBBBBBBBK",
+			"KBBLLLBKBK",
+			".KBBBBK.KB",
+			"..KKKK...K",
+			"..........",
+			"..........",
+		},
+		palette = { B = "#1E9BF0", L = "#BDE6FF", W = "#FFFFFF" },
+	},
+	star = {
+		rows = {
+			"....KK....",
+			"....KYK...",
+			"...KYYK...",
+			"KKKKYLYKKK",
+			"KYYYYLYYYK",
+			".KYYYYYYK.",
+			"..KYYYYK..",
+			".KYYKKYYK.",
+			".KYK..KYK.",
+			".KK....KK.",
+		},
+		palette = { Y = "#FFC93C", L = "#FFF59D" },
+	},
+	-- Força: braço flexionado (punho em cima, bíceps redondo, manga azul saindo pela borda), 14x14
+	strength = {
+		rows = {
+			".KKKKK........",
+			"KSSSSSK.......",
+			"KSDSDSK..KKK..",
+			"KLDSDSK.KSLLK.",
+			".KSSSKKKSLLLSK",
+			"..KSSK.KSLLSSK",
+			"..KSSK.KSSSSSK",
+			"..KSSSKKSSSSSK",
+			"..KSSSSSSSSSK.",
+			".KSSSSSSSSSSKB",
+			"KSSSSSSSSSSSKB",
+			"KDSSSSSSSSSDKB",
+			".KDDDDDDDDDKBB",
+			"..KKKKKKKKKK..",
+		},
+		palette = { S = "#FFB74D", L = "#FFE0B2", D = "#E65100", B = "#2185E8" },
+	},
 	bolt = {
 		rows = {
 			"....KKKK..",
@@ -372,14 +485,16 @@ function PixelIcons.Create(id: string): Frame?
 	aspect.AspectRatio = 1
 	aspect.Parent = frame
 
+	-- grade quadrada de qualquer tamanho (10x10, 12x12, 14x14...)
+	local n = math.max(#icon.rows, #icon.rows[1])
 	for r, row in icon.rows do
-		for c = 1, 10 do
+		for c = 1, #row do
 			local char = string.sub(row, c, c)
 			if char ~= "." and char ~= "" then
 				local pixel = Instance.new("Frame")
 				pixel.BorderSizePixel = 0
-				pixel.Position = UDim2.fromScale((c - 1) / 10, (r - 1) / 10)
-				pixel.Size = UDim2.fromScale(0.104, 0.104)
+				pixel.Position = UDim2.fromScale((c - 1) / n, (r - 1) / n)
+				pixel.Size = UDim2.fromScale(1.04 / n, 1.04 / n)
 				pixel.BackgroundColor3 =
 					Color3.fromHex(if char == "K" then OUTLINE else icon.palette[char] or "#FF00FF")
 				pixel.Parent = frame

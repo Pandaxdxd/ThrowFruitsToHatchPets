@@ -133,6 +133,18 @@ function RodShopWindow.Create(track: (any) -> ()): Components.Window
 	type Row = { button: TextButton, luck: TextLabel, card: Frame }
 	local rows: { [string]: Row } = {}
 
+	-- Retratos que giram (igual às frutas da loja de iscas): giro em volta do centro da vara
+	type Spin = { model: Model, base: CFrame, center: Vector3 }
+	local rodModels: { Spin } = {}
+	local function spinEntry(model: Model): Spin
+		local cf = model:GetBoundingBox()
+		return { model = model, base = model:GetPivot(), center = cf.Position }
+	end
+	local function spin(item: Spin, angle: number)
+		local c = item.center
+		item.model:PivotTo(CFrame.new(c) * CFrame.Angles(0, angle, 0) * CFrame.new(-c) * item.base)
+	end
+
 	for _, rod in Rods.List do
 		local accentCol = if rod.Neon then rod.Accent else rod.Color
 		local card = Components.Card(Theme.Panel, accentCol)
@@ -140,7 +152,10 @@ function RodShopWindow.Create(track: (any) -> ()): Components.Window
 		card.LayoutOrder = rod.Order
 		card.Parent = scroll
 
-		mountRodPortrait(card, rod)
+		local portrait = mountRodPortrait(card, rod)
+		if portrait then
+			table.insert(rodModels, spinEntry(portrait))
+		end
 
 		local nameLbl = Components.Label({
 			Text = T(rod.NameKey),
@@ -245,11 +260,17 @@ function RodShopWindow.Create(track: (any) -> ()): Components.Window
 		end
 	end
 
-	-- Balanço 3D suave na vara equipada enquanto a loja está aberta
+	-- Varas girando enquanto a loja está aberta (a do destaque balança devagar)
 	local spinTime = 0
 	track(RunService.RenderStepped:Connect(function(dt: number)
-		if heroModel and window.IsOpen then
-			spinTime += dt
+		if not window.IsOpen then
+			return
+		end
+		spinTime += dt
+		for _, item in rodModels do
+			spin(item, spinTime * 0.9) -- todas no mesmo ângulo (sincronizadas)
+		end
+		if heroModel then
 			heroModel:PivotTo(heroBaseCF * CFrame.Angles(0, math.sin(spinTime * 1.4) * 0.45, 0))
 		end
 	end))

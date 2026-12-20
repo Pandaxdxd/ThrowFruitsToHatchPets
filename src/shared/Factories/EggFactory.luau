@@ -190,7 +190,7 @@ local function buildBillboard(shell: BasePart, scale: number, isEvent: boolean):
 		starLabel.TextScaled = true
 		starLabel.TextColor3 = Color3.fromHex("#FFD54F")
 		starLabel.TextStrokeTransparency = 0.3
-		starLabel.Text = "🎣 ★ " .. stars
+		starLabel.Text = "★ " .. stars
 		starLabel.Parent = gui
 	end
 

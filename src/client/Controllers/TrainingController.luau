@@ -1,11 +1,10 @@
 --!strict
 -- Visual do treino de Força (o servidor decide tudo em TrainingService): enquanto o jogador está na
 -- plataforma do lago (atributo "Training"), uma linha sai da ponta da vara até um peixe que se debate na
--- água e nunca sai; a cada ganho de Força sobe um "+N 💪" em cima da cabeça.
+-- água e nunca sai; a cada ganho de Força sobe um "+N" com o braço em pixel art em cima da cabeça.
 -- O boneco fica travado em pé na plataforma, virado para o peixe e sempre com a vara na mão (como sentar
 -- num banco, mas em pé). Pular solta: ele dá um pulinho para trás, sai da plataforma e volta a andar.
 -- A animação de puxar (Shared.Animations.PuxarPeixe) toca em loop quando existir.
--- O peixe e a linha são provisórios até o frontend entregar o efeito do peixe.
 
 local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 local Players = game:GetService("Players")
@@ -20,19 +19,13 @@ local Config = require(Shared.Config)
 local Format = require(Shared.Util.Format)
 
 local DataController = require(script.Parent.DataController)
+local SoundController = require(script.Parent.SoundController)
+local PixelIcons = require(script.Parent.Parent.UI.PixelIcons)
 
 local TrainingController = {}
 
 local player = Players.LocalPlayer
 
-type Session = {
-	fish: Part,
-	beam: Beam,
-	fishAttachment: Attachment,
-	connection: RBXScriptConnection,
-}
-
-local session: Session? = nil
 local lastStrength = 0
 
 type Lock = {
@@ -66,48 +59,139 @@ local function fishPoint(): Vector3?
 	return nil
 end
 
-local function stop()
-	local current = session
-	if current then
-		current.connection:Disconnect()
-		current.fish:Destroy()
-		session = nil
+---------------------------------------------------------------------
+-- Peixe do lago (modelo do frontend: Shared.Models.TrainingFish, um por nível)
+-- Fica sempre no lago do jogador, nadando em círculos. No treino ele passa a brigar com a linha
+-- (virado para longe da vara, com trancos nos puxões) e volta a nadar de onde estava ao sair.
+-- Ao subir o nível do lago, o modelo troca na hora, sem resetar a posição.
+---------------------------------------------------------------------
+
+type FishPart = { part: BasePart, rel: CFrame, tail: boolean, spin: boolean }
+type Fish = {
+	model: Model,
+	body: BasePart,
+	parts: { FishPart },
+	level: number,
+	pond: Instance,
+	center: Vector3,
+	beam: Beam,
+	splash: ParticleEmitter,
+	tailPivotZ: number,
+}
+
+local fish: Fish? = nil
+local fishTime = 0 -- relógio contínuo do peixe (não zera ao trocar de modelo nem ao parar o treino)
+local hookAlpha = 0 -- 0 = nadando livre, 1 = brigando com a linha
+local pullAt = -10
+local nextSplash = 0
+local nextScan = 0
+
+local SWIM_RADIUS = 1.5
+local SWIM_SPEED = 0.55
+
+-- Lago do jogador (o servidor marca o dono no atributo OwnerId).
+local function myPond(): Instance?
+	local map = Workspace:FindFirstChild("Map")
+	local ponds = map and map:FindFirstChild("Ponds")
+	if not ponds then
+		return nil
+	end
+	for _, pond in ponds:GetChildren() do
+		if pond:GetAttribute("OwnerId") == player.UserId then
+			return pond
+		end
+	end
+	return nil
+end
+
+local function pointOf(pond: Instance): Vector3?
+	local point = pond:FindFirstChild("FishPoint", true)
+	if point and point:IsA("BasePart") then
+		return point.Position
+	elseif point and point:IsA("Attachment") then
+		return point.WorldPosition
+	end
+	return nil
+end
+
+local function destroyFish()
+	if fish then
+		fish.model:Destroy()
+		fish = nil
 	end
 end
 
-local function start()
-	stop()
-	local center = fishPoint()
+local function buildFishModel(level: number): Model
+	local models = Shared:FindFirstChild("Models")
+	local module = models and models:FindFirstChild("TrainingFish")
+	if module and module:IsA("ModuleScript") then
+		local ok, model = pcall(function()
+			return (require :: any)(module).build({ Level = level })
+		end)
+		if ok and typeof(model) == "Instance" and model:IsA("Model") and model.PrimaryPart then
+			return model
+		end
+		warn("[TrainingController] TrainingFish falhou:", model)
+	end
+	-- reserva: peixinho de um bloco
+	local model = Instance.new("Model")
+	local body = Instance.new("Part")
+	body.Name = "Body"
+	body.Size = Vector3.new(0.8, 0.6, 1.6)
+	body.Color = Color3.fromHex("#FF9800")
+	body.Parent = model
+	model.PrimaryPart = body
+	return model
+end
+
+local function createFish(pond: Instance, level: number)
+	destroyFish()
+	local center = pointOf(pond)
 	if not center then
 		return
 	end
-	local fish = Instance.new("Part")
-	fish.Name = "TrainingFish"
-	fish.Size = Vector3.new(0.8, 0.6, 1.6)
-	fish.Color = Color3.fromHex("#FF9800")
-	fish.Material = Enum.Material.SmoothPlastic
-	fish.Anchored = true
-	fish.CanCollide = false
-	fish.CanQuery = false
-	fish.CanTouch = false
-	fish.CFrame = CFrame.new(center)
-	fish.Parent = Workspace
-	local tail = fish:Clone()
-	tail.Name = "Tail"
-	tail.Size = Vector3.new(0.2, 0.7, 0.6)
-	tail.Parent = fish
-	local fishAttachment = Instance.new("Attachment")
-	fishAttachment.Parent = fish
-
+	local model = buildFishModel(level)
+	model.Name = "TrainingFish"
+	local body = model.PrimaryPart :: BasePart
+	local inverse = body.CFrame:Inverse()
+	local parts: { FishPart } = {}
+	for _, item in model:GetDescendants() do
+		if item:IsA("WeldConstraint") then
+			item:Destroy()
+		elseif item:IsA("BasePart") then
+			item.Anchored = true
+			item.CanCollide = false
+			item.CanQuery = false
+			item.CanTouch = false
+			item.CastShadow = false
+			table.insert(parts, {
+				part = item,
+				rel = inverse * item.CFrame,
+				tail = item:GetAttribute("TailGroup") == true,
+				spin = item:GetAttribute("SpinRing") == true,
+			})
+		end
+	end
+	local mouth = body:FindFirstChild("MouthAttachment")
+	if not (mouth and mouth:IsA("Attachment")) then
+		local created = Instance.new("Attachment")
+		created.Name = "MouthAttachment"
+		created.Position = Vector3.new(0, 0, -body.Size.Z / 2)
+		created.Parent = body
+		mouth = created
+	end
 	local beam = Instance.new("Beam")
-	beam.Attachment1 = fishAttachment
+	beam.Attachment1 = mouth :: Attachment
 	beam.Width0 = 0.06
 	beam.Width1 = 0.06
 	beam.Color = ColorSequence.new(Color3.new(1, 1, 1))
 	beam.FaceCamera = true
 	beam.Segments = 1
-	beam.Parent = fish
+	beam.Enabled = false
+	beam.Parent = body
 
+	local splashAttachment = Instance.new("Attachment")
+	splashAttachment.Parent = body
 	local splash = Instance.new("ParticleEmitter")
 	splash.Color = ColorSequence.new(Color3.fromHex("#E1F5FE"))
 	splash.Size = NumberSequence.new(0.5, 0)
@@ -117,26 +201,113 @@ local function start()
 	splash.EmissionDirection = Enum.NormalId.Top
 	splash.Acceleration = Vector3.new(0, -20, 0)
 	splash.Rate = 0
-	splash.Parent = fishAttachment
+	splash.Parent = splashAttachment
 
-	local startTime = os.clock()
-	local nextSplash = 0
-	local connection = RunService.RenderStepped:Connect(function()
-		local t = os.clock() - startTime
-		-- o peixe puxa para os lados e para baixo, sem nunca sair da água
-		local offset =
-			Vector3.new(math.sin(t * 3.1) * 0.9, math.abs(math.sin(t * 7)) * 0.25, math.cos(t * 2.3) * 0.5)
-		local cf = CFrame.new(center + offset)
-			* CFrame.Angles(0, math.sin(t * 6) * 0.6, math.sin(t * 9) * 0.25)
-		fish.CFrame = cf
-		tail.CFrame = cf * CFrame.new(0, 0, 0.9) * CFrame.Angles(0, math.sin(t * 18) * 0.7, 0)
-		beam.Attachment0 = rodTip()
-		if t > nextSplash then
-			nextSplash = t + 0.6 + math.random() * 0.6
-			splash:Emit(6)
+	model.Parent = Workspace
+	fish = {
+		model = model,
+		body = body,
+		parts = parts,
+		level = level,
+		pond = pond,
+		center = center,
+		beam = beam,
+		splash = splash,
+		tailPivotZ = tonumber(body:GetAttribute("TailPivotZ")) or body.Size.Z / 2,
+	}
+end
+
+-- Confere o lago do jogador: cria o peixe, troca de modelo quando o nível muda e some sem lago.
+local function scanPond()
+	local pond = myPond()
+	if not pond then
+		destroyFish()
+		return
+	end
+	local level = tonumber(pond:GetAttribute("Level")) or 1
+	local current = fish
+	if not current or current.pond ~= pond or current.level ~= level or not current.model.Parent then
+		createFish(pond, level)
+	end
+end
+
+-- Puxão da animação: tranco do peixe na direção da vara, respingo e som.
+local function pullFish()
+	local current = fish
+	if current and player:GetAttribute("Training") then
+		pullAt = fishTime
+		current.splash:Emit(14)
+		SoundController:Play("WaterSplash")
+	end
+end
+
+local function updateFish(dt: number)
+	if os.clock() > nextScan then
+		nextScan = os.clock() + 0.25
+		scanPond()
+	end
+	local current = fish
+	if not current then
+		return
+	end
+	fishTime += dt
+	local t = fishTime
+	local training = player:GetAttribute("Training") == true
+	hookAlpha = math.clamp(hookAlpha + (if training then dt else -dt) / 0.5, 0, 1)
+	local center = current.center
+	local tip = rodTip()
+
+	-- nadando livre: círculo calmo pelo lago, virado para onde nada
+	local angle = t * SWIM_SPEED
+	local swimPos = center
+		+ Vector3.new(
+			math.cos(angle) * SWIM_RADIUS,
+			math.sin(t * 2.1) * 0.08,
+			math.sin(angle) * SWIM_RADIUS * 0.7
+		)
+	local heading = Vector3.new(-math.sin(angle), 0, math.cos(angle) * 0.7)
+	local swimCF = CFrame.lookAt(swimPos, swimPos + heading)
+
+	-- fisgado: debate-se perto do centro, puxando para longe da vara, com tranco nos puxões
+	local offset =
+		Vector3.new(math.sin(t * 3.1) * 0.7, math.abs(math.sin(t * 7)) * 0.2, math.cos(t * 2.3) * 0.4)
+	local yank = math.max(0, 1 - (t - pullAt) / 0.35)
+	local toward = if tip then (tip.WorldPosition - center) * Vector3.new(1, 0, 1) else Vector3.zero
+	if toward.Magnitude > 0.01 then
+		offset += toward.Unit * yank * 0.9
+	end
+	offset += Vector3.new(0, yank * 0.6, 0)
+	local hookPos = center + offset
+	local away = if toward.Magnitude > 0.01 then -toward.Unit else Vector3.new(0, 0, -1)
+	local hookCF = CFrame.lookAt(hookPos, hookPos + away)
+		* CFrame.Angles(0, math.sin(t * 6) * 0.5, math.sin(t * 9) * 0.2)
+
+	local cf = swimCF:Lerp(hookCF, hookAlpha)
+	local tailSpeed = 8 + hookAlpha * 10
+	local tailCF = CFrame.new(0, 0, current.tailPivotZ)
+		* CFrame.Angles(0, math.sin(t * tailSpeed) * 0.6, 0)
+		* CFrame.new(0, 0, -current.tailPivotZ)
+	local list = table.create(#current.parts)
+	local targets = table.create(#current.parts)
+	for _, item in current.parts do
+		local rel = item.rel
+		if item.tail then
+			rel = tailCF * rel
+		elseif item.spin then
+			rel = rel * CFrame.Angles(0, t * 2, 0)
 		end
-	end)
-	session = { fish = fish, beam = beam, fishAttachment = fishAttachment, connection = connection }
+		table.insert(list, item.part)
+		table.insert(targets, cf * rel)
+	end
+	Workspace:BulkMoveTo(list, targets, Enum.BulkMoveMode.FireCFrameChanged)
+
+	-- linha só no treino (vara na mão); respingos de vez em quando enquanto briga
+	current.beam.Attachment0 = if training then tip else nil
+	current.beam.Enabled = training and tip ~= nil
+	if hookAlpha > 0.8 and t > nextSplash then
+		nextSplash = t + 0.7 + math.random() * 0.6
+		current.splash:Emit(5)
+	end
 end
 
 ---------------------------------------------------------------------
@@ -256,6 +427,15 @@ local function lockCharacter()
 			track.Priority = Enum.AnimationPriority.Action
 			track:Play(0.2)
 			current.track = track
+			-- respingo, som e tranco do peixe em cada puxão (marcadores da PuxarPeixe)
+			local animations = Shared:FindFirstChild("Animations")
+			local module = animations and animations:FindFirstChild("PuxarPeixe")
+			local okMarkers, markers = pcall(function()
+				return if module then (require :: any)(module).Markers else nil
+			end)
+			for name in if okMarkers and type(markers) == "table" then markers else {} do
+				table.insert(current.connections, track:GetMarkerReachedSignal(name):Connect(pullFish))
+			end
 		end
 	end
 
@@ -291,7 +471,7 @@ local function lockCharacter()
 	lock = current
 end
 
--- "+N 💪" subindo em cima da cabeça
+-- "+N" (com o braço em pixel art) subindo em cima da cabeça
 local function popGain(amount: number)
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
@@ -306,11 +486,19 @@ local function popGain(amount: number)
 	gui.Adornee = head
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
+	label.Size = UDim2.fromScale(0.72, 1)
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
+	label.TextXAlignment = Enum.TextXAlignment.Right
 	label.TextColor3 = Color3.fromHex("#6FD3FF")
-	label.Text = "+" .. Format.short(amount) .. " 💪"
+	label.Text = "+" .. Format.short(amount)
+	local icon = PixelIcons.Create("strength") -- braço em pixel art ao lado do número
+	if icon then
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		icon.Position = UDim2.fromScale(0.75, 0.5)
+		icon.Size = UDim2.fromScale(0.8, 0.8)
+		icon.Parent = gui
+	end
 	local stroke = Instance.new("UIStroke")
 	stroke.Thickness = 2
 	stroke.Parent = label
@@ -328,20 +516,18 @@ end
 function TrainingController:Init()
 	player:GetAttributeChangedSignal("Training"):Connect(function()
 		if player:GetAttribute("Training") then
-			start()
 			lockCharacter()
 		else
-			stop()
 			unlock(false)
 		end
 	end)
 	player.CharacterRemoving:Connect(function()
-		stop()
 		unlock(false)
 	end)
+	RunService.RenderStepped:Connect(updateFish)
 	DataController:OnChanged("Strength", function(value: any)
 		local strength = tonumber(value) or 0
-		if session and strength > lastStrength then
+		if player:GetAttribute("Training") and strength > lastStrength then
 			popGain(strength - lastStrength)
 		end
 		lastStrength = strength
