@@ -43,15 +43,22 @@ local COMMANDS: { [string]: Handler } = {
 	end,
 	rod = function(player, args)
 		local rod = Rods.get(args[1] or "")
-		local level = math.clamp(math.floor(tonumber(args[2]) or 0), 0, Rods.MaxLevel)
 		local data = DataService:Get(player)
 		if rod and data then
 			data.OwnedRods[rod.Id] = true
-			data.RodLevels[rod.Id] = level
 			data.EquippedRod = rod.Id
 			DataService:Replicate(player, "OwnedRods")
-			DataService:Replicate(player, "RodLevels")
 			DataService:Replicate(player, "EquippedRod")
+			ShopService:PublishPower(player)
+		end
+	end,
+	-- /strength 5000: define a Força treinada (teste do alcance)
+	strength = function(player, args)
+		local data = DataService:Get(player)
+		local value = tonumber(args[1])
+		if data and value then
+			data.Strength = math.max(0, value)
+			DataService:Replicate(player, "Strength")
 			ShopService:PublishPower(player)
 		end
 	end,
@@ -118,7 +125,7 @@ function DevCommands:Start()
 			end
 		end)
 	end
-	print("[DevCommands] Comandos ativos: /coins /fruit /rod /unlockall /hatch /event /reset")
+	print("[DevCommands] Comandos ativos: /coins /fruit /rod /strength /unlockall /hatch /event /reset")
 end
 
 return DevCommands

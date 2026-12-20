@@ -44,6 +44,17 @@ local List: { Upgrade } = {
 		Growth = 2,
 		ResetOnRebirth = false,
 	},
+	{
+		-- Multiplicador do treino de Força (Shared.Training.boost): x1,5 → x30. Não zera no Rebirth.
+		Id = "TrainBoost",
+		Order = 2,
+		NameKey = "Upgrade_TrainBoost",
+		EffectKey = "UpgradeEffect_TrainBoost",
+		MaxLevel = 13,
+		BaseCost = 500,
+		Growth = 25,
+		ResetOnRebirth = false,
+	},
 }
 
 local ById: { [string]: Upgrade } = {}

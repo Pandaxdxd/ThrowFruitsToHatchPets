@@ -35,7 +35,6 @@ function RebirthService:TryRebirth(player: Player)
 	data.SelectedFruit = Fruits.DefaultId
 	data.OwnedRods = { [Rods.DefaultId] = true }
 	data.EquippedRod = Rods.DefaultId
-	data.RodLevels = { [Rods.DefaultId] = 0 }
 	for _, upgrade in Upgrades.List do
 		if upgrade.ResetOnRebirth then
 			data.Upgrades[upgrade.Id] = 0

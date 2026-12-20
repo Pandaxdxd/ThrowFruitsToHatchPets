@@ -27,8 +27,9 @@ local TEMPLATE = {
 	TargetZone = "", -- área escolhida no Mapa do Mar ("" = automático: a mais longe que a força alcança)
 	OwnedRods = { wooden = true },
 	EquippedRod = "wooden",
-	RodLevels = { wooden = 0 },
-	Upgrades = { Luck = 0, TeamSlots = 0, Backpack = 0 },
+	Strength = 0, -- Força treinada no lago (decide o alcance do lançamento; o Rebirth não zera)
+	TrainingLevel = 1, -- nível do lago de treino (Shared.Training)
+	Upgrades = { Luck = 0, TeamSlots = 0, Backpack = 0, TrainBoost = 0 },
 	UnlockedZones = { sakura = true }, -- áreas do mar já pescadas (escala a renda do evento)
 	Inventory = {}, -- lista de { uid, id, locked }
 	Equipped = {}, -- lista de uids

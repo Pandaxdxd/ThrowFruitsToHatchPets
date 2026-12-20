@@ -24,6 +24,8 @@ return {
 	-- Deixe "" até publicar a animação; no Studio o cliente usa um id temporário da KeyframeSequence.
 	-- Depois de publicar pelo Animation Editor, cole aqui o id ("rbxassetid://...").
 	FishingAnimationId = "",
+	-- Animação "PuxarPeixe" (treino de Força no lago). Vazio = id temporário no Studio; publicar e colar aqui.
+	TrainingAnimationId = "",
 	HatchAnnounceDelay = 7, -- s: anúncio de Lendário/Mítico para os outros jogadores espera um pouco (sem spoiler)
 
 	-- Ovos

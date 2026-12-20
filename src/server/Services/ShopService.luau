@@ -22,6 +22,7 @@ local function publishPower(player: Player)
 	local data = DataService:Get(player)
 	if data then
 		player:SetAttribute("Power", Formulas.playerPower(data))
+		player:SetAttribute("Strength", tonumber(data.Strength) or 0)
 		player:SetAttribute("RodId", data.EquippedRod)
 	end
 end
@@ -112,10 +113,8 @@ local function buyRod(player: Player, rodId: any)
 		return { ok = false, err = "Err_NotEnoughCoins" }
 	end
 	data.OwnedRods[rod.Id] = true
-	data.RodLevels[rod.Id] = data.RodLevels[rod.Id] or 0
 	data.EquippedRod = rod.Id
 	DataService:Replicate(player, "OwnedRods")
-	DataService:Replicate(player, "RodLevels")
 	DataService:Replicate(player, "EquippedRod")
 	publishPower(player)
 	DataService:Notify(player, "Ok_RodBought", { { key = rod.NameKey } }, "success")
@@ -140,31 +139,6 @@ local function equipRod(player: Player, rodId: any)
 	data.EquippedRod = rod.Id
 	DataService:Replicate(player, "EquippedRod")
 	publishPower(player)
-	return { ok = true }
-end
-
-local function upgradeRod(player: Player)
-	local data = DataService:Get(player)
-	if not data then
-		return { ok = false, err = "Err_NotLoaded" }
-	end
-	local rod = Rods.get(data.EquippedRod) or Rods.get(Rods.DefaultId) :: Rods.Rod
-	local level = data.RodLevels[rod.Id] or 0
-	if level >= Rods.MaxLevel then
-		return { ok = false, err = "Err_MaxLevel" }
-	end
-	if not DataService:SpendCoins(player, Rods.upgradeCost(rod.Id, level)) then
-		return { ok = false, err = "Err_NotEnoughCoins" }
-	end
-	data.RodLevels[rod.Id] = level + 1
-	DataService:Replicate(player, "RodLevels")
-	publishPower(player)
-	DataService:Notify(
-		player,
-		"Ok_RodUpgrade",
-		{ { key = rod.NameKey }, level + 1, Rods.power(rod.Id, level + 1) },
-		"success"
-	)
 	return { ok = true }
 end
 
@@ -240,7 +214,6 @@ function ShopService:Init()
 	RateLimiter:BindFunction("SelectFruit", selectFruit)
 	RateLimiter:BindFunction("BuyRod", buyRod)
 	RateLimiter:BindFunction("EquipRod", equipRod)
-	RateLimiter:BindFunction("UpgradeRod", upgradeRod)
 	RateLimiter:BindFunction("BuyUpgrade", function(player, upgradeId)
 		return ShopService:BuyUpgrade(player, upgradeId)
 	end)

@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Fruits = require(Shared.Fruits)
 local Rods = require(Shared.Rods)
+local Training = require(Shared.Training)
 local Zones = require(Shared.Zones)
 
 local MapService = {}
@@ -16,6 +17,9 @@ local MapService = {}
 local castSpots: { Vector3 } = {}
 local leaderboardGui: SurfaceGui? = nil
 local penFolders: { Model } = {}
+local pondsFolder: Folder? = nil
+local pondOrigins: { [number]: CFrame } = {}
+local ponds: { [number]: Model } = {}
 
 local GROUND_Y = 0.2 -- topo da grama
 local WALL_HEIGHT = 80
@@ -2027,6 +2031,7 @@ local function zoneGate(parent: Instance, zone: Zones.Zone, z: number)
 	gui.MaxDistance = 2500
 	gui:SetAttribute("ZoneNameKey", zone.NameKey)
 	gui:SetAttribute("MinDistance", zone.MinDistance)
+	gui:SetAttribute("RequiredStrength", Training.required(zone))
 end
 
 -- Cores das margens de cada área: topo (grama/chão) e lateral (terra/pedra), as mesmas das ilhas antigas
@@ -3728,6 +3733,7 @@ local function gateSign(sign: BasePart, zone: Zones.Zone)
 	gui.MaxDistance = 2500
 	gui:SetAttribute("ZoneNameKey", zone.NameKey)
 	gui:SetAttribute("MinDistance", zone.MinDistance)
+	gui:SetAttribute("RequiredStrength", Training.required(zone))
 end
 
 -- Canal com as margens, marcos, vilas, portais e o fim do canal do frontend.
@@ -3840,11 +3846,106 @@ local function buildLayoutCanal(map: Instance, layout: any)
 	end
 end
 
+---------------------------------------------------------------------
+-- Lagos de treino (um na frente de cada cercado; Shared.Training)
+---------------------------------------------------------------------
+
+local POND_DEPTH = 16 -- área do lago na frente do cercado: 40 x 16 studs
+
+-- Lago provisório (até chegar Models.Map.TrainingPond): bacia ao lado do portão e plataforma de madeira.
+local function placeholderPond(level: number): Model
+	local model = Instance.new("Model")
+	model.Name = "TrainingPond"
+	local t = math.clamp((level - 1) / 13, 0, 1)
+	local water = Color3.fromHex("#6B7A3A"):Lerp(Color3.fromHex("#2FC4E8"), t) -- sujo → cristalino
+	local rim = Color3.fromHex("#7A6A55"):Lerp(Color3.fromHex("#F2EBDC"), t)
+	local function block(name: string, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?)
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Size = size
+		part.CFrame = cf
+		part.Color = color
+		part.Material = material or Enum.Material.Plastic
+		part.TopSurface = Enum.SurfaceType.Studs
+		part.Parent = model
+		return part
+	end
+	-- bacia à direita do portão (o portão do cercado fica em X -5.5..5.5)
+	block("Rim", Vector3.new(12, 1, 8), CFrame.new(16, 0.5, 4), rim)
+	local basin =
+		block("Water", Vector3.new(10, 0.4, 6), CFrame.new(16, 0.85, 4), water, Enum.Material.SmoothPlastic)
+	basin.TopSurface = Enum.SurfaceType.Smooth
+	local pad = block("TrainPad", Vector3.new(4, 0.6, 6), CFrame.new(8, 0.3, 4), Color3.fromHex("#A0754F"))
+	pad:SetAttribute("Collide", true)
+	local fish = block("FishPoint", Vector3.new(1, 1, 1), CFrame.new(17, 1.1, 4), water)
+	fish.Transparency = 1
+	local sign = block("PondSign", Vector3.new(4, 2, 0.4), CFrame.new(8, 2.6, 0.8), Color3.fromHex("#5D4037"))
+	sign.TopSurface = Enum.SurfaceType.Smooth
+	block("PondSignPost", Vector3.new(0.4, 1.6, 0.4), CFrame.new(8, 0.8, 0.8), Color3.fromHex("#5D4037"))
+	model.PrimaryPart = pad
+	return model
+end
+
+local function buildPond(index: number, level: number)
+	local origin = pondOrigins[index]
+	local parent = pondsFolder
+	if not origin or not parent then
+		return
+	end
+	local old = ponds[index]
+	if old then
+		old:Destroy()
+	end
+	local model = mapModel("TrainingPond", { Level = level })
+	local valid = model ~= nil
+		and model:FindFirstChild("TrainPad", true) ~= nil
+		and model:FindFirstChild("FishPoint", true) ~= nil
+		and model:FindFirstChild("PondSign", true) ~= nil
+	if not valid then
+		if model then
+			warn("[MapService] TrainingPond sem TrainPad/FishPoint/PondSign, usando o lago provisório")
+			model:Destroy()
+		end
+		model = placeholderPond(level)
+	end
+	local pond = model :: Model
+	pond.Name = "Pond_" .. index
+	pond:SetAttribute("PenIndex", index)
+	pond:SetAttribute("Level", level)
+	placeModel(pond, origin, parent)
+	local pad = pond:FindFirstChild("TrainPad", true) :: BasePart
+	pad.CanQuery = true -- o servidor confere quem está em cima
+	local sign = pond:FindFirstChild("PondSign", true) :: BasePart
+	surfaceLabel(sign, Enum.NormalId.Front, "🎣", Color3.new(1, 1, 1), "PondSignGui")
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "TrainPrompt"
+	prompt.ActionText = "Upgrade"
+	prompt.HoldDuration = 0.3
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Enabled = false
+	prompt.Parent = sign
+	ponds[index] = pond
+end
+
+-- Um lago na frente de cada cercado (nível 1 até o dono entrar).
+local function buildPonds(map: Instance)
+	pondsFolder = folder("Ponds", map)
+	for _, pen in penFolders do
+		local index = pen:GetAttribute("PenIndex") :: number
+		local center = pen:GetPivot().Position
+		local x, z = center.X, PEN_ZS[if index > #PEN_XS then 2 else 1]
+		pondOrigins[index] = CFrame.new(x, GROUND_Y, z - PEN_SIZE.Y / 2 - POND_DEPTH / 2)
+		buildPond(index, 1)
+	end
+end
+
 local function buildLayoutMap(map: Instance, layout: any): boolean
 	if not buildLayoutIsland(map, layout) then
 		return false
 	end
 	buildPens(map)
+	buildPonds(map)
 	local docks = folder("Docks", map)
 	local dock = mapModel("Dock", { Width = Zones.CanalHalfWidth * 2 })
 	if dock then
@@ -3968,6 +4069,18 @@ end
 
 function MapService:GetCastSpots(): { Vector3 }
 	return castSpots
+end
+
+function MapService:GetPond(index: number): Model?
+	return ponds[index]
+end
+
+-- Troca o visual do lago para o nível do dono.
+function MapService:SetPondLevel(index: number, level: number)
+	local pond = ponds[index]
+	if pond and pond:GetAttribute("Level") ~= level then
+		buildPond(index, level)
+	end
 end
 
 function MapService:GetPens(): { Model }

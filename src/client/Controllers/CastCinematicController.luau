@@ -815,12 +815,25 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 			return
 		end
 		local meterLuck = tonumber(result.meterLuck) or 1
-		local totalLuck = diceLuck * meterLuck
+		local rodLuck = tonumber(result.rodLuck) or 1
+		local totalLuck = diceLuck * meterLuck * rodLuck
 		if meterLuck > 1.001 then
 			popupText(
 				banner,
 				Localization.T("Dice_Power", { formatLuck(meterLuck) }),
 				Color3.fromHex("#B6F23A"),
+				0.8
+			)
+			setBanner(diceLuck * meterLuck, true)
+		end
+		if rodLuck > 1.001 then
+			if meterLuck > 1.001 then
+				task.wait(if fast then 0.15 else 0.45)
+			end
+			popupText(
+				banner,
+				Localization.T("Dice_Rod", { formatLuck(rodLuck) }),
+				Color3.fromHex("#4FC3F7"),
 				0.8
 			)
 			setBanner(totalLuck, true)

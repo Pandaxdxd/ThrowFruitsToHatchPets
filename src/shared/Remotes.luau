@@ -13,13 +13,12 @@ local EVENT_NAMES = {
 }
 
 local FUNCTION_NAMES = {
-	"CastBait", -- clickServerTime, aim → { ok, meter, distance, meterLuck, dice, diceLuck, zoneId, origin, target, flightTime, hatch?, event }
+	"CastBait", -- clickServerTime, aim → { ok, meter, distance, meterLuck, rodLuck, dice, diceLuck, zoneId, origin, target, flightTime, hatch?, event }
 	"BuyBait", -- fruitId: compra única, já equipa
 	"SelectFruit", -- fruitId: equipa uma isca já comprada
 	"SelectTargetZone", -- zoneId ou "": área do Mapa do Mar onde a isca deve cair ("" = automático)
 	"BuyRod", -- rodId: compra e equipa
 	"EquipRod", -- rodId
-	"UpgradeRod", -- melhora a vara equipada
 	"BuyUpgrade",
 	"Equip",
 	"Unequip",

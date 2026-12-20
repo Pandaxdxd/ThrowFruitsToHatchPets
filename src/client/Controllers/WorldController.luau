@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared.Util.Format)
 local Localization = require(Shared.Localization)
 local Signal = require(Shared.Util.Signal)
+local Training = require(Shared.Training)
 local Zones = require(Shared.Zones)
 
 local DataController = require(script.Parent.DataController)
@@ -33,8 +34,8 @@ local function setSignText(sign: Instance, text: string)
 	end
 end
 
-local function power(): number
-	return tonumber(player:GetAttribute("Power")) or 100
+local function strength(): number
+	return tonumber(player:GetAttribute("Strength")) or 0
 end
 
 local function localizeEgg(egg: Instance)
@@ -47,8 +48,9 @@ local function localizeEgg(egg: Instance)
 	local label = info and info:FindFirstChild("EggName") :: TextLabel?
 	if label and typeof(key) == "string" then
 		local zone = Zones.get(tostring(egg:GetAttribute("ZoneId")))
-		local tooFar = zone ~= nil and not egg:GetAttribute("IsEvent") and zone.MinDistance > power()
-		label.Text = (if tooFar then "💪 " .. zone.MinDistance .. " " else "") .. T(key)
+		local need = if zone and not egg:GetAttribute("IsEvent") then Training.required(zone) else 0
+		local tooFar = need > strength()
+		label.Text = (if tooFar then "💪 " .. Format.short(need) .. " " else "") .. T(key)
 	end
 end
 
@@ -123,14 +125,35 @@ local function refreshTexts()
 		for _, descendant in sea:GetDescendants() do
 			if descendant:IsA("SurfaceGui") then
 				local key = descendant:GetAttribute("ZoneNameKey")
-				local minDistance = descendant:GetAttribute("MinDistance")
+				local need = descendant:GetAttribute("RequiredStrength")
 				local label = descendant:FindFirstChild("Text") :: TextLabel?
-				if typeof(key) == "string" and typeof(minDistance) == "number" and label then
-					label.Text = T("Sea_Sign", { T(key), minDistance })
-					label.TextColor3 = if minDistance > power()
+				if typeof(key) == "string" and typeof(need) == "number" and label then
+					label.Text = T("Sea_Sign", { T(key), Format.short(need) })
+					label.TextColor3 = if need >= strength()
 						then Color3.fromHex("#FF6B6B")
 						else Color3.fromHex("#B9FFB0")
 				end
+			end
+		end
+	end
+	-- Lagos de treino: placa com o nível e o ganho; prompt de melhorar só para o dono
+	local ponds = map:FindFirstChild("Ponds")
+	if ponds then
+		for _, pond in ponds:GetChildren() do
+			local level = tonumber(pond:GetAttribute("Level")) or 1
+			local gain = tonumber(pond:GetAttribute("Gain")) or 1
+			local cost = tonumber(pond:GetAttribute("UpgradeCost")) or -1
+			local sign = pond:FindFirstChild("PondSign", true)
+			if sign then
+				setSignText(sign, T("Train_Sign", { level, Format.short(gain) }))
+			end
+			local prompt = sign and sign:FindFirstChild("TrainPrompt") :: ProximityPrompt?
+			if prompt then
+				prompt.ActionText = if cost >= 0
+					then T("Train_Prompt", { Format.short(cost) })
+					else T("Train_Max")
+				prompt.ObjectText = T("Train_Object", { level })
+				prompt.Enabled = pond:GetAttribute("OwnerId") == player.UserId and cost >= 0
 			end
 		end
 	end
@@ -181,7 +204,37 @@ function WorldController:Start()
 	refreshTexts()
 
 	DataController.LanguageChanged:Connect(refreshTexts)
-	player:GetAttributeChangedSignal("Power"):Connect(refreshTexts)
+	-- A Força sobe a cada segundo no treino: só refaz os textos quando ela passa de uma área
+	local function reachedZones(): number
+		local count = 0
+		for _, zone in Zones.List do
+			if Training.required(zone) < strength() then
+				count += 1
+			end
+		end
+		return count
+	end
+	local reached = reachedZones()
+	player:GetAttributeChangedSignal("Strength"):Connect(function()
+		local now = reachedZones()
+		if now ~= reached then
+			reached = now
+			refreshTexts()
+		end
+	end)
+	-- lagos são refeitos quando sobem de nível e mudam de dono
+	local ponds = map:WaitForChild("Ponds", 10)
+	if ponds then
+		ponds.ChildAdded:Connect(function()
+			task.defer(refreshTexts)
+		end)
+		for _, pond in ponds:GetChildren() do
+			pond.AttributeChanged:Connect(refreshTexts)
+		end
+		ponds.ChildAdded:Connect(function(pond)
+			pond.AttributeChanged:Connect(refreshTexts)
+		end)
+	end
 
 	local eggs = Workspace:WaitForChild("Eggs")
 	eggs.ChildAdded:Connect(function(child)

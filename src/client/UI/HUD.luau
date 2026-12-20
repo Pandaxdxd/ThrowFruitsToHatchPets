@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared.Util.Format)
 local Localization = require(Shared.Localization)
+local Training = require(Shared.Training)
 local Zones = require(Shared.Zones)
 
 local AdminWindow = require(script.Parent.AdminWindow)
@@ -30,6 +31,7 @@ local UpgradesWindow = require(script.Parent.UpgradesWindow)
 local Controllers = script.Parent.Parent.Controllers
 local DataController = require(Controllers.DataController)
 local FishingController = require(Controllers.FishingController)
+local NotificationController = require(Controllers.NotificationController)
 local WorldController = require(Controllers.WorldController)
 
 local HUD = {}
@@ -154,10 +156,9 @@ local function buildCoins(root: ScreenGui)
 		Parent = powerPanel,
 	})
 	local function renderPower()
-		powerLabel.Text = T("HUD_Power", { FishingController:GetPower() })
+		powerLabel.Text = T("HUD_Power", { Format.short(tonumber(DataController:Get("Strength")) or 0) })
 	end
-	track(DataController:OnChanged("RodLevels", renderPower))
-	track(DataController:OnChanged("EquippedRod", renderPower))
+	track(DataController:OnChanged("Strength", renderPower))
 	renderPower()
 end
 
@@ -215,10 +216,10 @@ local function buildNextZone(root: ScreenGui)
 	amount.ZIndex = 3
 
 	local function render()
-		local power = FishingController:GetPower()
+		local strength = tonumber(DataController:Get("Strength")) or 0
 		local next: Zones.Zone? = nil
 		for _, zone in Zones.List do
-			if zone.MinDistance > power then
+			if Training.required(zone) >= strength and Training.required(zone) > 0 then
 				next = zone
 				break
 			end
@@ -229,32 +230,33 @@ local function buildNextZone(root: ScreenGui)
 			stroke.Color = Theme.Coins
 			fill.BackgroundColor3 = Theme.Coins
 			fill.Size = UDim2.fromScale(1, 1)
-			amount.Text = T("HUD_Power", { power })
+			amount.Text = T("HUD_Power", { Format.short(strength) })
 			return
 		end
-		local need = next.MinDistance
+		local need = Training.required(next)
 		local previous = 0
 		for _, zone in Zones.List do
-			if zone.MinDistance <= power and zone.MinDistance > previous then
-				previous = zone.MinDistance
+			local required = Training.required(zone)
+			if required < strength and required > previous then
+				previous = required
 			end
 		end
 		title.Text = T("HUD_NextZone", { T(next.NameKey) })
 		title.TextColor3 = next.ThemeColor
 		stroke.Color = next.ThemeColor
 		fill.BackgroundColor3 = next.ThemeColor
-		local alpha = math.clamp((power - previous) / math.max(need - previous, 1), 0, 1)
+		local alpha = math.clamp((strength - previous) / math.max(need - previous, 1), 0, 1)
 		fill.Size = UDim2.fromScale(alpha, 1)
-		amount.Text = T("HUD_NextZonePower", { power, need, need - power })
+		amount.Text = T(
+			"HUD_NextZonePower",
+			{ Format.short(strength), Format.short(need), Format.short(math.max(need - strength, 0)) }
+		)
 	end
+	-- Clicar lembra onde se ganha Força (o lago de treino na frente do cercado)
 	panel.Activated:Connect(function()
-		local rods = windows.Rods
-		if rods then
-			rods:Open()
-		end
+		NotificationController:ShowKey("Train_Hint", nil, "info")
 	end)
-	track(DataController:OnChanged("RodLevels", render))
-	track(DataController:OnChanged("EquippedRod", render))
+	track(DataController:OnChanged("Strength", render))
 	render()
 end
 
@@ -271,11 +273,15 @@ local function buildDockHint(root: ScreenGui)
 		MaxSize = 26,
 		Parent = root,
 	})
+	local player = game:GetService("Players").LocalPlayer
 	local function refresh()
-		hint.Visible = not FishingController:IsAtDock() and FishingController:GetState() == "idle"
+		hint.Visible = not FishingController:IsAtDock()
+			and FishingController:GetState() == "idle"
+			and not player:GetAttribute("Training") -- treinando no lago, a dica da doca some
 	end
 	track(FishingController.DockChanged:Connect(refresh))
 	track(FishingController.StateChanged:Connect(refresh))
+	track(player:GetAttributeChangedSignal("Training"):Connect(refresh))
 	refresh()
 end
 

@@ -1,13 +1,13 @@
 --!strict
--- Varas de pescar. A força (Power) é a distância máxima, em studs, que a isca alcança com o medidor no 20.
--- Cada vara tem níveis próprios de melhoria (+5% de força por nível), pagos com as moedas dos personagens.
+-- Varas de pescar. A vara NÃO muda o alcance (isso é a Força, do treino): ela multiplica a sorte dos
+-- dados (Luck). Cada vara nova dá ~17% a mais de sorte que a anterior (x1 na de madeira, ~x10,5 na última).
 
 export type Rod = {
 	Id: string,
 	Order: number,
 	NameKey: string,
 	Price: number,
-	Power: number,
+	Luck: number, -- multiplica a sorte do lançamento (preenchido pela ordem da vara)
 	Color: Color3, -- vara
 	Accent: Color3, -- cabo / detalhes
 	Neon: boolean,
@@ -19,7 +19,6 @@ local List: { Rod } = {
 		Order = 1,
 		NameKey = "Rod_wooden",
 		Price = 0,
-		Power = 100,
 		Color = Color3.fromHex("#D7B98E"),
 		Accent = Color3.fromHex("#5D4037"),
 		Neon = false,
@@ -29,7 +28,6 @@ local List: { Rod } = {
 		Order = 2,
 		NameKey = "Rod_fiberglass",
 		Price = 2500,
-		Power = 165,
 		Color = Color3.fromHex("#4FC3F7"),
 		Accent = Color3.fromHex("#263238"),
 		Neon = false,
@@ -39,7 +37,6 @@ local List: { Rod } = {
 		Order = 3,
 		NameKey = "Rod_carbon",
 		Price = 35000,
-		Power = 260,
 		Color = Color3.fromHex("#37474F"),
 		Accent = Color3.fromHex("#FF5252"),
 		Neon = false,
@@ -49,7 +46,6 @@ local List: { Rod } = {
 		Order = 4,
 		NameKey = "Rod_golden",
 		Price = 450000,
-		Power = 370,
 		Color = Color3.fromHex("#FFC107"),
 		Accent = Color3.fromHex("#FFFFFF"),
 		Neon = false,
@@ -59,7 +55,6 @@ local List: { Rod } = {
 		Order = 5,
 		NameKey = "Rod_neon",
 		Price = 6000000,
-		Power = 480,
 		Color = Color3.fromHex("#E040FB"),
 		Accent = Color3.fromHex("#00E5FF"),
 		Neon = true,
@@ -69,14 +64,13 @@ local List: { Rod } = {
 		Order = 6,
 		NameKey = "Rod_celestial",
 		Price = 80000000,
-		Power = 600,
 		Color = Color3.fromHex("#FFF8E1"),
 		Accent = Color3.fromHex("#FFC400"),
 		Neon = true,
 	},
 }
 
--- Varas das zonas novas (cada uma alcança mais uma ou duas zonas). (id, preço, força, cor, detalhe, neon)
+-- Varas das zonas novas. (id, preço, força antiga (não usada), cor, detalhe, neon)
 local MORE: { { any } } = {
 	{ "coral", 1e9, 900, "#FF8A80", "#4DD0E1", false },
 	{ "frost", 1.5e10, 1150, "#B3E5FC", "#FFFFFF", true },
@@ -90,16 +84,21 @@ local MORE: { { any } } = {
 	{ "galaxy", 3e19, 3700, "#311B92", "#FFD54F", true },
 }
 for _, entry in MORE do
-	table.insert(List, {
-		Id = entry[1],
-		Order = #List + 1,
-		NameKey = "Rod_" .. entry[1],
-		Price = entry[2],
-		Power = entry[3],
-		Color = Color3.fromHex(entry[4]),
-		Accent = Color3.fromHex(entry[5]),
-		Neon = entry[6],
-	})
+	table.insert(
+		List,
+		{
+			Id = entry[1],
+			Order = #List + 1,
+			NameKey = "Rod_" .. entry[1],
+			Price = entry[2],
+			Color = Color3.fromHex(entry[4]),
+			Accent = Color3.fromHex(entry[5]),
+			Neon = entry[6],
+		} :: any
+	)
+end
+for _, rod in List do
+	rod.Luck = math.floor(1.17 ^ (rod.Order - 1) * 100 + 0.5) / 100
 end
 
 local ById: { [string]: Rod } = {}
@@ -111,25 +110,16 @@ local Rods = {
 	List = List,
 	ById = ById,
 	DefaultId = "wooden",
-	MaxLevel = 25,
-	PowerPerLevel = 0.05,
 }
 
 function Rods.get(id: string): Rod?
 	return ById[id]
 end
 
--- Força da vara num nível.
-function Rods.power(id: string, level: number): number
-	local rod = ById[id] or ById[Rods.DefaultId]
-	return math.floor(rod.Power * (1 + Rods.PowerPerLevel * math.clamp(level, 0, Rods.MaxLevel)))
-end
-
--- Custo para subir do nível `level` para o próximo.
-function Rods.upgradeCost(id: string, level: number): number
-	local rod = ById[id] or ById[Rods.DefaultId]
-	-- 25 níveis: crescimento menor que antes (1.55) para o nível máximo não ficar impossível
-	return math.floor(math.max(50, rod.Price * 0.12) * 1.35 ^ level)
+-- Multiplicador de sorte da vara (1 se não existir).
+function Rods.luck(id: string): number
+	local rod = ById[id]
+	return if rod then rod.Luck else 1
 end
 
 return Rods

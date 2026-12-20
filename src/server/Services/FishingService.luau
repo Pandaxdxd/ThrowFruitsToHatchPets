@@ -134,7 +134,8 @@ local function castBait(player: Player, clickTime: any, aim: any)
 	local zone = Zones.forDistance(seaDistance)
 	-- Sorte bruta do lançamento: Dados da Sorte × força (upgrades, passes e evento entram na chocagem)
 	local meterLuck = Formulas.throwLuck(meter)
-	local luck = diceLuck * meterLuck
+	local rodLuck = Formulas.rodLuck(data) -- a vara só dá sorte (o alcance vem da Força)
+	local luck = diceLuck * meterLuck * rodLuck
 
 	lastCast[player] = now
 	local origin = root.Position + Vector3.new(0, 3, 0)
@@ -178,6 +179,7 @@ local function castBait(player: Player, clickTime: any, aim: any)
 		meter = meter,
 		distance = math.floor(seaDistance + 0.5),
 		meterLuck = meterLuck,
+		rodLuck = rodLuck,
 		dice = dice,
 		diceLuck = diceLuck,
 		zoneId = zone.Id,

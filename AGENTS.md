@@ -225,7 +225,7 @@ return MinhaWindow
   `DataController:OnChanged("Coins", fn)`, `DataController:HasPass("DoubleLuck")`.
 - **Pedir algo ao servidor:** só com `Components.Invoke("NomeDaFunção", ...)`, usando as funções que já
   existem em `src/shared/Remotes.luau` (ex.: `BuyBait`, `SelectFruit`, `BuyRod`, `EquipRod`,
-  `UpgradeRod`, `BuyUpgrade`, `Equip`, `Unequip`, `EquipBest`, `Sell`, `SellBulk`, `ToggleLock`, `Rebirth`,
+  `SelectTargetZone`, `BuyUpgrade`, `Equip`, `Unequip`, `EquipBest`, `Sell`, `SellBulk`, `ToggleLock`, `Rebirth`,
   `SetSetting`). **Nunca** crie RemoteEvents/RemoteFunctions nem decida valores (preço, sorte, moedas) no
   cliente: o servidor é a autoridade.
 - O `HUD.luau` cria as janelas na tabela `windows` (`windows.Shop = ShopWindow.Create(track)` …) e abre pelos

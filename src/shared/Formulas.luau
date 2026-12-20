@@ -10,6 +10,7 @@ local Rarities = require(script.Parent.Rarities)
 local Rods = require(script.Parent.Rods)
 local Upgrades = require(script.Parent.Upgrades)
 local WeightedRandom = require(script.Parent.Util.WeightedRandom)
+local Training = require(script.Parent.Training)
 local Zones = require(script.Parent.Zones)
 
 export type WeightEntry = { Id: string, Weight: number }
@@ -76,10 +77,14 @@ function Formulas.baseOdds(zoneId: string): { { rarityId: string, odds: number }
 end
 
 -- Força atual do jogador (vara equipada + nível dela).
+-- Alcance máximo do lançamento (studs, medidor no 20): vem só da Força treinada no lago.
 function Formulas.playerPower(data: any): number
-	local rodId = if data and Rods.get(data.EquippedRod or "") then data.EquippedRod else Rods.DefaultId
-	local level = if data and data.RodLevels then data.RodLevels[rodId] or 0 else 0
-	return Rods.power(rodId, level)
+	return Training.distance(if data then tonumber(data.Strength) or 0 else 0)
+end
+
+-- Multiplicador de sorte da vara equipada.
+function Formulas.rodLuck(data: any): number
+	return Rods.luck(if data then data.EquippedRod or "" else "")
 end
 
 -- Valor do medidor (0..MeterMax) num instante do relógio do servidor. Ponteiro sobe e desce (onda triangular).

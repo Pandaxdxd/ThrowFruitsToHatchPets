@@ -16,6 +16,7 @@ local Format = require(Shared.Util.Format)
 local Formulas = require(Shared.Formulas)
 local Localization = require(Shared.Localization)
 local Rarities = require(Shared.Rarities)
+local Training = require(Shared.Training)
 local Zones = require(Shared.Zones)
 
 local DataController = require(script.Parent.DataController)
@@ -176,7 +177,7 @@ local function showZone(zone: Zones.Zone)
 	detailName.TextColor3 = zone.ThemeColor
 	detailRange.Text = T("SeaMap_Range", { Format.short(zone.MinDistance), Format.short(zoneEnd(zone)) })
 	if locked then
-		detailStatus.Text = T("SeaMap_Need", { Format.short(zone.MinDistance + 1) })
+		detailStatus.Text = T("SeaMap_Need", { Format.short(Training.required(zone)) })
 		detailStatus.TextColor3 = Theme.Error
 	else
 		detailStatus.Text = T("SeaMap_InReach")
@@ -262,7 +263,7 @@ local function buildBand(zone: Zones.Zone)
 	local name = text(water, UDim2.fromScale(0.9, 0.42), UDim2.fromScale(0.05, 0.12), Theme.Text, 30)
 	name.Text = T(zone.NameKey)
 	local power = text(water, UDim2.fromScale(0.6, 0.26), UDim2.fromScale(0.2, 0.58), Theme.Coins, 22)
-	power.Text = T("SeaMap_Power", { Format.short(zone.MinDistance) })
+	power.Text = T("SeaMap_Power", { Format.short(Training.required(zone)) })
 
 	local lock = text(button, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Theme.Text, 34)
 	lock.BackgroundTransparency = 0.45
@@ -458,11 +459,26 @@ function SeaMapController:Init()
 	end)
 
 	-- Atualiza quando muda a área escolhida, a vara (força) ou o Índice (silhuetas)
-	for _, path in { "TargetZone", "EquippedRod", "RodLevels", "Index" } do
+	for _, path in { "TargetZone", "Index" } do
 		DataController:OnChanged(path, function()
 			refresh()
 		end)
 	end
+	-- A Força sobe a cada segundo no treino: só redesenha quando uma área nova entra no alcance
+	local reachable = -1
+	DataController:OnChanged("Strength", function()
+		local power = FishingController:GetPower()
+		local count = 0
+		for _, zone in Zones.List do
+			if power > zone.MinDistance then
+				count += 1
+			end
+		end
+		if count ~= reachable then
+			reachable = count
+			refresh()
+		end
+	end)
 
 	-- O mapa é a ferramenta da hotbar 2: na mão = aberto; guardado = fechado
 	local function watch(character: Model)

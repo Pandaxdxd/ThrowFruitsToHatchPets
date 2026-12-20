@@ -11,6 +11,7 @@ local ORDER = {
 	Controllers:WaitForChild("BaitController"),
 	Controllers:WaitForChild("CastCinematicController"),
 	Controllers:WaitForChild("FishingController"),
+	Controllers:WaitForChild("TrainingController"),
 	Controllers:WaitForChild("SeaMapController"),
 	Controllers:WaitForChild("PenController"),
 	Controllers:WaitForChild("WorldController"),

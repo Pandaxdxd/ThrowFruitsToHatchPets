@@ -12,6 +12,7 @@ local Characters = require(Shared.Characters)
 local Config = require(Shared.Config)
 local Fruits = require(Shared.Fruits)
 local Rods = require(Shared.Rods)
+local Training = require(Shared.Training)
 local Upgrades = require(Shared.Upgrades)
 local Zones = require(Shared.Zones)
 
@@ -57,9 +58,9 @@ local ACTIONS: { [string]: (player: Player, data: any, arg: any) -> () } = {
 		local best = Rods.List[#Rods.List]
 		for _, rod in Rods.List do
 			data.OwnedRods[rod.Id] = true
-			data.RodLevels[rod.Id] = Rods.MaxLevel
 		end
 		data.EquippedRod = best.Id
+		data.Strength = math.max(tonumber(data.Strength) or 0, Training.MaxStrength)
 		for _, upgrade in Upgrades.List do
 			data.Upgrades[upgrade.Id] = upgrade.MaxLevel
 		end
@@ -71,7 +72,7 @@ local ACTIONS: { [string]: (player: Player, data: any, arg: any) -> () } = {
 		end
 		replicate(
 			player,
-			{ "OwnedBaits", "OwnedRods", "RodLevels", "EquippedRod", "Upgrades", "UnlockedZones", "Index" }
+			{ "OwnedBaits", "OwnedRods", "EquippedRod", "Upgrades", "UnlockedZones", "Index", "Strength" }
 		)
 		ShopService:PublishPower(player)
 		InventoryService:PublishEquipped(player)
@@ -85,10 +86,9 @@ local ACTIONS: { [string]: (player: Player, data: any, arg: any) -> () } = {
 	maxRods = function(player, data)
 		for _, rod in Rods.List do
 			data.OwnedRods[rod.Id] = true
-			data.RodLevels[rod.Id] = Rods.MaxLevel
 		end
 		data.EquippedRod = Rods.List[#Rods.List].Id
-		replicate(player, { "OwnedRods", "RodLevels", "EquippedRod" })
+		replicate(player, { "OwnedRods", "EquippedRod" })
 		ShopService:PublishPower(player)
 	end,
 	maxUpgrades = function(player, data)

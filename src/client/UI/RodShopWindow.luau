@@ -1,6 +1,6 @@
 --!strict
--- Loja de varas: no topo, a vara equipada com nível e botão de melhorar (força +5%/nível); embaixo, todas
--- as varas com força, área que alcançam e botão Comprar/Equipar.
+-- Loja de varas: no topo, a vara equipada e a sorte que ela dá; embaixo, todas as varas com a sorte e o
+-- botão Comprar/Equipar. A vara não muda o alcance: isso é a Força, treinada no lago do cercado.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -8,7 +8,6 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared.Util.Format)
 local Localization = require(Shared.Localization)
 local Rods = require(Shared.Rods)
-local Zones = require(Shared.Zones)
 
 local Components = require(script.Parent.Components)
 local PixelIcons = require(script.Parent.PixelIcons)
@@ -16,12 +15,6 @@ local Theme = require(script.Parent.Theme)
 local DataController = require(script.Parent.Parent.Controllers.DataController)
 
 local RodShopWindow = {}
-
--- Área mais distante que uma força alcança (com o medidor no 20).
-local function reachName(power: number): string
-	local zone = Zones.forDistance(power)
-	return Localization.T(zone.NameKey)
-end
 
 -- Ícone da vara em pixel art, num quadradinho escuro
 local function rodSwatch(parent: Instance, rod: Rods.Rod, position: UDim2, size: UDim2)
@@ -70,18 +63,12 @@ function RodShopWindow.Create(track: (any) -> ()): Components.Window
 	local currentPower = Components.Label({
 		Text = "",
 		Color = Theme.Coins,
-		Size = UDim2.fromScale(0.6, 0.24),
+		Size = UDim2.fromScale(0.94, 0.24),
 		Position = UDim2.fromScale(0.03, 0.7),
 		XAlign = Enum.TextXAlignment.Left,
 		MaxSize = 22,
 		Parent = current,
 	})
-	local upgradeButton = Components.Button("", Theme.Success, function()
-		Components.Invoke("UpgradeRod")
-	end)
-	upgradeButton.Size = UDim2.fromScale(0.32, 0.6)
-	upgradeButton.Position = UDim2.fromScale(0.65, 0.2)
-	upgradeButton.Parent = current
 
 	local scroll = Components.Scroll(window.Content, UDim2.fromScale(1, 0.73), UDim2.fromScale(0, 0.27))
 	local layout = Instance.new("UIListLayout")
@@ -143,32 +130,14 @@ function RodShopWindow.Create(track: (any) -> ()): Components.Window
 		end
 		local coins = data.Coins or 0
 		local owned = data.OwnedRods or {}
-		local levels = data.RodLevels or {}
 		local equipped = Rods.get(data.EquippedRod or "") or Rods.get(Rods.DefaultId) :: Rods.Rod
-		local level = levels[equipped.Id] or 0
-		local nowPower = Rods.power(equipped.Id, level)
 		currentName.Text = T("Rods_Current", { T(equipped.NameKey) })
-		currentLevel.Text = T("Rods_Level", { level, Rods.MaxLevel })
-			.. "   •   "
-			.. T("Rods_Reach", { reachName(nowPower) })
-		if level >= Rods.MaxLevel then
-			currentPower.Text = T("Rods_Power", { nowPower })
-			upgradeButton.Text = T("Rods_Max")
-			Components.SetButtonColor(upgradeButton, Theme.Disabled)
-		else
-			currentPower.Text = T("Rods_PowerUp", { nowPower, Rods.power(equipped.Id, level + 1) })
-			local cost = Rods.upgradeCost(equipped.Id, level)
-			upgradeButton.Text = T("Rods_Upgrade", { Format.short(cost) })
-			Components.SetButtonColor(upgradeButton, if coins >= cost then Theme.Success else Theme.Disabled)
-		end
+		currentLevel.Text = T("Rods_Luck", { equipped.Luck })
+		currentPower.Text = T("Rods_TrainHint")
 
 		for _, rod in Rods.List do
 			local row = rows[rod.Id]
-			local rodLevel = levels[rod.Id] or 0
-			local power = Rods.power(rod.Id, rodLevel)
-			row.power.Text = T("Rods_Power", { power })
-				.. "   •   "
-				.. T("Rods_Reach", { reachName(power) })
+			row.power.Text = T("Rods_Luck", { rod.Luck })
 			if rod.Id == equipped.Id then
 				row.button.Text = T("Rods_Equipped")
 				Components.SetButtonColor(row.button, Theme.PanelLight)
@@ -189,7 +158,6 @@ function RodShopWindow.Create(track: (any) -> ()): Components.Window
 
 	track(DataController:OnChanged("Coins", refresh))
 	track(DataController:OnChanged("OwnedRods", refresh))
-	track(DataController:OnChanged("RodLevels", refresh))
 	track(DataController:OnChanged("EquippedRod", refresh))
 	window.OnOpen = refresh
 	refresh()

@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared.Util.Format)
 local Formulas = require(Shared.Formulas)
 local Localization = require(Shared.Localization)
+local Training = require(Shared.Training)
 local Upgrades = require(Shared.Upgrades)
 
 local Components = require(script.Parent.Components)
@@ -37,6 +38,8 @@ local function effectValue(upgradeId: string, level: number): string
 		local copy = { Upgrades = table.clone(data.Upgrades or {}) }
 		copy.Upgrades.TeamSlots = level
 		return tostring(Formulas.teamSlots(copy, passes()))
+	elseif upgradeId == "TrainBoost" then
+		return "x" .. tostring(Training.boost(level))
 	elseif upgradeId == "Backpack" then
 		local copy = { Upgrades = table.clone(data.Upgrades or {}) }
 		copy.Upgrades.Backpack = level
