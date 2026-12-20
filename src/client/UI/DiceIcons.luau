@@ -27,8 +27,10 @@ local PIPS: { [number]: { { number } } } = {
 	},
 }
 
+-- Cor das bolinhas de cada dado (Shared.Dice): branca no comum (preto), marrom no dourado, azul-escura no
+-- diamante e amarela no cósmico; sem ela os pontinhos sumiam no dado preto.
 local function pipColor(die: Dice.Die): Color3
-	return if die.Id == "cosmic" then Theme.Coins else Theme.Ink
+	return die.Pip
 end
 
 function DiceIcons.SetFace(dieFrame: Frame, value: number)
