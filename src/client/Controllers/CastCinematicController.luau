@@ -478,9 +478,21 @@ local function setFishingGrip(on: boolean, blend: number?)
 	end
 end
 
+-- Isca pendurada: pêndulo da fruta na linha e trecho fixo de linha da vara escondido enquanto isso
+local baitSwing: RBXScriptConnection? = nil
+local hiddenLineDrops: { BasePart } = {}
+
 local function clearBait()
+	if baitSwing then
+		baitSwing:Disconnect()
+		baitSwing = nil
+	end
+	for _, part in hiddenLineDrops do
+		part.LocalTransparencyModifier = 0
+	end
+	table.clear(hiddenLineDrops)
 	if hookedBait then
-		hookedBait:Destroy()
+		hookedBait:Destroy() -- o Beam e o Attachment da linha vão junto
 		hookedBait = nil
 	end
 	if handBait then
@@ -509,7 +521,13 @@ local function holdBaitInHand()
 	handBait = bait
 end
 
--- Fruta pendurada no anzol (aparece no marcador IscaNoAnzol e some ao soltar a linha).
+-- Fruta pendurada na linha da vara (aparece no marcador IscaNoAnzol e some ao soltar a linha).
+-- A fruta é um pêndulo amortecido preso na ponta da vara (gravidade para baixo no mundo): balança com o
+-- movimento da vara e fica pendurada reta quando o boneco espera na pose pronta.
+local LINE_LENGTH = 2.4
+local SWING_GRAVITY = Vector3.new(0, -60, 0)
+local SWING_DAMPING = 0.985
+
 local function hangBait()
 	clearBait()
 	local tip = rodTipAttachment()
@@ -518,17 +536,64 @@ local function hangBait()
 	end
 	local bait = Fruits.makePart(DataController:Get("SelectedFruit") or Fruits.DefaultId)
 	bait.Name = "HookedBait"
-	bait.Anchored = false
+	bait.Anchored = true
 	bait.CanCollide = false
 	bait.CanQuery = false
-	bait.Massless = true
-	bait.CFrame = tip.WorldCFrame * CFrame.new(0, -0.8, 0)
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = tip.Parent :: BasePart
-	weld.Part1 = bait
-	weld.Parent = bait
+	bait.CanTouch = false
+	bait.CFrame = CFrame.new(tip.WorldPosition + Vector3.new(0, -LINE_LENGTH, 0))
+	local top = Instance.new("Attachment")
+	top.Name = "LineTop"
+	top.Position = Vector3.new(0, bait.Size.Y * 0.5, 0)
+	top.Parent = bait
+	local line = Instance.new("Beam")
+	line.Name = "BaitLine"
+	line.Attachment0 = tip
+	line.Attachment1 = top
+	line.Width0 = 0.06
+	line.Width1 = 0.06
+	line.Color = ColorSequence.new(Color3.fromHex("#F5F5F5"))
+	line.FaceCamera = true
+	line.LightEmission = 0.4
+	line.Segments = 8
+	line.Parent = bait
 	bait.Parent = Workspace
 	hookedBait = bait
+
+	-- o trecho fixo de linha do modelo da vara duplicaria a linha nova
+	local tool = rodTool()
+	if tool then
+		for _, d in tool:GetDescendants() do
+			if d:IsA("BasePart") and d.Name == "LineDrop" then
+				d.LocalTransparencyModifier = 1
+				table.insert(hiddenLineDrops, d)
+			end
+		end
+	end
+
+	-- pêndulo (Verlet) com a linha de comprimento fixo
+	local pos = bait.Position
+	local prev = pos
+	baitSwing = RunService.RenderStepped:Connect(function(dt: number)
+		if not bait.Parent or not tip.Parent then
+			return
+		end
+		local step = math.min(dt, 1 / 30)
+		local anchor = tip.WorldPosition
+		local nextPos = pos + (pos - prev) * SWING_DAMPING + SWING_GRAVITY * step * step
+		local offset = nextPos - anchor
+		if offset.Magnitude > 0.001 then
+			nextPos = anchor + offset.Unit * LINE_LENGTH
+		end
+		prev, pos = pos, nextPos
+		-- o topo da fruta aponta para a ponta da vara
+		local up = (anchor - pos).Unit
+		local forward = Vector3.new(0, 0, -1)
+		if math.abs(up:Dot(forward)) > 0.95 then
+			forward = Vector3.new(1, 0, 0)
+		end
+		local right = forward:Cross(up).Unit
+		bait.CFrame = CFrame.fromMatrix(pos, right, up)
+	end)
 end
 
 function CastCinematicController:IsBusy(): boolean
