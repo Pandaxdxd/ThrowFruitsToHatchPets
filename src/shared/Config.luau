@@ -24,7 +24,7 @@ return {
 	-- Deixe "" até publicar a animação; no Studio o cliente usa um id temporário da KeyframeSequence.
 	-- Depois de publicar pelo Animation Editor, cole aqui o id ("rbxassetid://...").
 	FishingAnimationId = "",
-	HatchAnnounceDelay = 7, -- s: anúncio de Lendário/Mítico espera a revelação na tela do jogador
+	HatchAnnounceDelay = 7, -- s: anúncio de Lendário/Mítico para os outros jogadores espera um pouco (sem spoiler)
 
 	-- Ovos
 	MinContributionShare = 0.10, -- (ovo de evento) parte mínima para rolagens extras

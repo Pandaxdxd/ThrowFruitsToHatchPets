@@ -78,12 +78,19 @@ function HatchService:Give(
 	end
 
 	if rarity.Order >= 5 then
+		-- O anúncio vai só para os OUTROS jogadores: quem chocou já tem a revelação na tela, com o som
+		-- do Lendário na hora em que o ovo quebra (o anúncio chegava antes disso e estragava a surpresa)
 		task.delay(if defer then Config.HatchAnnounceDelay else 0, function()
-			Remotes.Events.ServerAnnounce:FireAllClients({
+			local announce = {
 				key = "Announce_Hatch",
 				args = { player.DisplayName, def.Name, { key = rarity.NameKey } },
 				rarity = rarity.Id,
-			})
+			}
+			for _, other in Players:GetPlayers() do
+				if other ~= player then
+					Remotes.Events.ServerAnnounce:FireClient(other, announce)
+				end
+			end
 		end)
 	end
 	HatchService.Hatched:Fire(player, def.Id)
