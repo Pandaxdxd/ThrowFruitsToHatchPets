@@ -218,6 +218,8 @@ local function createFish(pond: Instance, level: number)
 end
 
 -- Confere o lago do jogador: cria o peixe, troca de modelo quando o nível muda e some sem lago.
+local lastPondLevel: number? = nil
+
 local function scanPond()
 	local pond = myPond()
 	if not pond then
@@ -225,6 +227,10 @@ local function scanPond()
 		return
 	end
 	local level = tonumber(pond:GetAttribute("Level")) or 1
+	if lastPondLevel and level > lastPondLevel then
+		SoundController:Play("TrainUpgrade") -- o lago subiu de nível
+	end
+	lastPondLevel = level
 	local current = fish
 	if not current or current.pond ~= pond or current.level ~= level or not current.model.Parent then
 		createFish(pond, level)
@@ -237,7 +243,7 @@ local function pullFish()
 	if current and player:GetAttribute("Training") then
 		pullAt = fishTime
 		current.splash:Emit(14)
-		SoundController:Play("WaterSplash")
+		SoundController:Play("TrainPull")
 	end
 end
 
@@ -360,6 +366,9 @@ local function unlock(jump: boolean)
 	for _, connection in current.connections do
 		connection:Disconnect()
 	end
+	if jump then
+		SoundController:Play("TrainExit")
+	end
 	if current.track then
 		current.track:Stop(0.2)
 	end
@@ -469,6 +478,7 @@ local function lockCharacter()
 		end)
 	)
 	lock = current
+	SoundController:Play("TrainStart")
 end
 
 -- "+N" (com o braço em pixel art) subindo em cima da cabeça
@@ -504,6 +514,7 @@ local function popGain(amount: number)
 	stroke.Parent = label
 	label.Parent = gui
 	gui.Parent = player:FindFirstChildOfClass("PlayerGui")
+	SoundController:Play("TrainGain", 0.25)
 	local info = TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	TweenService:Create(gui, info, { StudsOffset = gui.StudsOffset + Vector3.new(0, 2.5, 0) }):Play()
 	TweenService:Create(label, info, { TextTransparency = 1 }):Play()

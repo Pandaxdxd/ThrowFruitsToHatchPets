@@ -76,5 +76,11 @@ return {
 		DiceConverge = "rbxassetid://83339996560543",
 		WaterSplash = "rbxassetid://92731431144653",
 		EggSuspense = "rbxassetid://110789497675999",
+		-- treino no lago (frontend, "Ilha Acústica")
+		TrainStart = "rbxassetid://129658712033349",
+		TrainPull = "rbxassetid://89498434483967",
+		TrainGain = "rbxassetid://119291535652369",
+		TrainUpgrade = "rbxassetid://100660378973827",
+		TrainExit = "rbxassetid://99283849738770",
 	},
 }

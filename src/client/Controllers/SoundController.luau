@@ -69,7 +69,8 @@ local function poolFor(name: string): { AudioPlayer }?
 	return pool
 end
 
-function SoundController:Play(name: string)
+-- Toca um efeito. volume (0..1) é opcional; sem ele usa o volume padrão dos efeitos.
+function SoundController:Play(name: string, volume: number?)
 	local settings = DataController:Get("Settings")
 	if settings and settings.SFX == false then
 		return
@@ -97,8 +98,33 @@ function SoundController:Play(name: string)
 	end
 	if player then
 		player:Stop()
+		player.Volume = volume or SFX_VOLUME
 		player.TimePosition = 0
 		player:Play()
+	end
+end
+
+-- Sons em loop (ambiente): um por nome; respeita a opção de efeitos e para com StopLoop.
+local loops: { [string]: AudioPlayer } = {}
+
+function SoundController:StartLoop(name: string, volume: number?)
+	local settings = DataController:Get("Settings")
+	if loops[name] or (settings and settings.SFX == false) then
+		return
+	end
+	local asset = assetFor(name)
+	local player = asset and makePlayer(asset, true, volume or SFX_VOLUME)
+	if player then
+		loops[name] = player
+		player:Play()
+	end
+end
+
+function SoundController:StopLoop(name: string)
+	local player = loops[name]
+	if player then
+		loops[name] = nil
+		player:Destroy()
 	end
 end
 

@@ -202,6 +202,53 @@ local function track(instance: Instance)
 	table.insert(worldStuff, instance)
 end
 
+-- Portais das áreas (arcos com placa no canal): somem só na tela do jogador enquanto a câmera segue a
+-- isca pelo mar (atrapalhavam a vista) e voltam quando a câmera retorna para a doca.
+local gateParts: { BasePart } = {}
+local gateGuis: { SurfaceGui } = {}
+local gateFade: NumberValue? = nil
+
+local function collectGates()
+	table.clear(gateParts)
+	table.clear(gateGuis)
+	local map = Workspace:FindFirstChild("Map")
+	local sea = map and map:FindFirstChild("Sea")
+	if not sea then
+		return
+	end
+	for _, item in sea:GetChildren() do
+		if item.Name == "ZoneGate" or string.sub(item.Name, 1, 5) == "Gate_" then
+			for _, d in item:GetDescendants() do
+				if d:IsA("BasePart") then
+					table.insert(gateParts, d)
+				elseif d:IsA("SurfaceGui") then
+					table.insert(gateGuis, d)
+				end
+			end
+		end
+	end
+end
+
+local function setGatesHidden(hidden: boolean)
+	if #gateParts == 0 then
+		collectGates()
+	end
+	if not gateFade then
+		local value = Instance.new("NumberValue")
+		value.Changed:Connect(function(alpha: number)
+			for _, part in gateParts do
+				part.LocalTransparencyModifier = alpha
+			end
+			for _, gui in gateGuis do
+				gui.Enabled = alpha < 0.5
+			end
+		end)
+		gateFade = value
+	end
+	TweenService:Create(gateFade :: NumberValue, TweenInfo.new(0.25), { Value = if hidden then 1 else 0 })
+		:Play()
+end
+
 local function cleanupWorld()
 	for _, instance in worldStuff do
 		instance:Destroy()
@@ -683,6 +730,7 @@ local function finishCast(myId: number, onDone: () -> ())
 	clearBait()
 	setFishingGrip(false)
 	restoreCamera()
+	setGatesHidden(false) -- câmera de volta na doca: portais voltam
 	letterbox(false, 0.01)
 	hideHud(false)
 	controls(true)
@@ -767,6 +815,7 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 		end
 		clearBait()
 		-- 2) Clarão + câmera lenta na fruta + dados
+		setGatesHidden(true) -- portais somem enquanto a câmera acompanha a isca pelo mar
 		-- A fruta começa no ar, logo à frente da ponta da doca (longe dos postes e do chão da doca)
 		local start = Vector3.new(origin.X, Zones.WaterLevel + 6, Zones.DockTipZ) + direction * 4
 		local fruit = Fruits.makePart(fruitId)
@@ -1047,6 +1096,7 @@ function CastCinematicController:Cancel()
 	oddsLabel.Visible = false
 	continueLabel.Visible = false
 	actionLines.Visible = false
+	setGatesHidden(false)
 	letterbox(false, 0.01)
 	hideHud(false)
 	restoreCamera()
