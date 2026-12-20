@@ -467,6 +467,56 @@ local function buildMenu(root: ScreenGui)
 	container.BackgroundTransparency = 1
 	container.Parent = wrapper
 
+	-- Setinha na lateral: esconde o menu deslizando para a esquerda (fica só a seta na borda) e traz de volta
+	local shownPosition = wrapper.Position
+	local collapsed = false
+	local toggle = Instance.new("TextButton")
+	toggle.Name = "MenuToggle"
+	toggle.Text = ""
+	toggle.AutoButtonColor = false
+	toggle.AnchorPoint = Vector2.new(0, 0.5)
+	toggle.Position = UDim2.new(1, 6, 0.53, 0)
+	toggle.Size = UDim2.fromScale(0.19, 0.14)
+	toggle.BackgroundColor3 = Theme.Panel
+	toggle.BorderSizePixel = 0
+	toggle.ZIndex = 4
+	toggle.Parent = wrapper
+	Theme.corner(toggle, 0.3)
+	Theme.stroke(toggle, 2.5)
+	-- seta em pixel art (5 quadradinhos em forma de "<"), espelhada quando o menu está escondido
+	local pixels: { Frame } = {}
+	local CHEVRON = { { 2, 0 }, { 1, 1 }, { 0, 2 }, { 1, 3 }, { 2, 4 } }
+	for _ in CHEVRON do
+		local px = Instance.new("Frame")
+		px.BorderSizePixel = 0
+		px.BackgroundColor3 = Theme.Text
+		px.Size = UDim2.fromScale(0.16, 0.13)
+		px.ZIndex = 5
+		px.Parent = toggle
+		table.insert(pixels, px)
+	end
+	local function drawChevron(pointLeft: boolean)
+		for i, cell in CHEVRON do
+			local col = if pointLeft then cell[1] else 2 - cell[1]
+			pixels[i].Position = UDim2.fromScale(0.26 + col * 0.16, 0.175 + cell[2] * 0.13)
+		end
+	end
+	drawChevron(true)
+	toggle.Activated:Connect(function()
+		collapsed = not collapsed
+		Theme.press(toggle)
+		drawChevron(not collapsed)
+		-- escondido: o menu sai inteiro pela esquerda e só a setinha fica visível na borda da tela
+		local target = if collapsed
+			then UDim2.new(0, -wrapper.AbsoluteSize.X - 8, shownPosition.Y.Scale, shownPosition.Y.Offset)
+			else shownPosition
+		TweenService:Create(
+			wrapper,
+			TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			{ Position = target }
+		):Play()
+	end)
+
 	local grid = Instance.new("UIGridLayout")
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.FillDirection = Enum.FillDirection.Horizontal
