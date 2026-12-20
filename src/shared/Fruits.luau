@@ -138,9 +138,83 @@ function Fruits.get(id: string): Fruit?
 	return ById[id]
 end
 
--- Cria a parte visual de uma fruta (usada no projétil e na UI 3D).
-function Fruits.makePart(id: string): Part
-	local fruit = ById[id] or ById.apple
+local function addParticles(part: BasePart, fruit: Fruit)
+	if not fruit.Particles then
+		return
+	end
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Color = ColorSequence.new(fruit.Color, Color3.new(1, 1, 1))
+	emitter.LightEmission = 1
+	emitter.Size = NumberSequence.new(0.3, 0)
+	emitter.Lifetime = NumberRange.new(0.3, 0.6)
+	emitter.Rate = 25
+	emitter.Speed = NumberRange.new(1, 2)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Parent = part
+end
+
+-- Modelo voxel do frontend (Shared.Models.Fruits.<id>), ou nil se o módulo não existir / falhar.
+-- Devolve o corpo (PrimaryPart) ancorado com as outras peças soldadas e guardadas DENTRO dele: quem usa
+-- a fruta move só uma peça (CFrame ou BulkMoveTo) e o resto acompanha pela solda.
+local function buildVoxel(fruit: Fruit): Part?
+	local models = script.Parent:FindFirstChild("Models")
+	local folder = models and models:FindFirstChild("Fruits")
+	local module = folder and folder:FindFirstChild(fruit.Id)
+	if not module or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, model = pcall(function()
+		return (require(module) :: any).build({ Scale = fruit.Size })
+	end)
+	if not ok or typeof(model) ~= "Instance" or not model:IsA("Model") then
+		return nil
+	end
+	local body = model.PrimaryPart
+	if not body or not body:IsA("Part") then
+		model:Destroy()
+		return nil
+	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.CastShadow = false
+			d.Anchored = false
+			d.Massless = true
+		end
+	end
+	-- WeldConstraint só segura as peças quando já está no Workspace: quem cria a fruta define o CFrame
+	-- antes de pôr no mundo e as peças ficariam para trás. Weld com C0 fixo leva cada peça ao lugar certo.
+	for _, d in model:GetDescendants() do
+		if d:IsA("WeldConstraint") then
+			d:Destroy()
+		end
+	end
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d ~= body then
+			local weld = Instance.new("Weld")
+			weld.Part0 = body
+			weld.Part1 = d
+			weld.C0 = body.CFrame:ToObjectSpace(d.CFrame)
+			weld.Parent = d
+		end
+	end
+	for _, child in model:GetChildren() do
+		if child ~= body then
+			child.Parent = body
+		end
+	end
+	body.Name = "Fruit_" .. fruit.Id
+	body.Anchored = true
+	body.Massless = false
+	body.Parent = nil
+	model:Destroy()
+	return body
+end
+
+-- Esfera antiga, usada como reserva se a fruta não tiver modelo voxel.
+local function buildLegacy(fruit: Fruit): Part
 	local part = Instance.new("Part")
 	part.Name = "Fruit_" .. fruit.Id
 	part.Shape = Enum.PartType.Ball
@@ -153,7 +227,6 @@ function Fruits.makePart(id: string): Part
 	part.CanTouch = false
 	part.CastShadow = false
 
-	-- Cabinho verde para parecer fruta
 	local stem = Instance.new("Part")
 	stem.Name = "Stem"
 	stem.Size = Vector3.new(0.12, 0.35, 0.12) * fruit.Size
@@ -170,19 +243,26 @@ function Fruits.makePart(id: string): Part
 	weld.Part0 = part
 	weld.Part1 = stem
 	weld.Parent = stem
-
-	if fruit.Particles then
-		local emitter = Instance.new("ParticleEmitter")
-		emitter.Color = ColorSequence.new(fruit.Color, Color3.new(1, 1, 1))
-		emitter.LightEmission = 1
-		emitter.Size = NumberSequence.new(0.3, 0)
-		emitter.Lifetime = NumberRange.new(0.3, 0.6)
-		emitter.Rate = 25
-		emitter.Speed = NumberRange.new(1, 2)
-		emitter.SpreadAngle = Vector2.new(180, 180)
-		emitter.Parent = part
-	end
 	return part
+end
+
+-- Cria a fruta (projétil e isca no anzol): uma Part ancorada (o corpo) com as demais peças soldadas
+-- dentro dela. Para esconder a fruta inteira use Fruits.setTransparency.
+function Fruits.makePart(id: string): Part
+	local fruit = ById[id] or ById.apple
+	local part = buildVoxel(fruit) or buildLegacy(fruit)
+	addParticles(part, fruit)
+	return part
+end
+
+-- Transparência da fruta inteira (corpo + peças soldadas).
+function Fruits.setTransparency(part: BasePart, transparency: number)
+	part.Transparency = transparency
+	for _, d in part:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Transparency = transparency
+		end
+	end
 end
 
 return Fruits

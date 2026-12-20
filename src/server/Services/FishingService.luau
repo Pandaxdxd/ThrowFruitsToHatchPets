@@ -225,9 +225,7 @@ local function weldAll(tool: Tool, handle: BasePart)
 	end
 end
 
--- Vara em blocos (estilo voxel): cabo com faixas, molinete com manivela, vara em 3 gomos que afinam,
--- passadores e uma joia na ponta (brilha nas varas neon). O cabo é o Handle; a vara sobe no eixo Y dele.
-local function buildRodTool(rod: Rods.Rod): Tool
+local function newRodTool(rod: Rods.Rod): Tool
 	local tool = Instance.new("Tool")
 	tool.Name = ROD_TOOL
 	tool.ToolTip = rod.Id
@@ -236,6 +234,56 @@ local function buildRodTool(rod: Rods.Rod): Tool
 	tool:SetAttribute("RodId", rod.Id)
 	-- Segura pelo cabo com a vara apontando para frente e para cima
 	tool.Grip = CFrame.new(0, -0.3, 0) * CFrame.Angles(math.rad(55), 0, 0)
+	return tool
+end
+
+-- Vara voxel do frontend (Shared.Models.Rods.<id>): Handle = cabo (PrimaryPart), "Pole" com o
+-- Attachment "RodTip", tudo já soldado ao Handle. nil se o módulo não existir ou vier incompleto.
+local function buildVoxelRodTool(rod: Rods.Rod): Tool?
+	local models = Shared:FindFirstChild("Models")
+	local folder = models and models:FindFirstChild("Rods")
+	local module = folder and folder:FindFirstChild(rod.Id)
+	if not module or not module:IsA("ModuleScript") then
+		return nil
+	end
+	-- Sem o trecho de linha pendurado na ponta: a linha do jogo é um Beam da RodTip até a isca
+	local ok, model = pcall(function()
+		return (require(module) :: any).build({ IncludeDropLine = false })
+	end)
+	if not ok or typeof(model) ~= "Instance" or not model:IsA("Model") then
+		warn("[FishingService] modelo da vara falhou:", rod.Id, model)
+		return nil
+	end
+	local handle = model:FindFirstChild("Handle")
+	local pole = model:FindFirstChild("Pole", true)
+	if not handle or not handle:IsA("BasePart") or not pole or not pole:FindFirstChild("RodTip") then
+		warn("[FishingService] modelo da vara sem Handle/Pole/RodTip:", rod.Id)
+		model:Destroy()
+		return nil
+	end
+	local tool = newRodTool(rod)
+	model:PivotTo(CFrame.new())
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = false
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.Massless = true
+			d.CastShadow = false
+		end
+	end
+	for _, child in model:GetChildren() do
+		child.Parent = tool
+	end
+	model:Destroy()
+	return tool
+end
+
+-- Vara antiga em blocos (reserva se o modelo voxel não existir): cabo com faixas, molinete com manivela,
+-- vara em 3 gomos que afinam, passadores e uma joia na ponta. O cabo é o Handle; a vara sobe no eixo Y.
+local function buildLegacyRodTool(rod: Rods.Rod): Tool
+	local tool = newRodTool(rod)
 
 	local poleLength = 5 + math.min(rod.Order, 12) * 0.35
 	local axis = CFrame.new()
@@ -314,6 +362,10 @@ local function buildRodTool(rod: Rods.Rod): Tool
 	end
 	weldAll(tool, grip)
 	return tool
+end
+
+local function buildRodTool(rod: Rods.Rod): Tool
+	return buildVoxelRodTool(rod) or buildLegacyRodTool(rod)
 end
 
 -- Luneta de latão em blocos: tubo em 3 partes que afinam, anéis escuros e lente azulada na frente.

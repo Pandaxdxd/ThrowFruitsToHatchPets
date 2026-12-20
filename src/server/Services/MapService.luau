@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Fruits = require(Shared.Fruits)
+local Rods = require(Shared.Rods)
 local Zones = require(Shared.Zones)
 
 local MapService = {}
@@ -39,6 +41,32 @@ type PartProps = {
 	Parent: Instance,
 	ClassName: string?,
 }
+
+-- Vara voxel ancorada para expor na loja (Shared.Models.Rods.<id>), ou nil se não houver modelo.
+local function buildRodDisplay(id: string): Model?
+	local models = Shared:FindFirstChild("Models")
+	local folder = models and models:FindFirstChild("Rods")
+	local module = folder and folder:FindFirstChild(id)
+	if not module or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, model = pcall(function()
+		return (require(module) :: any).build({ IncludeDropLine = false })
+	end)
+	if not ok or typeof(model) ~= "Instance" or not model:IsA("Model") then
+		return nil
+	end
+	model.Name = "DisplayRod"
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+		end
+	end
+	return model
+end
 
 local function make(props: PartProps): BasePart
 	local part = Instance.new(props.ClassName or "Part") :: BasePart
@@ -2844,30 +2872,33 @@ local function buildPlaza(map: Instance)
 		"🎣",
 		"RodStandPrompt"
 	)
-	-- Varas expostas na loja
+	-- Varas expostas na loja (modelos voxel das 6 primeiras varas; cilindro colorido de reserva)
 	local rodColors = { "#D7B98E", "#4FC3F7", "#37474F", "#FFC107", "#E040FB", "#FFF8E1" }
 	for i, hex in rodColors do
-		make({
-			Name = "DisplayRod",
-			Size = Vector3.new(0.25, 7, 0.25),
-			CFrame = CFrame.new(38.5, GROUND_Y + 4.5, 14 - 6 + i * 1.7) * CFrame.Angles(0, 0, math.rad(12)),
-			Color = Color3.fromHex(hex),
-			Material = if i >= 5 then Enum.Material.Neon else Enum.Material.SmoothPlastic,
-			CanCollide = false,
-			Parent = plaza,
-		})
+		local z = 14 - 6 + i * 1.7
+		local rod = Rods.List[i]
+		local display = rod and buildRodDisplay(rod.Id)
+		if display then
+			display:PivotTo(CFrame.new(38.5, GROUND_Y + 1.2, z) * CFrame.Angles(0, 0, math.rad(12)))
+			display.Parent = plaza
+		else
+			make({
+				Name = "DisplayRod",
+				Size = Vector3.new(0.25, 7, 0.25),
+				CFrame = CFrame.new(38.5, GROUND_Y + 4.5, z) * CFrame.Angles(0, 0, math.rad(12)),
+				Color = Color3.fromHex(hex),
+				Material = if i >= 5 then Enum.Material.Neon else Enum.Material.SmoothPlastic,
+				CanCollide = false,
+				Parent = plaza,
+			})
+		end
 	end
-	local fruitColors = { "#E53935", "#FDD835", "#7B1FA2", "#43A047", "#EC407A", "#FFC107" }
-	for i, hex in fruitColors do
-		make({
-			Name = "DisplayFruit",
-			Shape = Enum.PartType.Ball,
-			Size = Vector3.one * 1.2,
-			CFrame = CFrame.new(-36, GROUND_Y + 4, 14 - 5.6 + i * 1.6),
-			Color = Color3.fromHex(hex),
-			CanCollide = false,
-			Parent = plaza,
-		})
+	-- Frutas expostas na barraca de iscas (as 6 primeiras, com o mesmo modelo do anzol)
+	for i = 1, math.min(6, #Fruits.List) do
+		local fruit = Fruits.makePart(Fruits.List[i].Id)
+		fruit.Name = "DisplayFruit"
+		fruit.CFrame = CFrame.new(-36, GROUND_Y + 4, 14 - 5.6 + i * 1.6)
+		fruit.Parent = plaza
 	end
 
 	-- Placar global de frente para a praça

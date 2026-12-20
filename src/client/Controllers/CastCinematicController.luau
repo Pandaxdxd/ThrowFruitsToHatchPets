@@ -50,6 +50,7 @@ local ENTRY_SPEED = 1
 local CAST_SPEED = 1
 local READY_TIME = ArremessoPesca.ReadyTime
 local BAIT_TIME = ArremessoPesca.Markers.IscaNoAnzol
+local PICK_BAIT_TIME = ArremessoPesca.Markers.PegarIsca
 local RELEASE_TIME = ArremessoPesca.Markers.SoltarLinha
 -- Na animação de pesca a mão gira diferente do andar: a vara precisa de outra pegada para apontar para cima
 local FISH_GRIP = CFrame.new(0, -0.3, 0) * CFrame.Angles(math.rad(-40), 0, 0)
@@ -83,6 +84,7 @@ local fade: Frame
 
 local fishTrack: AnimationTrack? = nil
 local hookedBait: BasePart? = nil
+local handBait: BasePart? = nil -- fruta na mão esquerda entre PegarIsca e IscaNoAnzol
 local studioAnimationId: string? = nil
 local savedGrip: CFrame? = nil
 local busy = false
@@ -434,6 +436,30 @@ local function clearBait()
 		hookedBait:Destroy()
 		hookedBait = nil
 	end
+	if handBait then
+		handBait:Destroy()
+		handBait = nil
+	end
+end
+
+-- Fruta na mão esquerda: aparece no marcador PegarIsca e vai para o anzol no IscaNoAnzol.
+local function holdBaitInHand()
+	local char = player.Character
+	local hand = char and char:FindFirstChild("LeftHand")
+	if not hand or not hand:IsA("BasePart") then
+		return
+	end
+	local bait = Fruits.makePart(DataController:Get("SelectedFruit") or Fruits.DefaultId)
+	bait.Name = "HandBait"
+	bait.Anchored = false
+	bait.Massless = true
+	bait.CFrame = hand.CFrame * CFrame.new(0, -0.45, 0)
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = hand
+	weld.Part1 = bait
+	weld.Parent = bait
+	bait.Parent = Workspace
+	handBait = bait
 end
 
 -- Fruta pendurada no anzol (aparece no marcador IscaNoAnzol e some ao soltar a linha).
@@ -449,17 +475,12 @@ local function hangBait()
 	bait.CanCollide = false
 	bait.CanQuery = false
 	bait.Massless = true
-	local full = bait.Size
-	bait.Size = full * 0.1
 	bait.CFrame = tip.WorldCFrame * CFrame.new(0, -0.8, 0)
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0 = tip.Parent :: BasePart
 	weld.Part1 = bait
 	weld.Parent = bait
 	bait.Parent = Workspace
-	TweenService
-		:Create(bait, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = full })
-		:Play()
 	hookedBait = bait
 end
 
@@ -521,6 +542,7 @@ function CastCinematicController:Entry(onDone: () -> ())
 		startVfx()
 		local fired: { [string]: boolean } = {}
 		local baited = false
+		local picked = false
 		while fish.IsPlaying and fish.TimePosition < READY_TIME do
 			if runId ~= myId then
 				return
@@ -528,6 +550,10 @@ function CastCinematicController:Entry(onDone: () -> ())
 			triggerMarkers(fish.TimePosition, ENTRY_MARKERS, fired)
 			local blend = (fish.TimePosition - GRIP_BLEND_START) / (GRIP_BLEND_END - GRIP_BLEND_START)
 			setFishingGrip(true, blend)
+			if not picked and fish.TimePosition >= PICK_BAIT_TIME then
+				picked = true
+				holdBaitInHand()
+			end
 			if not baited and fish.TimePosition >= BAIT_TIME then
 				baited = true
 				hangBait()
@@ -821,7 +847,7 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 				zoneBadge.TextColor3 = here.ThemeColor
 			end,
 			OnSplash = function(position: Vector3)
-				fruit.Transparency = 1
+				Fruits.setTransparency(fruit, 1)
 				splash(position, Color3.fromRGB(220, 245, 255), 22)
 				SoundController:Play("WaterSplash")
 				zoneBadge.Visible = false
