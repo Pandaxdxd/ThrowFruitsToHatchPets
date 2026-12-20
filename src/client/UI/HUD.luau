@@ -441,7 +441,7 @@ local function buildMenu(root: ScreenGui)
 	local wrapper = Instance.new("Frame")
 	wrapper.Name = "MenuWrapper"
 	wrapper.Position = UDim2.fromScale(0.012, 0.215)
-	wrapper.Size = UDim2.fromScale(0.32, 0.36)
+	wrapper.Size = UDim2.fromScale(0.22, 0.48) -- 2 colunas x 4 linhas
 	wrapper.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	wrapper.BackgroundTransparency = 1
 	wrapper.Parent = root
@@ -451,7 +451,7 @@ local function buildMenu(root: ScreenGui)
 		Text = T("HUD_MenuDock"),
 		Font = Theme.TitleFont,
 		Color = Theme.Text,
-		Size = UDim2.fromScale(1, 0.078),
+		Size = UDim2.fromScale(1, 0.06),
 		Position = UDim2.fromScale(0.01, 0),
 		XAlign = Enum.TextXAlignment.Left,
 		MaxSize = 14,
@@ -462,30 +462,31 @@ local function buildMenu(root: ScreenGui)
 
 	local container = Instance.new("Frame")
 	container.Name = "Menu"
-	container.Position = UDim2.fromScale(0, 0.095)
-	container.Size = UDim2.fromScale(1, 0.905)
+	container.Position = UDim2.fromScale(0, 0.07)
+	container.Size = UDim2.fromScale(1, 0.93)
 	container.BackgroundTransparency = 1
 	container.Parent = wrapper
 
 	local grid = Instance.new("UIGridLayout")
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.FillDirection = Enum.FillDirection.Horizontal
-	grid.FillDirectionMaxCells = 3
-	grid.CellSize = UDim2.fromScale(0.305, 0.305)
-	grid.CellPadding = UDim2.fromScale(0.04, 0.04)
+	grid.FillDirectionMaxCells = 2
+	grid.CellSize = UDim2.fromScale(0.47, 0.235)
+	grid.CellPadding = UDim2.fromScale(0.06, 0.02)
 	grid.VerticalAlignment = Enum.VerticalAlignment.Top
 	grid.Parent = container
 
+	-- 2 colunas: Varas/Iscas, Upgrades/Índice, Inventário/Rebirth e embaixo Loja/Config
+	-- (o Admin fica num botão pequeno no canto superior esquerdo, ao lado dos botões do Roblox)
 	local entries = {
 		{ id = "Rods", icon = "rod", key = "HUD_Rods", color = Color3.fromHex("#F5C77E") },
 		{ id = "Shop", icon = "apple", key = "HUD_Baits", color = Color3.fromHex("#F28E82") },
-		{ id = "Inventory", icon = "bag", key = "HUD_Inventory", color = Color3.fromHex("#8EE3DA") },
 		{ id = "Upgrades", icon = "up", key = "HUD_Upgrades", color = Color3.fromHex("#A6E896") },
 		{ id = "Index", icon = "book", key = "HUD_Index", color = Color3.fromHex("#C4A5F2") },
+		{ id = "Inventory", icon = "bag", key = "HUD_Inventory", color = Color3.fromHex("#8EE3DA") },
 		{ id = "Rebirth", icon = "rebirth", key = "HUD_Rebirth", color = Color3.fromHex("#8EDDF7") },
 		{ id = "Store", icon = "store", key = "HUD_Store", color = Color3.fromHex("#F9CF5D") },
 		{ id = "Settings", icon = "gear", key = "HUD_Settings", color = Color3.fromHex("#B4C8D0") },
-		{ id = "Admin", icon = "admin", key = "HUD_Admin", color = Color3.fromHex("#D1B6F5") },
 	}
 	for order, entry in entries do
 		local button = Components.IconButton(entry.icon, T(entry.key), entry.color, function()
@@ -497,14 +498,46 @@ local function buildMenu(root: ScreenGui)
 		button.Name = entry.id
 		button.LayoutOrder = order
 		button.Parent = container
-		if entry.id == "Admin" then
-			local function refresh()
-				button.Visible = player:GetAttribute("IsAdmin") == true
-			end
-			track(player:GetAttributeChangedSignal("IsAdmin"):Connect(refresh))
-			refresh()
+	end
+
+	-- Admin: botão pequeno no canto superior esquerdo, na faixa dos botões do Roblox (só para admins)
+	local admin = Components.IconButton("admin", "", Color3.fromHex("#D1B6F5"), function()
+		local window = windows.Admin
+		if window then
+			window:Toggle()
+		end
+	end)
+	admin.Name = "AdminCorner"
+	-- camada própria que ignora a faixa do Roblox, para o botão ficar ao lado dos botões dele
+	local corner = Instance.new("ScreenGui")
+	corner.Name = "AdminCornerGui"
+	corner.ResetOnSpawn = false
+	corner.IgnoreGuiInset = true
+	corner.DisplayOrder = 10
+	corner.Parent = root.Parent
+	track({
+		Disconnect = function()
+			corner:Destroy()
+		end,
+	})
+	admin.Position = UDim2.fromOffset(216, 10)
+	admin.Size = UDim2.fromOffset(44, 44)
+	admin.Parent = corner
+	local caption = admin:FindFirstChild("Caption")
+	if caption then
+		caption:Destroy()
+	end
+	for _, child in admin:GetChildren() do
+		if child:IsA("Frame") and string.find(child.Name, "PixelIcon_") then
+			child.Position = UDim2.fromScale(0.5, 0.18) -- sem legenda: ícone maior e centralizado
+			child.Size = UDim2.fromScale(0.64, 0.64)
 		end
 	end
+	local function refresh()
+		admin.Visible = player:GetAttribute("IsAdmin") == true
+	end
+	track(player:GetAttributeChangedSignal("IsAdmin"):Connect(refresh))
+	refresh()
 end
 
 -- Botão de arremesso mobile no estilo Figma dourado
