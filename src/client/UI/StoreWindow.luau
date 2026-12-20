@@ -1,6 +1,7 @@
 --!strict
--- Loja Robux no estilo Dark Pixel-Voxel: Game Passes e Developer Products com ícones pixel-art,
--- cabeçalhos em barra escura e suporte a simulação de compra no Studio (ID 0).
+-- Loja Robux no estilo do Figma ("Componentes da Doca"):
+-- cabeçalho creme com badge dourado, seções em barra oceânica, cartões pergaminho creme
+-- com ícones pixel art em nichos pastéis e botões táteis.
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -31,15 +32,15 @@ local ITEM_ICONS: { [string]: string } = {
 }
 
 local ITEM_ACCENTS: { [string]: Color3 } = {
-	DoubleLuck = Color3.fromHex("#2FA84F"),
-	DoubleCoins = Color3.fromHex("#FFD54F"),
-	AutoThrow = Color3.fromHex("#38BDF8"),
-	ExtraSlots = Color3.fromHex("#8B5CF6"),
-	BigBackpack = Color3.fromHex("#F59E0B"),
-	CoinsSmall = Color3.fromHex("#FBBF24"),
-	CoinsBig = Color3.fromHex("#38BDF8"),
-	GoldenApples10 = Color3.fromHex("#FFD54F"),
-	CosmicFruits5 = Color3.fromHex("#A855F7"),
+	DoubleLuck = Theme.Lime,
+	DoubleCoins = Theme.Coins,
+	AutoThrow = Theme.Secondary,
+	ExtraSlots = Theme.Lavender,
+	BigBackpack = Theme.Accent,
+	CoinsSmall = Theme.Coins,
+	CoinsBig = Theme.Sky,
+	GoldenApples10 = Theme.Coins,
+	CosmicFruits5 = Theme.Lavender,
 }
 
 local priceCache: { [string]: number } = {}
@@ -64,7 +65,7 @@ end
 
 function StoreWindow.Create(track: (any) -> ()): Components.Window
 	local T = Localization.T
-	local window = Components.Window(T("Store_Title"), Color3.fromHex("#2FA84F"), "store")
+	local window = Components.Window(T("Store_Title"), Theme.Coins, "store", T("Store_Eyebrow"))
 	local scroll = Components.Scroll(window.Content)
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -82,29 +83,24 @@ function StoreWindow.Create(track: (any) -> ()): Components.Window
 		bar.BorderSizePixel = 0
 		bar.Size = UDim2.new(1, -12, 0, 0)
 		bar.Parent = scroll
-		Theme.pixelCorner(bar, 2)
-		Theme.stroke(bar, 2, color)
+		Theme.corner(bar, nil, 8)
+		Theme.stroke(bar, 2, Theme.Stroke)
 
 		local aspect = Instance.new("UIAspectRatioConstraint")
-		aspect.AspectRatio = 14
+		aspect.AspectRatio = 15
 		aspect.AspectType = Enum.AspectType.ScaleWithParentSize
 		aspect.DominantAxis = Enum.DominantAxis.Width
 		aspect.Parent = bar
 
-		local stripe = Instance.new("Frame")
-		stripe.BorderSizePixel = 0
-		stripe.Size = UDim2.new(0, 5, 1, 0)
-		stripe.BackgroundColor3 = color
-		stripe.Parent = bar
-
 		Components.Label({
-			Text = text,
+			Text = string.upper(text),
 			Font = Theme.TitleFont,
 			Color = color,
-			Size = UDim2.fromScale(0.92, 0.8),
-			Position = UDim2.fromScale(0.03, 0.1),
+			Size = UDim2.fromScale(0.94, 0.78),
+			Position = UDim2.fromScale(0.03, 0.11),
 			XAlign = Enum.TextXAlignment.Left,
-			MaxSize = 24,
+			MaxSize = 18,
+			Stroke = false,
 			Parent = bar,
 		})
 	end
@@ -125,7 +121,7 @@ function StoreWindow.Create(track: (any) -> ()): Components.Window
 		end
 		order += 1
 		local accent = ITEM_ACCENTS[id] or Theme.Success
-		local row = Components.Card(Theme.Panel, accent)
+		local row = Components.Card(Theme.Cream)
 		row.Name = "StoreItem_" .. id
 		row.LayoutOrder = order
 		row.Size = UDim2.new(1, -12, 0, 0)
@@ -139,7 +135,7 @@ function StoreWindow.Create(track: (any) -> ()): Components.Window
 
 		local iconBox = Instance.new("Frame")
 		iconBox.Name = "IconBox"
-		iconBox.BackgroundColor3 = Theme.PanelDeep
+		iconBox.BackgroundColor3 = accent
 		iconBox.BorderSizePixel = 0
 		iconBox.AnchorPoint = Vector2.new(0, 0.5)
 		iconBox.Position = UDim2.fromScale(0.025, 0.5)
@@ -147,22 +143,23 @@ function StoreWindow.Create(track: (any) -> ()): Components.Window
 		iconBox.SizeConstraint = Enum.SizeConstraint.RelativeYY
 		iconBox.ZIndex = 3
 		iconBox.Parent = row
-		Theme.pixelCorner(iconBox, 2)
-		Theme.stroke(iconBox, 2, accent)
+		Theme.corner(iconBox, nil, 10)
+		Theme.stroke(iconBox, 2, Theme.Stroke)
 
 		local pixelArt = ITEM_ICONS[id] and PixelIcons.Create(ITEM_ICONS[id]) or nil
 		if pixelArt then
 			pixelArt.AnchorPoint = Vector2.new(0.5, 0.5)
 			pixelArt.Position = UDim2.fromScale(0.5, 0.5)
-			pixelArt.Size = UDim2.fromScale(0.74, 0.74)
+			pixelArt.Size = UDim2.fromScale(0.72, 0.72)
 			pixelArt.ZIndex = 4
 			pixelArt.Parent = iconBox
 		else
 			local fallback = Components.Label({
 				Text = emoji,
+				Color = Theme.Ink,
 				Size = UDim2.fromScale(0.85, 0.85),
 				Position = UDim2.fromScale(0.075, 0.075),
-				MaxSize = 42,
+				MaxSize = 40,
 				Stroke = false,
 				Parent = iconBox,
 			})
@@ -172,26 +169,29 @@ function StoreWindow.Create(track: (any) -> ()): Components.Window
 		local titleLbl = Components.Label({
 			Text = T(nameKey),
 			Font = Theme.TitleFont,
+			Color = Theme.Ink,
 			Size = UDim2.fromScale(0.52, 0.42),
 			Position = UDim2.fromScale(0.15, 0.1),
 			XAlign = Enum.TextXAlignment.Left,
-			MaxSize = 24,
+			MaxSize = 23,
+			Stroke = false,
 			Parent = row,
 		})
 		titleLbl.ZIndex = 3
 
 		local descLbl = Components.Label({
 			Text = T(descKey),
-			Color = Theme.SubText,
+			Color = Theme.InkMuted,
 			Size = UDim2.fromScale(0.52, 0.34),
 			Position = UDim2.fromScale(0.15, 0.54),
 			XAlign = Enum.TextXAlignment.Left,
-			MaxSize = 17,
+			MaxSize = 16,
+			Stroke = false,
 			Parent = row,
 		})
 		descLbl.ZIndex = 3
 
-		local button = Components.Button("…", Theme.Success, function()
+		local button = Components.Button("…", Theme.Coins, function()
 			if kind == "pass" and DataController:HasPass(id) then
 				return
 			end
@@ -215,7 +215,7 @@ function StoreWindow.Create(track: (any) -> ()): Components.Window
 	for _, pass in Monetization.Passes do
 		itemRow("pass", pass.Id, pass.GamePassId, pass.Emoji, pass.NameKey, pass.DescKey)
 	end
-	header(T("Store_Products"), Color3.fromHex("#38BDF8"))
+	header(T("Store_Products"), Theme.Eyebrow)
 	for _, product in Monetization.Products do
 		itemRow("product", product.Id, product.ProductId, product.Emoji, product.NameKey, product.DescKey)
 	end
@@ -224,12 +224,12 @@ function StoreWindow.Create(track: (any) -> ()): Components.Window
 		for _, item in items do
 			if item.kind == "pass" and DataController:HasPass(item.id) then
 				item.button.Text = T("Store_Owned")
-				Components.SetButtonColor(item.button, Theme.Disabled)
+				Components.SetButtonColor(item.button, Theme.Success)
 			elseif item.robloxId == 0 then
 				item.button.Text = T("Store_Test")
 				Components.SetButtonColor(item.button, Theme.Secondary)
 			else
-				Components.SetButtonColor(item.button, Theme.Success)
+				Components.SetButtonColor(item.button, Theme.Coins)
 				task.spawn(function()
 					local price = fetchPrice(item.kind, item.robloxId)
 					item.button.Text = if price then T("Store_Robux", { price }) else "R$"

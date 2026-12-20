@@ -1,9 +1,9 @@
 --!strict
--- Componentes reutilizáveis de UI no estilo Dark Pixel-Voxel:
--- janelas quadriculadas escuras, botões chanfrados 3D, cards com faixa lateral,
--- barras de progresso em bloquinhos segmentados, diálogos, tooltips e ViewportFrames 3D
--- (incluindo retratos 3D dedicados para Varas e Frutas voxel!).
--- Todos os nomes e assinaturas públicos anteriores foram mantidos 100% compatíveis.
+-- Componentes reutilizáveis do sistema visual do Figma ("Componentes da Doca"):
+-- janelas azul-petróleo profundo com faixa de título em pergaminho creme (#F8E0AF),
+-- badge de ícone pixel-art à esquerda, botão X coral, botões táteis pastéis com texto azul-tinta
+-- automático por contraste, barras de progresso arredondadas e retratos 3D (Varas, Frutas e Pets).
+-- Mantém 100% de compatibilidade com todos os nomes e assinaturas usadas pelos controllers e janelas.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -66,6 +66,8 @@ export type Window = {
 	Frame: CanvasGroup,
 	Content: Frame,
 	TitleLabel: TextLabel,
+	TitleBar: Frame,
+	EyebrowLabel: TextLabel,
 	IsOpen: boolean,
 	OnOpen: (() -> ())?,
 	Open: (self: Window) -> (),
@@ -144,16 +146,26 @@ function Components.Label(props: LabelProps): TextLabel
 	label.LayoutOrder = props.LayoutOrder or 0
 	label.Text = props.Text or ""
 	maxText(label, props.MaxSize or 28)
-	if props.Stroke ~= false then
-		Theme.textStroke(label, 1.8)
+	if props.Stroke == true then
+		Theme.textStroke(label, 1.6)
 	end
 	label.Parent = props.Parent
 	return label
 end
 
--- Botão Dark Pixel-Voxel 3D com cantos secos, chanfro superior/inferior e contorno grosso
+local function applyButtonContrast(button: TextButton, bg: Color3)
+	local light = Theme.isLight(bg)
+	button.TextColor3 = if light then Theme.Ink else Theme.Text
+	local textStroke = button:FindFirstChild("TextOutline") :: UIStroke?
+	if textStroke then
+		textStroke.Enabled = not light
+	end
+end
+
+-- Botão estilo Figma: arredondado, contorno azul-tinta nítido, gradiente leve, chanfro inferior
+-- e texto automaticamente azul-tinta (#0E202B) em cores claras/pastéis ou branco em cores escuras!
 function Components.Button(text: string, color: Color3?, onClick: (() -> ())?): TextButton
-	local base = color or Theme.Accent
+	local base = color or Theme.Coins
 	local button = Instance.new("TextButton")
 	button.Name = "Button"
 	button.AutoButtonColor = false
@@ -161,27 +173,28 @@ function Components.Button(text: string, color: Color3?, onClick: (() -> ())?): 
 	button.BorderSizePixel = 0
 	button.Size = UDim2.fromScale(1, 1)
 	button.Font = Theme.TitleFont
-	button.TextColor3 = Theme.Text
 	button.TextScaled = true
 	button.Text = text
-	Theme.pixelCorner(button, 2)
-	Theme.stroke(button, 2.5)
-	Theme.gradient(button, Theme.lighten(base, 0.14), Theme.darken(base, 0.12))
-	Theme.pixelBevel(button, base, 4)
+	Theme.corner(button, nil, 9)
+	Theme.stroke(button, 2.4, Theme.Stroke)
+	Theme.gradient(button, Theme.lighten(base, 0.08), Theme.darken(base, 0.08))
+	Theme.pixelBevel(button, base, 3)
 
 	local textStroke = Instance.new("UIStroke")
-	textStroke.Thickness = 2
+	textStroke.Name = "TextOutline"
+	textStroke.Thickness = 1.6
 	textStroke.Color = Theme.Stroke
 	textStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	textStroke.Parent = button
+	applyButtonContrast(button, base)
 
 	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0.14, 0)
+	padding.PaddingTop = UDim.new(0.12, 0)
 	padding.PaddingBottom = UDim.new(0.18, 0)
-	padding.PaddingLeft = UDim.new(0.06, 0)
-	padding.PaddingRight = UDim.new(0.06, 0)
+	padding.PaddingLeft = UDim.new(0.08, 0)
+	padding.PaddingRight = UDim.new(0.08, 0)
 	padding.Parent = button
-	maxText(button, 24)
+	maxText(button, 22)
 
 	button.Activated:Connect(function()
 		Theme.press(button)
@@ -196,14 +209,17 @@ function Components.SetButtonColor(button: TextButton, color: Color3)
 	button.BackgroundColor3 = color
 	local gradient = button:FindFirstChildOfClass("UIGradient")
 	if gradient then
-		gradient.Color = ColorSequence.new(Theme.lighten(color, 0.14), Theme.darken(color, 0.12))
+		gradient.Color = ColorSequence.new(Theme.lighten(color, 0.08), Theme.darken(color, 0.08))
 	end
-	Theme.pixelBevel(button, color, 4)
+	Theme.pixelBevel(button, color, 3)
+	applyButtonContrast(button, color)
 end
 
--- Botão quadrado com emoji ou ícone pixel-art + legenda (mantém assinatura original!)
+-- Bloco quadrado pastel do MENU DA DOCA (Figma Frame 1/4):
+-- fundo pastel arredondado, contorno azul-tinta, ícone pixel art nítido e legenda escura embaixo.
 function Components.IconButton(emoji: string, label: string, color: Color3?, onClick: (() -> ())?): TextButton
-	local base = color or Theme.Panel
+	local base = color or Theme.Secondary
+	local light = Theme.isLight(base)
 	local button = Instance.new("TextButton")
 	button.Name = "IconButton"
 	button.AutoButtonColor = false
@@ -211,10 +227,11 @@ function Components.IconButton(emoji: string, label: string, color: Color3?, onC
 	button.BorderSizePixel = 0
 	button.Size = UDim2.fromScale(1, 1)
 	button.Text = ""
-	Theme.pixelCorner(button, 2)
-	Theme.stroke(button, 2.5)
-	Theme.gradient(button, Theme.lighten(base, 0.12), Theme.darken(base, 0.14))
+	Theme.corner(button, nil, 11)
+	Theme.stroke(button, 2.5, Theme.Stroke)
+	Theme.gradient(button, Theme.lighten(base, 0.08), Theme.darken(base, 0.08))
 	Theme.pixelBevel(button, base, 4)
+
 	local aspect = Instance.new("UIAspectRatioConstraint")
 	aspect.AspectRatio = 1
 	aspect.Parent = button
@@ -222,17 +239,17 @@ function Components.IconButton(emoji: string, label: string, color: Color3?, onC
 	local pixelArt = PixelIcons.Create(emoji)
 	if pixelArt then
 		pixelArt.AnchorPoint = Vector2.new(0.5, 0)
-		pixelArt.Position = UDim2.fromScale(0.5, 0.1)
-		pixelArt.Size = UDim2.fromScale(0.52, 0.52)
+		pixelArt.Position = UDim2.fromScale(0.5, 0.11)
+		pixelArt.Size = UDim2.fromScale(0.5, 0.5)
 		pixelArt.ZIndex = 3
 		pixelArt.Parent = button
 	else
 		local ico = Components.Label({
 			Name = "Emoji",
 			Text = emoji,
-			Size = UDim2.fromScale(1, 0.56),
+			Size = UDim2.fromScale(1, 0.54),
 			Position = UDim2.fromScale(0, 0.08),
-			MaxSize = 48,
+			MaxSize = 44,
 			Stroke = false,
 			Parent = button,
 		})
@@ -242,10 +259,12 @@ function Components.IconButton(emoji: string, label: string, color: Color3?, onC
 	local caption = Components.Label({
 		Name = "Caption",
 		Text = label,
+		Color = if light then Theme.Ink else Theme.Text,
 		Size = UDim2.fromScale(0.92, 0.28),
-		Position = UDim2.fromScale(0.04, 0.65),
+		Position = UDim2.fromScale(0.04, 0.64),
 		Font = Theme.TitleFont,
 		MaxSize = 15,
+		Stroke = not light,
 		Parent = button,
 	})
 	caption.ZIndex = 3
@@ -259,77 +278,44 @@ function Components.IconButton(emoji: string, label: string, color: Color3?, onC
 	return button
 end
 
--- Barra de progresso em bloquinhos pixelados segmentados (10 segmentos)
-function Components.ProgressBar(color: Color3?, segmentCount: number?): ProgressBar
+-- Barra de progresso arredondada estilo Figma (trilho oceânico escuro + preenchimento menta/temático)
+function Components.ProgressBar(color: Color3?, _segmentCount: number?): ProgressBar
 	local fillCol = color or Theme.Success
-	local segments = math.clamp(segmentCount or 10, 4, 16)
 
 	local frame = Instance.new("Frame")
 	frame.Name = "ProgressBar"
 	frame.BackgroundColor3 = Theme.PanelDeep
 	frame.BorderSizePixel = 0
 	frame.Size = UDim2.fromScale(1, 1)
-	Theme.pixelCorner(frame, 2)
-	Theme.stroke(frame, 2)
+	frame.ClipsDescendants = true
+	Theme.corner(frame, nil, 7)
+	Theme.stroke(frame, 2, Theme.Stroke)
 
-	-- Fill contínuo invisível apenas para compatibilidade de campo (.Fill)
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
 	fill.BackgroundColor3 = fillCol
-	fill.BackgroundTransparency = 1
 	fill.BorderSizePixel = 0
 	fill.Size = UDim2.fromScale(0, 1)
+	fill.ZIndex = 2
 	fill.Parent = frame
+	Theme.corner(fill, nil, 6)
 
-	local segHolder = Instance.new("Frame")
-	segHolder.Name = "Segments"
-	segHolder.BackgroundTransparency = 1
-	segHolder.Position = UDim2.fromOffset(3, 3)
-	segHolder.Size = UDim2.new(1, -6, 1, -6)
-	segHolder.Parent = frame
-
-	local segFrames: { Frame } = table.create(segments)
-	local offColor = Color3.fromHex("#242C47")
-	local gap = 0.012
-	local segW = (1 - gap * (segments - 1)) / segments
-	for i = 1, segments do
-		local seg = Instance.new("Frame")
-		seg.Name = "Seg_" .. i
-		seg.BorderSizePixel = 0
-		seg.BackgroundColor3 = offColor
-		seg.Position = UDim2.fromScale((i - 1) * (segW + gap), 0)
-		seg.Size = UDim2.fromScale(segW, 1)
-		seg.Parent = segHolder
-		local hi = Instance.new("Frame")
-		hi.Name = "Hi"
-		hi.BorderSizePixel = 0
-		hi.Size = UDim2.new(1, 0, 0, 2)
-		hi.BackgroundColor3 = Color3.new(1, 1, 1)
-		hi.BackgroundTransparency = 0.65
-		hi.Visible = false
-		hi.Parent = seg
-		segFrames[i] = seg
-	end
-
-	local label =
-		Components.Label({ Name = "Text", Text = "", Font = Theme.TitleFont, MaxSize = 18, Parent = frame })
+	local label = Components.Label({
+		Name = "Text",
+		Text = "",
+		Font = Theme.TitleFont,
+		Color = Theme.Text,
+		MaxSize = 16,
+		Stroke = true,
+		Parent = frame,
+	})
 	label.ZIndex = 4
 
 	local bar = { Frame = frame, Fill = fill, Label = label } :: any
 	function bar.Set(self: ProgressBar, alpha: number, text: string?)
 		local a = math.clamp(alpha, 0, 1)
-		local activeColor = self.Fill.BackgroundColor3
-		local lit = if a <= 0.001 then 0 else math.max(1, math.floor(a * segments + 0.5))
-		self.Fill.Size = UDim2.fromScale(a, 1)
-		for i, seg in segFrames do
-			local on = i <= lit
-			seg.BackgroundColor3 = if on then activeColor else offColor
-			local hi = seg:FindFirstChild("Hi") :: Frame?
-			if hi then
-				hi.Visible = on
-			end
-		end
-		if text then
+		self.Fill.Size = UDim2.fromScale(if a > 0.001 then math.max(a, 0.04) else 0, 1)
+		if text ~= nil then
 			self.Label.Text = text
 		end
 	end
@@ -337,20 +323,21 @@ function Components.ProgressBar(color: Color3?, segmentCount: number?): Progress
 end
 
 function Components.Card(color: Color3?, accentStripe: Color3?): Frame
-	local base = color or Theme.Panel
+	local base = color or Theme.Cream
 	local card = Instance.new("Frame")
 	card.Name = "Card"
 	card.BackgroundColor3 = base
 	card.BorderSizePixel = 0
 	card.Size = UDim2.fromScale(1, 1)
-	Theme.pixelCorner(card, 2)
-	Theme.stroke(card, 2.5)
+	Theme.corner(card, nil, 12)
+	Theme.stroke(card, 2.4, Theme.Stroke)
 	Theme.pixelBevel(card, base, 3)
 
 	if accentStripe then
 		local stripe = Instance.new("Frame")
 		stripe.Name = "AccentStripe"
 		stripe.BorderSizePixel = 0
+		stripe.Position = UDim2.fromOffset(0, 0)
 		stripe.Size = UDim2.new(0, 5, 1, 0)
 		stripe.BackgroundColor3 = accentStripe
 		stripe.ZIndex = 2
@@ -369,8 +356,8 @@ function Components.Scroll(parent: Instance, size: UDim2?, position: UDim2?): Sc
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
-	scroll.ScrollBarThickness = 8
-	scroll.ScrollBarImageColor3 = Theme.Coins
+	scroll.ScrollBarThickness = 7
+	scroll.ScrollBarImageColor3 = Theme.Cream
 	scroll.Parent = parent
 	return scroll
 end
@@ -378,7 +365,7 @@ end
 function Components.FitCanvas(scroll: ScrollingFrame, layout: UIGridStyleLayout)
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.None
 	local function fit()
-		scroll.CanvasSize = UDim2.fromOffset(0, layout.AbsoluteContentSize.Y + 16)
+		scroll.CanvasSize = UDim2.fromOffset(0, layout.AbsoluteContentSize.Y + 14)
 	end
 	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
 	fit()
@@ -387,7 +374,7 @@ end
 local function animateOpen(frame: CanvasGroup)
 	local scale = frame:FindFirstChild("OpenScale") :: UIScale
 	frame.Visible = true
-	scale.Scale = 0.82
+	scale.Scale = 0.86
 	frame.GroupTransparency = 1
 	TweenService:Create(scale, TweenInfo.new(0.18, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	TweenService:Create(frame, TweenInfo.new(0.12), { GroupTransparency = 0 }):Play()
@@ -399,7 +386,7 @@ local function animateClose(frame: CanvasGroup, instant: boolean?)
 		frame.Visible = false
 		return
 	end
-	TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad), { Scale = 0.84 }):Play()
+	TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad), { Scale = 0.88 }):Play()
 	local fade = TweenService:Create(frame, TweenInfo.new(0.12), { GroupTransparency = 1 })
 	fade:Play()
 	fade.Completed:Once(function()
@@ -409,16 +396,23 @@ local function animateClose(frame: CanvasGroup, instant: boolean?)
 	end)
 end
 
--- Janela Dark Pixel-Voxel sem pinos LEGO externos, com fundo escuro quadriculado e rebites pixelados
-function Components.Window(title: string, accent: Color3?, headerIconId: string?): Window
+-- Janela padrão Figma ("Componentes da Doca"):
+-- corpo azul-petróleo profundo (#153341), faixa superior em pergaminho creme (#F8E0AF),
+-- badge colorido com ícone pixel art à esquerda, micro-título + título em azul-tinta escuro e botão X coral.
+function Components.Window(
+	title: string,
+	accent: Color3?,
+	headerIconId: string?,
+	eyebrowText: string?
+): Window
 	assert(root, "Components.SetRoot não foi chamado")
-	local headerColor = accent or Theme.Accent
+	local badgeColor = accent or Theme.Secondary
 
 	local frame = Instance.new("CanvasGroup")
 	frame.Name = "Window"
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	frame.Position = UDim2.fromScale(0.5, 0.48)
-	frame.Size = UDim2.fromScale(0.7, 0.74)
+	frame.Position = UDim2.fromScale(0.5, 0.49)
+	frame.Size = UDim2.fromScale(0.76, 0.78)
 	frame.BackgroundColor3 = Theme.Background
 	frame.BackgroundTransparency = Theme.BackgroundTransparency
 	frame.BorderSizePixel = 0
@@ -426,37 +420,26 @@ function Components.Window(title: string, accent: Color3?, headerIconId: string?
 	frame.Active = true
 	frame.ZIndex = 10
 	frame.Parent = root
-	Theme.pixelCorner(frame, 3)
-	Theme.stroke(frame, 3.5, Theme.Stroke)
-	Theme.pixelBackdropGrid(frame)
-
-	-- Moldura interna sutil de chanfro escuro
-	local innerBorder = Instance.new("Frame")
-	innerBorder.Name = "InnerRim"
-	innerBorder.BackgroundTransparency = 1
-	innerBorder.Position = UDim2.fromOffset(2, 2)
-	innerBorder.Size = UDim2.new(1, -4, 1, -4)
-	innerBorder.ZIndex = 1
-	innerBorder.Parent = frame
-	Theme.stroke(innerBorder, 2, Theme.PanelLight)
+	Theme.corner(frame, nil, 16)
+	Theme.stroke(frame, 3.2, Theme.Stroke)
 
 	local sizeConstraint = Instance.new("UISizeConstraint")
-	sizeConstraint.MaxSize = Vector2.new(980, 650)
+	sizeConstraint.MaxSize = Vector2.new(1020, 660)
 	sizeConstraint.Parent = frame
 	local scale = Instance.new("UIScale")
 	scale.Name = "OpenScale"
 	scale.Parent = frame
 
+	-- Faixa de cabeçalho em pergaminho creme (#F8E0AF) igual aos Frames 2/4 e 3/4 do Figma!
 	local titleBar = Instance.new("Frame")
 	titleBar.Name = "TitleBar"
-	titleBar.BackgroundColor3 = headerColor
+	titleBar.BackgroundColor3 = Theme.Cream
 	titleBar.BorderSizePixel = 0
-	titleBar.Size = UDim2.fromScale(1, 0.12)
+	titleBar.Size = UDim2.fromScale(1, 0.135)
 	titleBar.ZIndex = 3
 	titleBar.Parent = frame
-	Theme.gradient(titleBar, Theme.lighten(headerColor, 0.14), Theme.darken(headerColor, 0.14))
-	Theme.pixelBevel(titleBar, headerColor, 4)
-	Theme.pixelRivets(titleBar)
+	Theme.gradient(titleBar, Theme.CreamLight, Theme.Cream)
+	Theme.pixelBevel(titleBar, Theme.Cream, 4)
 
 	local divider = Instance.new("Frame")
 	divider.Name = "TitleDivider"
@@ -468,27 +451,58 @@ function Components.Window(title: string, accent: Color3?, headerIconId: string?
 	divider.ZIndex = 5
 	divider.Parent = titleBar
 
-	local titleOffsetX = 0.035
+	-- Badge colorido quadrado do ícone à esquerda
+	local titleOffsetX = 0.03
 	if headerIconId then
+		local badge = Instance.new("Frame")
+		badge.Name = "HeaderIconBadge"
+		badge.AnchorPoint = Vector2.new(0, 0.5)
+		badge.Position = UDim2.fromScale(0.02, 0.48)
+		badge.Size = UDim2.fromScale(0.68, 0.68)
+		badge.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		badge.BackgroundColor3 = badgeColor
+		badge.BorderSizePixel = 0
+		badge.ZIndex = 5
+		badge.Parent = titleBar
+		Theme.corner(badge, nil, 9)
+		Theme.stroke(badge, 2.2, Theme.Stroke)
+
 		local ico = PixelIcons.Create(headerIconId)
 		if ico then
-			ico.AnchorPoint = Vector2.new(0, 0.5)
-			ico.Position = UDim2.fromScale(0.025, 0.5)
-			ico.Size = UDim2.fromScale(0.66, 0.66)
-			ico.ZIndex = 5
-			ico.Parent = titleBar
-			titleOffsetX = 0.09
+			ico.AnchorPoint = Vector2.new(0.5, 0.5)
+			ico.Position = UDim2.fromScale(0.5, 0.5)
+			ico.Size = UDim2.fromScale(0.74, 0.74)
+			ico.ZIndex = 6
+			ico.Parent = badge
 		end
+		titleOffsetX = 0.095
 	end
 
+	local eyebrowLabel = Components.Label({
+		Name = "Eyebrow",
+		Text = eyebrowText or "",
+		Font = Theme.TextFont,
+		Color = Theme.InkMuted,
+		Size = UDim2.fromScale(0.58, 0.24),
+		Position = UDim2.fromScale(titleOffsetX, 0.12),
+		XAlign = Enum.TextXAlignment.Left,
+		MaxSize = 13,
+		Stroke = false,
+		Parent = titleBar,
+	})
+	eyebrowLabel.ZIndex = 5
+
+	local hasEyebrow = eyebrowText ~= nil and eyebrowText ~= ""
 	local titleLabel = Components.Label({
 		Name = "Title",
 		Text = title,
 		Font = Theme.TitleFont,
-		Size = UDim2.fromScale(0.76, 0.78),
-		Position = UDim2.fromScale(titleOffsetX, 0.11),
+		Color = Theme.Ink,
+		Size = UDim2.fromScale(0.58, if hasEyebrow then 0.56 else 0.74),
+		Position = UDim2.fromScale(titleOffsetX, if hasEyebrow then 0.34 else 0.13),
 		XAlign = Enum.TextXAlignment.Left,
-		MaxSize = 36,
+		MaxSize = 34,
+		Stroke = false,
 		Parent = titleBar,
 	})
 	titleLabel.ZIndex = 5
@@ -496,16 +510,18 @@ function Components.Window(title: string, accent: Color3?, headerIconId: string?
 	local content = Instance.new("Frame")
 	content.Name = "Content"
 	content.BackgroundTransparency = 1
-	content.Position = UDim2.fromScale(0, 0.12)
-	content.Size = UDim2.fromScale(1, 0.88)
+	content.Position = UDim2.fromScale(0, 0.135)
+	content.Size = UDim2.fromScale(1, 0.865)
 	content.ZIndex = 3
 	content.Parent = frame
-	Theme.padding(content, 0.024)
+	Theme.padding(content, 0.022)
 
 	local window = {
 		Frame = frame,
 		Content = content,
 		TitleLabel = titleLabel,
+		TitleBar = titleBar,
+		EyebrowLabel = eyebrowLabel,
 		IsOpen = false,
 		OnOpen = nil,
 	} :: any
@@ -538,13 +554,14 @@ function Components.Window(title: string, accent: Color3?, headerIconId: string?
 		end
 	end
 
+	-- Botão X quadrado coral (igual ao Figma)
 	local close = Components.Button("X", Theme.Error, function()
 		window:Close()
 	end)
 	close.Name = "Close"
 	close.AnchorPoint = Vector2.new(1, 0.5)
-	close.Position = UDim2.fromScale(0.985, 0.5)
-	close.Size = UDim2.fromScale(0.72, 0.72)
+	close.Position = UDim2.fromScale(0.982, 0.48)
+	close.Size = UDim2.fromScale(0.62, 0.62)
 	close.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	close.ZIndex = 6
 	close.Parent = titleBar
@@ -560,28 +577,30 @@ function Components.ConfirmDialog(text: string, onYes: () -> ())
 	overlay.Name = "ConfirmOverlay"
 	overlay.Text = ""
 	overlay.AutoButtonColor = false
-	overlay.BackgroundColor3 = Color3.fromHex("#080A12")
-	overlay.BackgroundTransparency = 0.38
+	overlay.BackgroundColor3 = Theme.PanelDeep
+	overlay.BackgroundTransparency = 0.35
 	overlay.Size = UDim2.fromScale(1, 1)
 	overlay.ZIndex = 50
 	overlay.Parent = root
 
-	local box = Components.Card(Theme.Background, Theme.Accent)
+	local box = Components.Card(Theme.Cream)
 	box.AnchorPoint = Vector2.new(0.5, 0.5)
 	box.Position = UDim2.fromScale(0.5, 0.5)
 	box.Size = UDim2.fromScale(0.42, 0.3)
 	box.ZIndex = 51
 	box.Parent = overlay
 	local constraint = Instance.new("UISizeConstraint")
-	constraint.MinSize = Vector2.new(280, 160)
+	constraint.MinSize = Vector2.new(280, 165)
 	constraint.Parent = box
 
 	local label = Components.Label({
 		Text = text,
 		Font = Theme.TitleFont,
+		Color = Theme.Ink,
 		Size = UDim2.fromScale(0.88, 0.48),
 		Position = UDim2.fromScale(0.06, 0.08),
-		MaxSize = 24,
+		MaxSize = 22,
+		Stroke = false,
 		Parent = box,
 	})
 	label.ZIndex = 52
@@ -593,13 +612,13 @@ function Components.ConfirmDialog(text: string, onYes: () -> ())
 		close()
 		onYes()
 	end)
-	yes.Size = UDim2.fromScale(0.4, 0.25)
-	yes.Position = UDim2.fromScale(0.06, 0.65)
+	yes.Size = UDim2.fromScale(0.41, 0.26)
+	yes.Position = UDim2.fromScale(0.06, 0.64)
 	yes.ZIndex = 52
 	yes.Parent = box
 	local no = Components.Button(Localization.T("Confirm_No"), Theme.Error, close)
-	no.Size = UDim2.fromScale(0.4, 0.25)
-	no.Position = UDim2.fromScale(0.54, 0.65)
+	no.Size = UDim2.fromScale(0.41, 0.26)
+	no.Position = UDim2.fromScale(0.53, 0.64)
 	no.ZIndex = 52
 	no.Parent = box
 	overlay.Activated:Connect(close)
@@ -614,14 +633,16 @@ function Components.Tooltip(target: GuiObject, text: string)
 		local label = Components.Label({
 			Name = "Tooltip",
 			Text = text,
+			Color = Theme.Text,
 			Size = UDim2.fromOffset(220, 38),
-			MaxSize = 17,
+			MaxSize = 16,
+			Stroke = false,
 			Parent = root,
 		})
-		label.BackgroundTransparency = 0.05
-		label.BackgroundColor3 = Theme.PanelDeep
+		label.BackgroundTransparency = 0.04
+		label.BackgroundColor3 = Theme.Background
 		label.ZIndex = 60
-		Theme.pixelCorner(label, 2)
+		Theme.corner(label, nil, 8)
 		Theme.stroke(label, 2, Theme.Coins)
 		local location = UserInputService:GetMouseLocation()
 		label.Position = UDim2.fromOffset(location.X + 16, location.Y - 40)
@@ -647,7 +668,7 @@ function Components.ModelViewport(model: Model, zoom: number?): ViewportFrame
 	viewport.Name = "Viewport"
 	viewport.BackgroundTransparency = 1
 	viewport.Size = UDim2.fromScale(1, 1)
-	viewport.Ambient = Color3.fromRGB(215, 220, 235)
+	viewport.Ambient = Color3.fromRGB(220, 226, 238)
 	viewport.LightColor = Color3.fromRGB(255, 252, 245)
 	viewport.LightDirection = Vector3.new(-0.4, -1, 0.6)
 	local camera = Instance.new("Camera")
@@ -672,7 +693,6 @@ function Components.FitCamera(viewport: ViewportFrame, model: Model, zoom: numbe
 	camera.CFrame = CFrame.lookAt(center + Vector3.new(distance * 0.25, distance * 0.15, -distance), center)
 end
 
--- Helper seguro para instanciar modelos 3D voxel de Models/Rods ou Models/Fruits em ViewportFrame
 local function buildSharedModel(category: string, id: string, params: { [string]: any }?): Model?
 	local models = Shared:FindFirstChild("Models")
 	local folder = models and models:FindFirstChild(category)
@@ -699,7 +719,7 @@ local function buildSharedModel(category: string, id: string, params: { [string]
 	return model
 end
 
--- Retrato 3D de estúdio de uma Vara (diagonal dramática usando Models/Rods/<rodId>)
+-- Retrato 3D de estúdio de uma Vara (diagonal elegante usando Models/Rods/<rodId>)
 function Components.RodViewport(rodId: string, zoom: number?): (ViewportFrame?, Model?)
 	local model = buildSharedModel("Rods", rodId, { IncludeDropLine = true })
 	if not model then
@@ -709,7 +729,7 @@ function Components.RodViewport(rodId: string, zoom: number?): (ViewportFrame?, 
 	viewport.Name = "RodViewport"
 	viewport.BackgroundTransparency = 1
 	viewport.Size = UDim2.fromScale(1, 1)
-	viewport.Ambient = Color3.fromRGB(220, 225, 240)
+	viewport.Ambient = Color3.fromRGB(224, 230, 242)
 	viewport.LightColor = Color3.fromRGB(255, 250, 240)
 	viewport.LightDirection = Vector3.new(-0.5, -0.9, 0.7)
 
@@ -718,8 +738,7 @@ function Components.RodViewport(rodId: string, zoom: number?): (ViewportFrame?, 
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
 
-	-- Inclina a vara em diagonal (-38°) para preencher lindamente o quadrado do retrato!
-	model:PivotTo(CFrame.Angles(0, math.rad(24), math.rad(-38)))
+	model:PivotTo(CFrame.Angles(0, math.rad(24), math.rad(-42)))
 	model.Parent = viewport
 
 	local cf, size = model:GetBoundingBox()
@@ -740,7 +759,7 @@ function Components.FruitViewport(fruitId: string, zoom: number?): (ViewportFram
 	viewport.Name = "FruitViewport"
 	viewport.BackgroundTransparency = 1
 	viewport.Size = UDim2.fromScale(1, 1)
-	viewport.Ambient = Color3.fromRGB(225, 230, 242)
+	viewport.Ambient = Color3.fromRGB(226, 232, 244)
 	viewport.LightColor = Color3.fromRGB(255, 252, 242)
 	viewport.LightDirection = Vector3.new(-0.45, -1, 0.65)
 

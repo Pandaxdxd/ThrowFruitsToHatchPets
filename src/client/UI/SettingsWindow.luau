@@ -1,5 +1,6 @@
 --!strict
--- Configurações no estilo Dark Pixel-Voxel: música, efeitos, animações e seleção de idioma.
+-- Configurações no estilo do Figma ("Componentes da Doca"):
+-- cabeçalho creme, cartões pergaminho creme com texto azul-tinta e botões pastéis táteis.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,30 +14,34 @@ local DataController = require(script.Parent.Parent.Controllers.DataController)
 local SettingsWindow = {}
 
 local ROW_ACCENTS: { [number]: Color3 } = {
-	[1] = Color3.fromHex("#38BDF8"),
-	[2] = Color3.fromHex("#2FA84F"),
-	[3] = Color3.fromHex("#A855F7"),
-	[4] = Color3.fromHex("#FFD54F"),
+	[1] = Theme.Secondary,
+	[2] = Theme.Lime,
+	[3] = Theme.Lavender,
+	[4] = Theme.Coins,
 }
 
 function SettingsWindow.Create(track: (any) -> ()): Components.Window
 	local T = Localization.T
-	local window = Components.Window(T("Settings_Title"), Color3.fromHex("#3B82F6"), "gear")
+	local window =
+		Components.Window(T("Settings_Title"), Color3.fromHex("#B4C8D0"), "gear", T("Settings_Eyebrow"))
 	local content = window.Content
 
 	local function row(order: number, labelText: string): Frame
-		local card = Components.Card(Theme.Panel, ROW_ACCENTS[order] or Theme.Secondary)
+		local card = Components.Card(Theme.Cream, ROW_ACCENTS[order] or Theme.Secondary)
 		card.Name = "SettingRow_" .. order
 		card.Size = UDim2.fromScale(1, 0.22)
 		card.Position = UDim2.fromScale(0, (order - 1) * 0.255)
+		card.ClipsDescendants = true
 		card.Parent = content
 		local label = Components.Label({
 			Text = labelText,
 			Font = Theme.TitleFont,
+			Color = Theme.Ink,
 			Size = UDim2.fromScale(0.36, 0.7),
-			Position = UDim2.fromScale(0.04, 0.15),
+			Position = UDim2.fromScale(0.045, 0.15),
 			XAlign = Enum.TextXAlignment.Left,
-			MaxSize = 26,
+			MaxSize = 24,
+			Stroke = false,
 			Parent = card,
 		})
 		label.ZIndex = 3
@@ -65,7 +70,7 @@ function SettingsWindow.Create(track: (any) -> ()): Components.Window
 		{ id = "en-us", key = "Lang_en" },
 	}
 	for i, option in options do
-		local button = Components.Button(T(option.key), Theme.PanelLight, function()
+		local button = Components.Button(T(option.key), Theme.Disabled, function()
 			Components.Invoke("SetSetting", "Language", option.id)
 		end)
 		button.Size = UDim2.fromScale(0.185, 0.68)
@@ -85,7 +90,7 @@ function SettingsWindow.Create(track: (any) -> ()): Components.Window
 		for id, button in languageButtons do
 			Components.SetButtonColor(
 				button,
-				if (settings.Language or "auto") == id then Theme.Accent else Theme.PanelLight
+				if (settings.Language or "auto") == id then Theme.Secondary else Theme.Disabled
 			)
 		end
 	end

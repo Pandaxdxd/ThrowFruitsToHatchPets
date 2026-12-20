@@ -1,8 +1,10 @@
 --!strict
--- HUD principal no estilo Dark Pixel-Voxel:
--- moedas/renda/força com ícones pixel art, menu lateral compacto em grade de 2 colunas,
--- barra segmentada da próxima fase, botão Auto, botão de arremesso mobile, banner do evento
--- e Hotbar Pixel-Voxel personalizada ([1] Vara em 3D ao vivo + [2] ícone pixel art do Mapa!).
+-- HUD principal no estilo do Figma ("Componentes da Doca"):
+-- topo-esquerdo com pílulas azul-petróleo de Moedas (+/s) e Força (bíceps pixel),
+-- topo-centro com banner roxo do Evento Celestial (ovo + troféu pixel),
+-- esquerda com "MENU DA DOCA" + grade 3x3 de quadrados pastéis,
+-- direita com cartão creme "PRÓXIMA FASE" + barra de progresso + botão Auto integrado,
+-- e embaixo a Hotbar personalizada ([1] Vara em 3D + [2] Mapa pixel).
 -- Mantém todas as chamadas aos controllers e a tabela `windows` (AGENTS.md §7.3).
 
 local Players = game:GetService("Players")
@@ -69,42 +71,34 @@ local function cleanup()
 	end
 end
 
-local function makeHudBox(parent: Instance, name: string, rimColor: Color3): (Frame, UIStroke)
-	local box = Instance.new("Frame")
-	box.Name = name
-	box.BackgroundColor3 = Theme.Background
-	box.BackgroundTransparency = 0.05
-	box.BorderSizePixel = 0
-	box.Parent = parent
-	Theme.pixelCorner(box, 2)
-	Theme.stroke(box, 3, Theme.Stroke)
-	Theme.pixelBevel(box, Theme.Background, 3)
-
-	local rim = Instance.new("Frame")
-	rim.Name = "Rim"
-	rim.BackgroundTransparency = 1
-	rim.Position = UDim2.fromOffset(2, 2)
-	rim.Size = UDim2.new(1, -4, 1, -4)
-	rim.ZIndex = 2
-	rim.Parent = box
-	local rimStroke = Theme.stroke(rim, 2, rimColor)
-	return box, rimStroke
+local function makeDarkPill(parent: Instance, name: string): Frame
+	local pill = Instance.new("Frame")
+	pill.Name = name
+	pill.BackgroundColor3 = Theme.Panel
+	pill.BackgroundTransparency = 0.02
+	pill.BorderSizePixel = 0
+	pill.Parent = parent
+	Theme.corner(pill, nil, 12)
+	Theme.stroke(pill, 2.5, Theme.Stroke)
+	Theme.gradient(pill, Theme.PanelLight, Theme.Background)
+	Theme.pixelBevel(pill, Theme.Background, 3)
+	return pill
 end
 
 local function buildCoins(root: ScreenGui)
 	local T = Localization.T
 
-	-- Bloco de Moedas + selo +/s
-	local panel = makeHudBox(root, "Coins", Color3.fromHex("#D4A017"))
-	panel.Position = UDim2.fromScale(0.012, 0.02)
-	panel.Size = UDim2.fromScale(0.39, 0.098)
+	-- Pílula superior de Moedas + selo +/s embutido à direita (Figma Frame 1/4)
+	local panel = makeDarkPill(root, "Coins")
+	panel.Position = UDim2.fromScale(0.012, 0.018)
+	panel.Size = UDim2.fromScale(0.365, 0.068)
 	panel.SizeConstraint = Enum.SizeConstraint.RelativeYY
 
 	local coinIcon = PixelIcons.Create("coin")
 	if coinIcon then
 		coinIcon.AnchorPoint = Vector2.new(0, 0.5)
-		coinIcon.Position = UDim2.fromScale(0.045, 0.5)
-		coinIcon.Size = UDim2.fromScale(0.72, 0.72)
+		coinIcon.Position = UDim2.fromScale(0.045, 0.48)
+		coinIcon.Size = UDim2.fromScale(0.68, 0.68)
 		coinIcon.ZIndex = 3
 		coinIcon.Parent = panel
 	end
@@ -114,35 +108,36 @@ local function buildCoins(root: ScreenGui)
 		Text = "0",
 		Font = Theme.TitleFont,
 		Color = Theme.Coins,
-		Size = UDim2.fromScale(0.68, 0.52),
-		Position = UDim2.fromScale(0.28, 0.06),
+		Size = UDim2.fromScale(0.41, 0.72),
+		Position = UDim2.fromScale(0.215, 0.12),
 		XAlign = Enum.TextXAlignment.Left,
-		MaxSize = 38,
+		MaxSize = 30,
+		Stroke = true,
 		Parent = panel,
 	})
 	amount.ZIndex = 3
 
 	local incomeBadge = Instance.new("Frame")
 	incomeBadge.Name = "IncomeBadge"
-	incomeBadge.BackgroundColor3 = Color3.fromHex("#166534")
+	incomeBadge.AnchorPoint = Vector2.new(1, 0.5)
+	incomeBadge.BackgroundColor3 = Theme.PanelDeep
 	incomeBadge.BorderSizePixel = 0
-	incomeBadge.Position = UDim2.fromScale(0.28, 0.58)
-	incomeBadge.Size = UDim2.fromScale(0.54, 0.31)
+	incomeBadge.Position = UDim2.fromScale(0.965, 0.48)
+	incomeBadge.Size = UDim2.fromScale(0.34, 0.62)
 	incomeBadge.ZIndex = 3
 	incomeBadge.Parent = panel
-	Theme.pixelCorner(incomeBadge, 2)
+	Theme.corner(incomeBadge, nil, 8)
 	Theme.stroke(incomeBadge, 1.5, Theme.Stroke)
-	Theme.pixelBevel(incomeBadge, Color3.fromHex("#166534"), 2)
 
 	local income = Components.Label({
 		Name = "Income",
 		Text = "",
 		Font = Theme.TitleFont,
-		Color = Color3.fromHex("#A7F3D0"),
-		Size = UDim2.fromScale(0.92, 0.88),
-		Position = UDim2.fromScale(0.04, 0.06),
-		XAlign = Enum.TextXAlignment.Left,
-		MaxSize = 18,
+		Color = Theme.Secondary,
+		Size = UDim2.fromScale(0.9, 0.84),
+		Position = UDim2.fromScale(0.05, 0.08),
+		MaxSize = 15,
+		Stroke = false,
 		Parent = incomeBadge,
 	})
 	income.ZIndex = 4
@@ -173,33 +168,48 @@ local function buildCoins(root: ScreenGui)
 	track(player:GetAttributeChangedSignal("Income"):Connect(renderIncome))
 	renderIncome()
 
-	-- Bloco de Força logo abaixo das moedas
-	local powerPanel = makeHudBox(root, "Power", Color3.fromHex("#38BDF8"))
-	powerPanel.Position = UDim2.fromScale(0.012, 0.13)
-	powerPanel.Size = UDim2.fromScale(0.28, 0.056)
+	-- Pílula de Força logo abaixo das moedas (bíceps pixel + valor + etiqueta FORÇA)
+	local powerPanel = makeDarkPill(root, "Power")
+	powerPanel.Position = UDim2.fromScale(0.012, 0.098)
+	powerPanel.Size = UDim2.fromScale(0.285, 0.06)
 	powerPanel.SizeConstraint = Enum.SizeConstraint.RelativeYY
 
-	local boltIcon = PixelIcons.Create("strength")
-	if boltIcon then
-		boltIcon.AnchorPoint = Vector2.new(0, 0.5)
-		boltIcon.Position = UDim2.fromScale(0.05, 0.5)
-		boltIcon.Size = UDim2.fromScale(0.68, 0.68)
-		boltIcon.ZIndex = 3
-		boltIcon.Parent = powerPanel
+	local strengthIcon = PixelIcons.Create("strength")
+	if strengthIcon then
+		strengthIcon.AnchorPoint = Vector2.new(0, 0.5)
+		strengthIcon.Position = UDim2.fromScale(0.055, 0.48)
+		strengthIcon.Size = UDim2.fromScale(0.68, 0.68)
+		strengthIcon.ZIndex = 3
+		strengthIcon.Parent = powerPanel
 	end
 
 	local powerLabel = Components.Label({
 		Name = "Amount",
 		Text = "",
 		Font = Theme.TitleFont,
-		Color = Color3.fromHex("#7DD3FC"),
-		Size = UDim2.fromScale(0.74, 0.78),
-		Position = UDim2.fromScale(0.22, 0.11),
+		Color = Theme.Text,
+		Size = UDim2.fromScale(0.4, 0.72),
+		Position = UDim2.fromScale(0.255, 0.12),
 		XAlign = Enum.TextXAlignment.Left,
-		MaxSize = 22,
+		MaxSize = 24,
+		Stroke = true,
 		Parent = powerPanel,
 	})
 	powerLabel.ZIndex = 3
+
+	local strengthTag = Components.Label({
+		Name = "Tag",
+		Text = T("HUD_StrengthTag"),
+		Font = Theme.TextFont,
+		Color = Theme.Eyebrow,
+		Size = UDim2.fromScale(0.31, 0.46),
+		Position = UDim2.fromScale(0.65, 0.27),
+		XAlign = Enum.TextXAlignment.Right,
+		MaxSize = 13,
+		Stroke = false,
+		Parent = powerPanel,
+	})
+	strengthTag.ZIndex = 3
 
 	local function renderPower()
 		powerLabel.Text = Format.short(tonumber(DataController:Get("Strength")) or 0)
@@ -208,52 +218,135 @@ local function buildCoins(root: ScreenGui)
 	renderPower()
 end
 
-local function buildNextZone(root: ScreenGui)
+-- Cartão pergaminho creme "PRÓXIMA FASE" à direita + botão Auto integrado embaixo (Figma Frame 1/4)
+local function buildNextZoneAndAuto(root: ScreenGui)
 	local T = Localization.T
-	local panel = Instance.new("TextButton")
-	panel.Name = "NextZone"
-	panel.Text = ""
-	panel.AutoButtonColor = false
-	panel.AnchorPoint = Vector2.new(1, 0.5)
-	panel.Position = UDim2.fromScale(0.986, 0.31)
-	panel.Size = UDim2.fromScale(0.35, 0.088)
-	panel.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	panel.BackgroundColor3 = Theme.Background
-	panel.BackgroundTransparency = 0.05
-	panel.BorderSizePixel = 0
-	panel.Parent = root
-	Theme.pixelCorner(panel, 2)
-	Theme.stroke(panel, 3, Theme.Stroke)
-	Theme.pixelBevel(panel, Theme.Background, 3)
 
-	local rim = Instance.new("Frame")
-	rim.Name = "Rim"
-	rim.BackgroundTransparency = 1
-	rim.Position = UDim2.fromOffset(2, 2)
-	rim.Size = UDim2.new(1, -4, 1, -4)
-	rim.ZIndex = 2
-	rim.Parent = panel
-	local rimStroke = Theme.stroke(rim, 2, Theme.Secondary)
+	local card = Components.Card(Theme.Cream)
+	card.Name = "NextZone"
+	card.AnchorPoint = Vector2.new(1, 0)
+	card.Position = UDim2.fromScale(0.985, 0.165)
+	card.Size = UDim2.fromScale(0.335, 0.215)
+	card.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	card.Parent = root
 
-	local title = Components.Label({
+	local cardLimit = Instance.new("UISizeConstraint")
+	cardLimit.MaxSize = Vector2.new(290, 175)
+	cardLimit.Parent = card
+
+	-- Faixa superior colorida da próxima fase (clicável para mostrar dica de treino)
+	local headerBtn = Instance.new("TextButton")
+	headerBtn.Name = "StageBanner"
+	headerBtn.AutoButtonColor = false
+	headerBtn.Text = ""
+	headerBtn.BackgroundColor3 = Theme.Success
+	headerBtn.BorderSizePixel = 0
+	headerBtn.Position = UDim2.fromScale(0.055, 0.075)
+	headerBtn.Size = UDim2.fromScale(0.89, 0.34)
+	headerBtn.ZIndex = 3
+	headerBtn.Parent = card
+	Theme.corner(headerBtn, nil, 9)
+	Theme.stroke(headerBtn, 2, Theme.Stroke)
+
+	local stageEyebrow = Components.Label({
+		Name = "Eyebrow",
+		Text = "",
+		Font = Theme.TextFont,
+		Color = Theme.InkMuted,
+		Size = UDim2.fromScale(0.9, 0.32),
+		Position = UDim2.fromScale(0.05, 0.1),
+		XAlign = Enum.TextXAlignment.Left,
+		MaxSize = 11,
+		Stroke = false,
+		Parent = headerBtn,
+	})
+	stageEyebrow.ZIndex = 4
+
+	local stageTitle = Components.Label({
 		Name = "Title",
 		Text = "",
 		Font = Theme.TitleFont,
-		Size = UDim2.fromScale(0.92, 0.38),
-		Position = UDim2.fromScale(0.04, 0.08),
+		Color = Theme.Ink,
+		Size = UDim2.fromScale(0.9, 0.52),
+		Position = UDim2.fromScale(0.05, 0.42),
 		XAlign = Enum.TextXAlignment.Left,
-		MaxSize = 16,
-		Parent = panel,
+		MaxSize = 20,
+		Stroke = false,
+		Parent = headerBtn,
 	})
-	title.ZIndex = 3
+	stageTitle.ZIndex = 4
 
-	local bar = Components.ProgressBar(Theme.Secondary, 10)
-	bar.Frame.Position = UDim2.fromScale(0.04, 0.52)
-	bar.Frame.Size = UDim2.fromScale(0.92, 0.36)
+	local strengthCaption = Components.Label({
+		Name = "StrengthCaption",
+		Text = T("HUD_StrengthLabel"),
+		Font = Theme.TextFont,
+		Color = Theme.Ink,
+		Size = UDim2.fromScale(0.38, 0.115),
+		Position = UDim2.fromScale(0.055, 0.455),
+		XAlign = Enum.TextXAlignment.Left,
+		MaxSize = 14,
+		Stroke = false,
+		Parent = card,
+	})
+	strengthCaption.ZIndex = 3
+
+	local progressText = Components.Label({
+		Name = "ProgressText",
+		Text = "",
+		Font = Theme.TitleFont,
+		Color = Theme.Ink,
+		Size = UDim2.fromScale(0.5, 0.115),
+		Position = UDim2.fromScale(0.445, 0.455),
+		XAlign = Enum.TextXAlignment.Right,
+		MaxSize = 14,
+		Stroke = false,
+		Parent = card,
+	})
+	progressText.ZIndex = 3
+
+	local bar = Components.ProgressBar(Theme.Success)
+	bar.Frame.Position = UDim2.fromScale(0.055, 0.59)
+	bar.Frame.Size = UDim2.fromScale(0.89, 0.088)
 	bar.Frame.ZIndex = 3
-	bar.Frame.Parent = panel
+	bar.Frame.Parent = card
 
-	local function render()
+	-- Botão Auto integrado na base do cartão creme (visível apenas para quem tem o passe ou Admin)
+	local autoButton = Components.Button("", Theme.Disabled, function()
+		local settings = DataController:Get("Settings") or {}
+		Components.Invoke("SetSetting", "AutoThrow", not settings.AutoThrow)
+	end)
+	autoButton.Name = "AutoButton"
+	autoButton.Position = UDim2.fromScale(0.055, 0.725)
+	autoButton.Size = UDim2.fromScale(0.89, 0.215)
+	autoButton.ZIndex = 3
+	autoButton.Parent = card
+
+	local function refreshLayout(showAuto: boolean)
+		autoButton.Visible = showAuto
+		if showAuto then
+			card.Size = UDim2.fromScale(0.335, 0.215)
+			headerBtn.Position = UDim2.fromScale(0.055, 0.075)
+			headerBtn.Size = UDim2.fromScale(0.89, 0.34)
+			strengthCaption.Position = UDim2.fromScale(0.055, 0.455)
+			strengthCaption.Size = UDim2.fromScale(0.38, 0.115)
+			progressText.Position = UDim2.fromScale(0.445, 0.455)
+			progressText.Size = UDim2.fromScale(0.5, 0.115)
+			bar.Frame.Position = UDim2.fromScale(0.055, 0.59)
+			bar.Frame.Size = UDim2.fromScale(0.89, 0.088)
+		else
+			card.Size = UDim2.fromScale(0.335, 0.15)
+			headerBtn.Position = UDim2.fromScale(0.055, 0.1)
+			headerBtn.Size = UDim2.fromScale(0.89, 0.46)
+			strengthCaption.Position = UDim2.fromScale(0.055, 0.61)
+			strengthCaption.Size = UDim2.fromScale(0.38, 0.15)
+			progressText.Position = UDim2.fromScale(0.445, 0.61)
+			progressText.Size = UDim2.fromScale(0.5, 0.15)
+			bar.Frame.Position = UDim2.fromScale(0.055, 0.79)
+			bar.Frame.Size = UDim2.fromScale(0.89, 0.125)
+		end
+	end
+
+	local function renderStage()
 		local strength = tonumber(DataController:Get("Strength")) or 0
 		local nextZone: Zones.Zone? = nil
 		for _, zone in Zones.List do
@@ -263,11 +356,12 @@ local function buildNextZone(root: ScreenGui)
 			end
 		end
 		if not nextZone then
-			title.Text = T("HUD_AllZones")
-			title.TextColor3 = Theme.Coins
-			rimStroke.Color = Theme.Coins
+			stageEyebrow.Text = T("HUD_NextStageMaxEyebrow")
+			stageTitle.Text = T("HUD_AllZones")
+			headerBtn.BackgroundColor3 = Theme.Coins
 			bar.Fill.BackgroundColor3 = Theme.Coins
-			bar:Set(1, T("HUD_Power", { Format.short(strength) }))
+			progressText.Text = T("HUD_Power", { Format.short(strength) })
+			bar:Set(1, "")
 			return
 		end
 		local need = Training.required(nextZone)
@@ -278,26 +372,41 @@ local function buildNextZone(root: ScreenGui)
 				previous = required
 			end
 		end
-		title.Text = T("HUD_NextZone", { T(nextZone.NameKey) })
-		title.TextColor3 = nextZone.ThemeColor
-		rimStroke.Color = nextZone.ThemeColor
-		bar.Fill.BackgroundColor3 = nextZone.ThemeColor
+		local pastelBg = nextZone.ThemeColor:Lerp(Color3.new(1, 1, 1), 0.34)
+		stageEyebrow.Text = T("HUD_NextStageEyebrow", { string.format("%02d", nextZone.Order) })
+		stageTitle.Text = T(nextZone.NameKey)
+		headerBtn.BackgroundColor3 = pastelBg
+		bar.Fill.BackgroundColor3 = Theme.Success
 		local alpha = math.clamp((strength - previous) / math.max(need - previous, 1), 0, 1)
-		bar:Set(
-			alpha,
-			T("HUD_NextZonePower", {
-				Format.short(strength),
-				Format.short(need),
-				Format.short(math.max(need - strength, 0)),
-			})
-		)
+		progressText.Text = Format.short(strength) .. " / " .. Format.short(need)
+		bar:Set(alpha, "")
 	end
-	panel.Activated:Connect(function()
-		Theme.press(panel)
+
+	local function refreshAuto()
+		local settings = DataController:Get("Settings") or {}
+		local canAuto = DataController:HasPass("AutoThrow") or player:GetAttribute("IsAdmin") == true
+		refreshLayout(canAuto)
+		autoButton.Text = if settings.AutoThrow then T("HUD_AutoOn") else T("HUD_AutoOff")
+		Components.SetButtonColor(autoButton, if settings.AutoThrow then Theme.Success else Theme.Disabled)
+	end
+
+	headerBtn.Activated:Connect(function()
+		Theme.press(card)
 		NotificationController:ShowKey("Train_Hint", nil, "info")
 	end)
-	track(DataController:OnChanged("Strength", render))
-	render()
+
+	local function refreshVisibility()
+		card.Visible = FishingController:GetState() == "idle"
+	end
+
+	track(FishingController.StateChanged:Connect(refreshVisibility))
+	track(DataController:OnChanged("Strength", renderStage))
+	track(DataController:OnChanged("Settings.AutoThrow", refreshAuto))
+	track(DataController.PassesChanged:Connect(refreshAuto))
+	track(player:GetAttributeChangedSignal("IsAdmin"):Connect(refreshAuto))
+	renderStage()
+	refreshAuto()
+	refreshVisibility()
 end
 
 local function buildDockHint(root: ScreenGui)
@@ -309,8 +418,9 @@ local function buildDockHint(root: ScreenGui)
 		Color = Theme.Text,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Size = UDim2.fromScale(0.52, 0.044),
-		Position = UDim2.fromScale(0.5, 0.84),
-		MaxSize = 24,
+		Position = UDim2.fromScale(0.5, 0.845),
+		MaxSize = 23,
+		Stroke = true,
 		Parent = root,
 	})
 	local function refresh()
@@ -324,37 +434,58 @@ local function buildDockHint(root: ScreenGui)
 	refresh()
 end
 
--- Menu lateral compacto em grade de 2 colunas com ícones pixel art 10x10!
+-- MENU DA DOCA em grade 3x3 pastel com ícones pixel art (Figma Frame 1/4)
 local function buildMenu(root: ScreenGui)
 	local T = Localization.T
+
+	local wrapper = Instance.new("Frame")
+	wrapper.Name = "MenuWrapper"
+	wrapper.Position = UDim2.fromScale(0.012, 0.215)
+	wrapper.Size = UDim2.fromScale(0.32, 0.36)
+	wrapper.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	wrapper.BackgroundTransparency = 1
+	wrapper.Parent = root
+
+	local eyebrow = Components.Label({
+		Name = "MenuTitle",
+		Text = T("HUD_MenuDock"),
+		Font = Theme.TitleFont,
+		Color = Theme.Text,
+		Size = UDim2.fromScale(1, 0.078),
+		Position = UDim2.fromScale(0.01, 0),
+		XAlign = Enum.TextXAlignment.Left,
+		MaxSize = 14,
+		Stroke = true,
+		Parent = wrapper,
+	})
+	eyebrow.ZIndex = 3
+
 	local container = Instance.new("Frame")
 	container.Name = "Menu"
-	container.AnchorPoint = Vector2.new(0, 0.5)
-	container.Position = UDim2.fromScale(0.012, 0.58)
-	container.Size = UDim2.fromScale(0.215, 0.54)
-	container.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	container.Position = UDim2.fromScale(0, 0.095)
+	container.Size = UDim2.fromScale(1, 0.905)
 	container.BackgroundTransparency = 1
-	container.Parent = root
+	container.Parent = wrapper
 
 	local grid = Instance.new("UIGridLayout")
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.FillDirection = Enum.FillDirection.Horizontal
-	grid.FillDirectionMaxCells = 2
-	grid.CellSize = UDim2.fromScale(0.47, 0.185)
-	grid.CellPadding = UDim2.fromScale(0.055, 0.022)
-	grid.VerticalAlignment = Enum.VerticalAlignment.Center
+	grid.FillDirectionMaxCells = 3
+	grid.CellSize = UDim2.fromScale(0.305, 0.305)
+	grid.CellPadding = UDim2.fromScale(0.04, 0.04)
+	grid.VerticalAlignment = Enum.VerticalAlignment.Top
 	grid.Parent = container
 
 	local entries = {
-		{ id = "Rods", icon = "rod", key = "HUD_Rods", color = Color3.fromHex("#2185E8") },
-		{ id = "Shop", icon = "apple", key = "HUD_Baits", color = Color3.fromHex("#DF3838") },
-		{ id = "Inventory", icon = "bag", key = "HUD_Inventory", color = Color3.fromHex("#8E44EC") },
-		{ id = "Upgrades", icon = "up", key = "HUD_Upgrades", color = Color3.fromHex("#00A896") },
-		{ id = "Index", icon = "book", key = "HUD_Index", color = Color3.fromHex("#E89B00") },
-		{ id = "Rebirth", icon = "rebirth", key = "HUD_Rebirth", color = Color3.fromHex("#E63570") },
-		{ id = "Store", icon = "store", key = "HUD_Store", color = Color3.fromHex("#2FA84F") },
-		{ id = "Settings", icon = "gear", key = "HUD_Settings", color = Color3.fromHex("#566280") },
-		{ id = "Admin", icon = "admin", key = "HUD_Admin", color = Color3.fromHex("#C62828") },
+		{ id = "Rods", icon = "rod", key = "HUD_Rods", color = Color3.fromHex("#F5C77E") },
+		{ id = "Shop", icon = "apple", key = "HUD_Baits", color = Color3.fromHex("#F28E82") },
+		{ id = "Inventory", icon = "bag", key = "HUD_Inventory", color = Color3.fromHex("#8EE3DA") },
+		{ id = "Upgrades", icon = "up", key = "HUD_Upgrades", color = Color3.fromHex("#A6E896") },
+		{ id = "Index", icon = "book", key = "HUD_Index", color = Color3.fromHex("#C4A5F2") },
+		{ id = "Rebirth", icon = "rebirth", key = "HUD_Rebirth", color = Color3.fromHex("#8EDDF7") },
+		{ id = "Store", icon = "store", key = "HUD_Store", color = Color3.fromHex("#F9CF5D") },
+		{ id = "Settings", icon = "gear", key = "HUD_Settings", color = Color3.fromHex("#B4C8D0") },
+		{ id = "Admin", icon = "admin", key = "HUD_Admin", color = Color3.fromHex("#D1B6F5") },
 	}
 	for order, entry in entries do
 		local button = Components.IconButton(entry.icon, T(entry.key), entry.color, function()
@@ -376,23 +507,24 @@ local function buildMenu(root: ScreenGui)
 	end
 end
 
-local function buildThrowButtons(root: ScreenGui)
+-- Botão de arremesso mobile no estilo Figma dourado
+local function buildThrowButton(root: ScreenGui)
 	local T = Localization.T
 	local throwButton = Instance.new("TextButton")
 	throwButton.Name = "ThrowButton"
 	throwButton.AnchorPoint = Vector2.new(1, 1)
-	throwButton.Position = UDim2.fromScale(0.975, 0.8)
-	throwButton.Size = UDim2.fromScale(0.18, 0.18)
+	throwButton.Position = UDim2.fromScale(0.975, 0.82)
+	throwButton.Size = UDim2.fromScale(0.175, 0.175)
 	throwButton.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	throwButton.BackgroundColor3 = Theme.Accent
+	throwButton.BackgroundColor3 = Theme.Coins
 	throwButton.AutoButtonColor = false
 	throwButton.BorderSizePixel = 0
 	throwButton.Text = ""
 	throwButton.Parent = root
-	Theme.pixelCorner(throwButton, 4)
-	Theme.stroke(throwButton, 3.5)
-	Theme.gradient(throwButton, Theme.lighten(Theme.Accent, 0.15), Theme.darken(Theme.Accent, 0.15))
-	Theme.pixelBevel(throwButton, Theme.Accent, 5)
+	Theme.corner(throwButton, nil, 16)
+	Theme.stroke(throwButton, 3, Theme.Stroke)
+	Theme.gradient(throwButton, Theme.lighten(Theme.Coins, 0.1), Theme.darken(Theme.Coins, 0.1))
+	Theme.pixelBevel(throwButton, Theme.Coins, 5)
 
 	local rodIco = PixelIcons.Create("rod")
 	if rodIco then
@@ -405,9 +537,11 @@ local function buildThrowButtons(root: ScreenGui)
 	local throwLbl = Components.Label({
 		Text = T("HUD_Throw"),
 		Font = Theme.TitleFont,
+		Color = Theme.Ink,
 		Size = UDim2.fromScale(0.9, 0.28),
 		Position = UDim2.fromScale(0.05, 0.64),
 		MaxSize = 22,
+		Stroke = false,
 		Parent = throwButton,
 	})
 	throwLbl.ZIndex = 3
@@ -417,7 +551,7 @@ local function buildThrowButtons(root: ScreenGui)
 	cooldown.AnchorPoint = Vector2.new(0, 1)
 	cooldown.Position = UDim2.fromScale(0, 1)
 	cooldown.Size = UDim2.fromScale(1, 0)
-	cooldown.BackgroundColor3 = Color3.new(0, 0, 0)
+	cooldown.BackgroundColor3 = Theme.Ink
 	cooldown.BackgroundTransparency = 0.45
 	cooldown.BorderSizePixel = 0
 	cooldown.ZIndex = 4
@@ -439,54 +573,67 @@ local function buildThrowButtons(root: ScreenGui)
 	end
 	track(UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateVisibility))
 	updateVisibility()
-
-	-- Botão Auto
-	local autoButton = Components.Button("", Theme.PanelLight, function()
-		local settings = DataController:Get("Settings") or {}
-		Components.Invoke("SetSetting", "AutoThrow", not settings.AutoThrow)
-	end)
-	autoButton.Name = "AutoButton"
-	autoButton.AnchorPoint = Vector2.new(1, 0)
-	autoButton.Position = UDim2.fromScale(0.986, 0.375)
-	autoButton.Size = UDim2.fromScale(0.22, 0.068)
-	autoButton.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	autoButton.Parent = root
-	local function refreshAuto()
-		local settings = DataController:Get("Settings") or {}
-		autoButton.Visible = DataController:HasPass("AutoThrow") or player:GetAttribute("IsAdmin") == true
-		autoButton.Text = if settings.AutoThrow then T("HUD_AutoOn") else T("HUD_AutoOff")
-		Components.SetButtonColor(autoButton, if settings.AutoThrow then Theme.Success else Theme.Disabled)
-	end
-	track(DataController:OnChanged("Settings.AutoThrow", refreshAuto))
-	track(DataController.PassesChanged:Connect(refreshAuto))
-	refreshAuto()
 end
 
+-- Banner roxo do Evento Celestial no topo-centro com ovo + troféu pixel (Figma Frame 1/4)
 local function buildEventBanner(root: ScreenGui)
 	local T = Localization.T
-	local banner = makeHudBox(root, "EventBanner", Color3.fromHex("#F5B700"))
+	local banner = Instance.new("Frame")
+	banner.Name = "EventBanner"
 	banner.AnchorPoint = Vector2.new(0.5, 0)
-	banner.Position = UDim2.fromScale(0.5, 0.02)
-	banner.Size = UDim2.fromScale(0.58, 0.06)
+	banner.Position = UDim2.fromScale(0.5, 0.018)
+	banner.Size = UDim2.fromScale(0.54, 0.072)
 	banner.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	banner.BackgroundColor3 = Theme.EventPurple
+	banner.BorderSizePixel = 0
+	banner.Parent = root
+	Theme.corner(banner, nil, 14)
+	Theme.stroke(banner, 2.5, Theme.Stroke)
+	Theme.gradient(banner, Theme.lighten(Theme.EventPurple, 0.14), Theme.darken(Theme.EventPurple, 0.14))
+	Theme.pixelBevel(banner, Theme.EventPurple, 4)
 
 	local eggIco = PixelIcons.Create("egg")
 	if eggIco then
 		eggIco.AnchorPoint = Vector2.new(0, 0.5)
-		eggIco.Position = UDim2.fromScale(0.03, 0.5)
+		eggIco.Position = UDim2.fromScale(0.035, 0.48)
 		eggIco.Size = UDim2.fromScale(0.68, 0.68)
 		eggIco.ZIndex = 3
 		eggIco.Parent = banner
 	end
 
+	local trophyIco = PixelIcons.Create("trophy")
+	if trophyIco then
+		trophyIco.AnchorPoint = Vector2.new(1, 0.5)
+		trophyIco.Position = UDim2.fromScale(0.965, 0.48)
+		trophyIco.Size = UDim2.fromScale(0.58, 0.58)
+		trophyIco.ZIndex = 3
+		trophyIco.Parent = banner
+	end
+
+	local eyebrow = Components.Label({
+		Name = "Eyebrow",
+		Text = T("HUD_EventEyebrow"),
+		Font = Theme.TextFont,
+		Color = Color3.fromHex("#DCCBFF"),
+		Size = UDim2.fromScale(0.68, 0.3),
+		Position = UDim2.fromScale(0.16, 0.1),
+		XAlign = Enum.TextXAlignment.Left,
+		MaxSize = 11,
+		Stroke = false,
+		Parent = banner,
+	})
+	eyebrow.ZIndex = 3
+
 	local label = Components.Label({
+		Name = "Timer",
 		Text = "",
 		Font = Theme.TitleFont,
-		Color = Theme.Coins,
-		Size = UDim2.fromScale(0.84, 0.78),
-		Position = UDim2.fromScale(0.13, 0.11),
+		Color = Theme.Text,
+		Size = UDim2.fromScale(0.68, 0.52),
+		Position = UDim2.fromScale(0.16, 0.38),
 		XAlign = Enum.TextXAlignment.Left,
-		MaxSize = 24,
+		MaxSize = 22,
+		Stroke = true,
 		Parent = banner,
 	})
 	label.ZIndex = 3
@@ -516,16 +663,15 @@ local function buildEventBanner(root: ScreenGui)
 	end)
 end
 
--- Hotbar Dark Pixel-Voxel embaixo: [1] Vara Equipada em 3D + [2] Ícone Pixel-Art do Mapa!
--- Equipa/desequipa as mesmas ferramentas do servidor (FishingRod e Mapa) via clique/toque ou teclas 1/2.
+-- Hotbar Figma embaixo: [1] Vara (creme dourado + 3D ao vivo) e [2] Mapa (creme menta + pixel map)
 local function buildHotbar(root: ScreenGui)
 	local T = Localization.T
 
 	local bar = Instance.new("Frame")
 	bar.Name = "PixelHotbar"
 	bar.AnchorPoint = Vector2.new(0.5, 1)
-	bar.Position = UDim2.fromScale(0.5, 0.985)
-	bar.Size = UDim2.fromScale(0.24, 0.105)
+	bar.Position = UDim2.fromScale(0.5, 0.98)
+	bar.Size = UDim2.fromScale(0.255, 0.112)
 	bar.SizeConstraint = Enum.SizeConstraint.RelativeYY
 	bar.BackgroundTransparency = 1
 	bar.ZIndex = 6
@@ -560,13 +706,13 @@ local function buildHotbar(root: ScreenGui)
 		end
 	end
 
-	type SlotRef = { button: TextButton, rim: UIStroke, holder: Frame }
+	type SlotRef = { button: TextButton, stroke: UIStroke, holder: Frame, baseColor: Color3 }
 
 	local function createSlot(
 		order: number,
 		keyText: string,
 		captionText: string,
-		accent: Color3,
+		baseColor: Color3,
 		toolName: string
 	): SlotRef
 		local btn = Instance.new("TextButton")
@@ -574,48 +720,50 @@ local function buildHotbar(root: ScreenGui)
 		btn.LayoutOrder = order
 		btn.AutoButtonColor = false
 		btn.Text = ""
-		btn.BackgroundColor3 = Theme.Panel
+		btn.BackgroundColor3 = baseColor
 		btn.BorderSizePixel = 0
 		btn.Size = UDim2.fromScale(0.45, 0.96)
 		btn.ZIndex = 6
 		btn.Parent = bar
-		Theme.pixelCorner(btn, 2)
-		Theme.stroke(btn, 3, Theme.Stroke)
-		Theme.pixelBevel(btn, Theme.Panel, 4)
+		Theme.corner(btn, nil, 12)
+		local stroke = Theme.stroke(btn, 2.8, Theme.Stroke)
+		Theme.gradient(btn, Theme.lighten(baseColor, 0.1), Theme.darken(baseColor, 0.08))
+		Theme.pixelBevel(btn, baseColor, 4)
 
 		local aspect = Instance.new("UIAspectRatioConstraint")
-		aspect.AspectRatio = 1.05
+		aspect.AspectRatio = 1.02
 		aspect.Parent = btn
 
-		local rimFrame = Instance.new("Frame")
-		rimFrame.Name = "ActiveRim"
-		rimFrame.BackgroundTransparency = 1
-		rimFrame.Position = UDim2.fromOffset(2, 2)
-		rimFrame.Size = UDim2.new(1, -4, 1, -4)
-		rimFrame.ZIndex = 7
-		rimFrame.Parent = btn
-		local rim = Theme.stroke(rimFrame, 2.5, accent)
-		rim.Enabled = false
+		-- Crachá escuro quadrado da tecla (1 / 2) no canto superior esquerdo (igual ao Figma)
+		local keyBox = Instance.new("Frame")
+		keyBox.Name = "KeyBox"
+		keyBox.BackgroundColor3 = Theme.Ink
+		keyBox.BorderSizePixel = 0
+		keyBox.Position = UDim2.fromScale(0.08, 0.08)
+		keyBox.Size = UDim2.fromScale(0.24, 0.24)
+		keyBox.ZIndex = 9
+		keyBox.Parent = btn
+		Theme.corner(keyBox, nil, 5)
 
-		local keyBadge = Components.Label({
+		local keyLbl = Components.Label({
 			Name = "KeyNum",
 			Text = keyText,
 			Font = Theme.TitleFont,
-			Color = accent,
-			Size = UDim2.fromScale(0.28, 0.26),
-			Position = UDim2.fromScale(0.05, 0.04),
-			XAlign = Enum.TextXAlignment.Left,
-			MaxSize = 15,
-			Parent = btn,
+			Color = Theme.Text,
+			Size = UDim2.fromScale(0.88, 0.88),
+			Position = UDim2.fromScale(0.06, 0.06),
+			MaxSize = 14,
+			Stroke = false,
+			Parent = keyBox,
 		})
-		keyBadge.ZIndex = 9
+		keyLbl.ZIndex = 10
 
 		local holder = Instance.new("Frame")
 		holder.Name = "IconHolder"
 		holder.BackgroundTransparency = 1
 		holder.AnchorPoint = Vector2.new(0.5, 0)
-		holder.Position = UDim2.fromScale(0.5, 0.06)
-		holder.Size = UDim2.fromScale(0.68, 0.68)
+		holder.Position = UDim2.fromScale(0.52, 0.08)
+		holder.Size = UDim2.fromScale(0.64, 0.64)
 		holder.ZIndex = 8
 		holder.Parent = btn
 
@@ -623,10 +771,11 @@ local function buildHotbar(root: ScreenGui)
 			Name = "Caption",
 			Text = captionText,
 			Font = Theme.TitleFont,
-			Color = Theme.Text,
+			Color = Theme.Ink,
 			Size = UDim2.fromScale(0.92, 0.24),
-			Position = UDim2.fromScale(0.04, 0.72),
-			MaxSize = 14,
+			Position = UDim2.fromScale(0.04, 0.71),
+			MaxSize = 15,
+			Stroke = false,
 			Parent = btn,
 		})
 		caption.ZIndex = 9
@@ -636,11 +785,11 @@ local function buildHotbar(root: ScreenGui)
 			toggleTool(toolName)
 		end)
 
-		return { button = btn, rim = rim, holder = holder }
+		return { button = btn, stroke = stroke, holder = holder, baseColor = baseColor }
 	end
 
-	local rodSlot = createSlot(1, "1", T("Hotbar_Rod"), Theme.Coins, ROD_TOOL)
-	local mapSlot = createSlot(2, "2", T("Hotbar_Map"), Color3.fromHex("#38BDF8"), MAP_TOOL)
+	local rodSlot = createSlot(1, "1", T("Hotbar_Rod"), Color3.fromHex("#FCE08B"), ROD_TOOL)
+	local mapSlot = createSlot(2, "2", T("Hotbar_Map"), Color3.fromHex("#B5EBE2"), MAP_TOOL)
 
 	-- Ícone pixel art exclusivo do Mapa no slot [2]
 	local mapIcon = PixelIcons.Create("map")
@@ -652,7 +801,7 @@ local function buildHotbar(root: ScreenGui)
 		mapIcon.Parent = mapSlot.holder
 	end
 
-	-- Retrato 3D voxel da vara equipada no slot [1] (atualiza quando o jogador troca de vara!)
+	-- Retrato 3D voxel da vara equipada no slot [1]
 	local function refreshRodIcon()
 		rodSlot.holder:ClearAllChildren()
 		local rodId = tostring(DataController:Get("EquippedRod") or Rods.DefaultId)
@@ -665,7 +814,7 @@ local function buildHotbar(root: ScreenGui)
 			if fallback then
 				fallback.AnchorPoint = Vector2.new(0.5, 0.5)
 				fallback.Position = UDim2.fromScale(0.5, 0.5)
-				fallback.Size = UDim2.fromScale(0.9, 0.9)
+				fallback.Size = UDim2.fromScale(0.88, 0.88)
 				fallback.ZIndex = 8
 				fallback.Parent = rodSlot.holder
 			end
@@ -674,19 +823,22 @@ local function buildHotbar(root: ScreenGui)
 	track(DataController:OnChanged("EquippedRod", refreshRodIcon))
 	refreshRodIcon()
 
-	-- Realce visual do slot ativo conforme a ferramenta equipada na mão do personagem
 	local function refreshActive()
 		local character = player.Character
 		local hasRod = character ~= nil and character:FindFirstChild(ROD_TOOL) ~= nil
 		local hasMap = character ~= nil and character:FindFirstChild(MAP_TOOL) ~= nil
 
-		rodSlot.rim.Enabled = hasRod
-		rodSlot.button.BackgroundColor3 = if hasRod then Theme.PanelLight else Theme.Panel
-		Theme.pixelBevel(rodSlot.button, rodSlot.button.BackgroundColor3, 4)
+		rodSlot.stroke.Color = if hasRod then Color3.new(1, 1, 1) else Theme.Stroke
+		rodSlot.stroke.Thickness = if hasRod then 3.5 else 2.8
+		rodSlot.button.BackgroundColor3 = if hasRod
+			then Theme.lighten(rodSlot.baseColor, 0.14)
+			else rodSlot.baseColor
 
-		mapSlot.rim.Enabled = hasMap
-		mapSlot.button.BackgroundColor3 = if hasMap then Theme.PanelLight else Theme.Panel
-		Theme.pixelBevel(mapSlot.button, mapSlot.button.BackgroundColor3, 4)
+		mapSlot.stroke.Color = if hasMap then Color3.new(1, 1, 1) else Theme.Stroke
+		mapSlot.stroke.Thickness = if hasMap then 3.5 else 2.8
+		mapSlot.button.BackgroundColor3 = if hasMap
+			then Theme.lighten(mapSlot.baseColor, 0.14)
+			else mapSlot.baseColor
 	end
 
 	local function watchCharacter(character: Model)
@@ -708,7 +860,6 @@ local function buildHotbar(root: ScreenGui)
 		watchCharacter(player.Character)
 	end
 
-	-- Atalhos de teclado 1 e 2 (mantém exatamente o mesmo comportamento da hotbar nativa!)
 	track(UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then
 			return
@@ -736,9 +887,9 @@ local function build()
 	Components.SetRoot(root)
 
 	buildCoins(root)
-	buildNextZone(root)
+	buildNextZoneAndAuto(root)
 	buildMenu(root)
-	buildThrowButtons(root)
+	buildThrowButton(root)
 	buildEventBanner(root)
 	buildDockHint(root)
 	buildHotbar(root)

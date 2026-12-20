@@ -1,6 +1,7 @@
 --!strict
--- Upgrades no estilo Dark Pixel-Voxel: ícones pixel-art, barra segmentada de nível,
--- efeito atual → próximo e botão tátil Comprar / MÁX.
+-- Upgrades no estilo do Figma ("Componentes da Doca"):
+-- cabeçalho creme com saldo ao vivo, cartões pergaminho creme com emblema pastel,
+-- barra arredondada de nível e botão dourado/aço de compra.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -26,10 +27,10 @@ local ICON_IDS: { [string]: string } = {
 }
 
 local ACCENTS: { [string]: Color3 } = {
-	Luck = Color3.fromHex("#2FA84F"),
-	TeamSlots = Color3.fromHex("#2185E8"),
-	Backpack = Color3.fromHex("#F59E0B"),
-	TrainBoost = Color3.fromHex("#38BDF8"),
+	Luck = Theme.Lime,
+	TeamSlots = Theme.Sky,
+	Backpack = Theme.Accent,
+	TrainBoost = Theme.Secondary,
 }
 
 local function passes(): { [string]: boolean }
@@ -57,9 +58,55 @@ local function effectValue(upgradeId: string, level: number): string
 	return ""
 end
 
+local function mountHeaderCoinPill(titleBar: Frame): TextLabel
+	local pill = Instance.new("Frame")
+	pill.Name = "CoinsPill"
+	pill.AnchorPoint = Vector2.new(1, 0.5)
+	pill.Position = UDim2.new(0.982, -66, 0.48, 0)
+	pill.Size = UDim2.fromScale(0.18, 0.6)
+	pill.BackgroundColor3 = Theme.Panel
+	pill.BorderSizePixel = 0
+	pill.ZIndex = 5
+	pill.Parent = titleBar
+	Theme.corner(pill, nil, 10)
+	Theme.stroke(pill, 2.2, Theme.Stroke)
+	Theme.gradient(pill, Theme.PanelLight, Theme.Background)
+
+	local limit = Instance.new("UISizeConstraint")
+	limit.MinSize = Vector2.new(96, 26)
+	limit.MaxSize = Vector2.new(185, 48)
+	limit.Parent = pill
+
+	local coinIcon = PixelIcons.Create("coin")
+	if coinIcon then
+		coinIcon.AnchorPoint = Vector2.new(0, 0.5)
+		coinIcon.Position = UDim2.fromScale(0.07, 0.5)
+		coinIcon.Size = UDim2.fromScale(0.68, 0.68)
+		coinIcon.ZIndex = 6
+		coinIcon.Parent = pill
+	end
+
+	local lbl = Components.Label({
+		Name = "Amount",
+		Text = "0",
+		Font = Theme.TitleFont,
+		Color = Theme.Coins,
+		Size = UDim2.fromScale(0.68, 0.78),
+		Position = UDim2.fromScale(0.28, 0.11),
+		XAlign = Enum.TextXAlignment.Left,
+		MaxSize = 22,
+		Stroke = true,
+		Parent = pill,
+	})
+	lbl.ZIndex = 6
+	return lbl
+end
+
 function UpgradesWindow.Create(track: (any) -> ()): Components.Window
 	local T = Localization.T
-	local window = Components.Window(T("Upgrades_Title"), Color3.fromHex("#2563EB"), "up")
+	local window = Components.Window(T("Upgrades_Title"), Theme.Lime, "up", T("Upgrades_Eyebrow"))
+	local headerCoins = mountHeaderCoinPill(window.TitleBar)
+
 	local scroll = Components.Scroll(window.Content)
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -77,7 +124,7 @@ function UpgradesWindow.Create(track: (any) -> ()): Components.Window
 
 	for _, upgrade in Upgrades.List do
 		local accent = ACCENTS[upgrade.Id] or Theme.Secondary
-		local row = Components.Card(Theme.Panel, accent)
+		local row = Components.Card(Theme.Cream)
 		row.Name = "Upgrade_" .. upgrade.Id
 		row.LayoutOrder = upgrade.Order
 		row.Size = UDim2.new(1, -12, 0, 0)
@@ -89,25 +136,25 @@ function UpgradesWindow.Create(track: (any) -> ()): Components.Window
 		aspect.DominantAxis = Enum.DominantAxis.Width
 		aspect.Parent = row
 
-		-- Moldura escura quadrada para o ícone pixel-art
+		-- Emblema pastel quadrado com ícone pixel-art
 		local iconFrame = Instance.new("Frame")
 		iconFrame.Name = "IconFrame"
-		iconFrame.BackgroundColor3 = Theme.PanelDeep
+		iconFrame.BackgroundColor3 = accent
 		iconFrame.BorderSizePixel = 0
 		iconFrame.AnchorPoint = Vector2.new(0, 0.5)
 		iconFrame.Position = UDim2.fromScale(0.025, 0.5)
-		iconFrame.Size = UDim2.fromScale(0.74, 0.74)
+		iconFrame.Size = UDim2.fromScale(0.72, 0.72)
 		iconFrame.SizeConstraint = Enum.SizeConstraint.RelativeYY
 		iconFrame.ZIndex = 3
 		iconFrame.Parent = row
-		Theme.pixelCorner(iconFrame, 2)
-		Theme.stroke(iconFrame, 2, accent)
+		Theme.corner(iconFrame, nil, 10)
+		Theme.stroke(iconFrame, 2.2, Theme.Stroke)
 
 		local art = PixelIcons.Create(ICON_IDS[upgrade.Id] or "up")
 		if art then
 			art.AnchorPoint = Vector2.new(0.5, 0.5)
 			art.Position = UDim2.fromScale(0.5, 0.5)
-			art.Size = UDim2.fromScale(0.72, 0.72)
+			art.Size = UDim2.fromScale(0.7, 0.7)
 			art.ZIndex = 4
 			art.Parent = iconFrame
 		end
@@ -115,44 +162,57 @@ function UpgradesWindow.Create(track: (any) -> ()): Components.Window
 		local titleLbl = Components.Label({
 			Text = T(upgrade.NameKey),
 			Font = Theme.TitleFont,
+			Color = Theme.Ink,
 			Size = UDim2.fromScale(0.34, 0.34),
 			Position = UDim2.fromScale(0.155, 0.08),
 			XAlign = Enum.TextXAlignment.Left,
-			MaxSize = 24,
+			MaxSize = 23,
+			Stroke = false,
 			Parent = row,
 		})
 		titleLbl.ZIndex = 3
 
+		local levelPill = Instance.new("Frame")
+		levelPill.Name = "LevelPill"
+		levelPill.BackgroundColor3 = Theme.PanelDeep
+		levelPill.BorderSizePixel = 0
+		levelPill.Position = UDim2.fromScale(0.535, 0.1)
+		levelPill.Size = UDim2.fromScale(0.18, 0.28)
+		levelPill.ZIndex = 3
+		levelPill.Parent = row
+		Theme.corner(levelPill, nil, 6)
+
 		local level = Components.Label({
 			Text = "",
 			Font = Theme.TitleFont,
-			Color = accent,
-			Size = UDim2.fromScale(0.22, 0.32),
-			Position = UDim2.fromScale(0.495, 0.09),
-			XAlign = Enum.TextXAlignment.Right,
-			MaxSize = 18,
-			Parent = row,
+			Color = Theme.Text,
+			Size = UDim2.fromScale(0.9, 0.82),
+			Position = UDim2.fromScale(0.05, 0.09),
+			MaxSize = 14,
+			Stroke = false,
+			Parent = levelPill,
 		})
-		level.ZIndex = 3
+		level.ZIndex = 4
 
-		local bar = Components.ProgressBar(accent, math.min(upgrade.MaxLevel, 10))
-		bar.Frame.Position = UDim2.fromScale(0.155, 0.44)
-		bar.Frame.Size = UDim2.fromScale(0.56, 0.19)
+		local bar = Components.ProgressBar(Theme.Success)
+		bar.Frame.Position = UDim2.fromScale(0.155, 0.45)
+		bar.Frame.Size = UDim2.fromScale(0.56, 0.18)
 		bar.Frame.ZIndex = 3
 		bar.Frame.Parent = row
 
 		local effect = Components.Label({
 			Text = "",
-			Color = Theme.SubText,
-			Size = UDim2.fromScale(0.56, 0.28),
-			Position = UDim2.fromScale(0.155, 0.66),
+			Color = Theme.InkMuted,
+			Size = UDim2.fromScale(0.56, 0.27),
+			Position = UDim2.fromScale(0.155, 0.67),
 			XAlign = Enum.TextXAlignment.Left,
-			MaxSize = 16,
+			MaxSize = 15,
+			Stroke = false,
 			Parent = row,
 		})
 		effect.ZIndex = 3
 
-		local button = Components.Button("", Theme.Success, function()
+		local button = Components.Button("", Theme.Coins, function()
 			Components.Invoke("BuyUpgrade", upgrade.Id)
 		end)
 		button.Size = UDim2.fromScale(0.245, 0.68)
@@ -168,6 +228,7 @@ function UpgradesWindow.Create(track: (any) -> ()): Components.Window
 		if not data then
 			return
 		end
+		headerCoins.Text = Format.short(data.Coins or 0)
 		for _, upgrade in Upgrades.List do
 			local row = rows[upgrade.Id]
 			local current = data.Upgrades[upgrade.Id] or 0
@@ -177,7 +238,7 @@ function UpgradesWindow.Create(track: (any) -> ()): Components.Window
 			if maxed then
 				row.effect.Text = T("UpgradeEffectMax_" .. upgrade.Id, { effectValue(upgrade.Id, current) })
 				row.button.Text = T("Upgrades_Max")
-				Components.SetButtonColor(row.button, Theme.Disabled)
+				Components.SetButtonColor(row.button, Theme.Success)
 			else
 				row.effect.Text = T(
 					upgrade.EffectKey,
@@ -187,7 +248,7 @@ function UpgradesWindow.Create(track: (any) -> ()): Components.Window
 				row.button.Text = T("Upgrades_Buy", { Format.short(cost) })
 				Components.SetButtonColor(
 					row.button,
-					if data.Coins >= cost then Theme.Success else Theme.Disabled
+					if data.Coins >= cost then Theme.Coins else Theme.Disabled
 				)
 			end
 		end

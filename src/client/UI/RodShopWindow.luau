@@ -1,7 +1,8 @@
 --!strict
--- Loja de Varas no estilo Dark Pixel-Voxel:
--- destaque no topo com a vara equipada girando em 3D (ViewportFrame real de Models/Rods),
--- seguido por grade 2 colunas com retratos 3D voxel de todas as 16 varas, sorte e botão Comprar/Equipar.
+-- Loja de Varas no estilo do Figma (Frame 2/4 — "EQUIPAMENTOS DA DOCA / Loja de Varas"):
+-- cabeçalho creme com pílula de moedas ao vivo, coluna esquerda creme "01 / SEU EQUIPAMENTO"
+-- com vitrine 3D da vara equipada + selo "EQUIPADA" + barra dourada de Sorte,
+-- e coluna direita "02 / CATÁLOGO" em grade 3 colunas de cartões creme com retratos 3D girando.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -18,169 +19,328 @@ local DataController = require(script.Parent.Parent.Controllers.DataController)
 
 local RodShopWindow = {}
 
--- Moldura escura pixelada com retrato 3D voxel da vara (Models/Rods/<id>) + fallback pixel art
-local function mountRodPortrait(parent: Instance, rod: Rods.Rod): Model?
-	local box = Instance.new("Frame")
-	box.Name = "Portrait"
-	box.AnchorPoint = Vector2.new(0, 0.5)
-	box.Position = UDim2.fromScale(0.04, 0.5)
-	box.Size = UDim2.fromScale(0.8, 0.8)
-	box.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	box.BackgroundColor3 = Theme.darken(rod.Color, 0.72)
-	box.BorderSizePixel = 0
-	box.ZIndex = 3
-	box.Parent = parent
-	Theme.pixelCorner(box, 2)
-	Theme.stroke(box, 2, if rod.Neon then rod.Accent else rod.Color)
+type Spin = { model: Model, base: CFrame, center: Vector3 }
 
-	local innerRim = Instance.new("Frame")
-	innerRim.BackgroundTransparency = 1
-	innerRim.Position = UDim2.fromOffset(2, 2)
-	innerRim.Size = UDim2.new(1, -4, 1, -4)
-	innerRim.ZIndex = 4
-	innerRim.Parent = box
-	Theme.stroke(innerRim, 1.5, Theme.Stroke)
+local function spinEntry(model: Model): Spin
+	local cf = model:GetBoundingBox()
+	return { model = model, base = model:GetPivot(), center = cf.Position }
+end
 
-	local vp, model = Components.RodViewport(rod.Id, 1.06)
-	if vp then
-		vp.ZIndex = 3
-		vp.Parent = box
-		return model
+local function spin(item: Spin, angle: number)
+	local c = item.center
+	item.model:PivotTo(CFrame.new(c) * CFrame.Angles(0, angle, 0) * CFrame.new(-c) * item.base)
+end
+
+local function mountHeaderCoinPill(titleBar: Frame): TextLabel
+	local pill = Instance.new("Frame")
+	pill.Name = "CoinsPill"
+	pill.AnchorPoint = Vector2.new(1, 0.5)
+	pill.Position = UDim2.new(0.982, -66, 0.48, 0)
+	pill.Size = UDim2.fromScale(0.18, 0.6)
+	pill.BackgroundColor3 = Theme.Panel
+	pill.BorderSizePixel = 0
+	pill.ZIndex = 5
+	pill.Parent = titleBar
+	Theme.corner(pill, nil, 10)
+	Theme.stroke(pill, 2.2, Theme.Stroke)
+	Theme.gradient(pill, Theme.PanelLight, Theme.Background)
+
+	local limit = Instance.new("UISizeConstraint")
+	limit.MinSize = Vector2.new(96, 26)
+	limit.MaxSize = Vector2.new(185, 48)
+	limit.Parent = pill
+
+	local coinIcon = PixelIcons.Create("coin")
+	if coinIcon then
+		coinIcon.AnchorPoint = Vector2.new(0, 0.5)
+		coinIcon.Position = UDim2.fromScale(0.07, 0.5)
+		coinIcon.Size = UDim2.fromScale(0.68, 0.68)
+		coinIcon.ZIndex = 6
+		coinIcon.Parent = pill
 	end
 
-	local fallback = PixelIcons.Rod(rod.Color, rod.Accent, rod.Neon)
-	fallback.AnchorPoint = Vector2.new(0.5, 0.5)
-	fallback.Position = UDim2.fromScale(0.5, 0.5)
-	fallback.Size = UDim2.fromScale(0.84, 0.84)
-	fallback.ZIndex = 3
-	fallback.Parent = box
-	return nil
+	local lbl = Components.Label({
+		Name = "Amount",
+		Text = "0",
+		Font = Theme.TitleFont,
+		Color = Theme.Coins,
+		Size = UDim2.fromScale(0.68, 0.78),
+		Position = UDim2.fromScale(0.28, 0.11),
+		XAlign = Enum.TextXAlignment.Left,
+		MaxSize = 22,
+		Stroke = true,
+		Parent = pill,
+	})
+	lbl.ZIndex = 6
+	return lbl
+end
+
+local function rodWellColor(rod: Rods.Rod): Color3
+	return Theme.darken(rod.Color, 0.5):Lerp(Color3.fromHex("#1B4955"), 0.48)
 end
 
 function RodShopWindow.Create(track: (any) -> ()): Components.Window
 	local T = Localization.T
-	local window = Components.Window(T("Rods_Title"), Color3.fromHex("#2185E8"), "rod")
+	local window = Components.Window(T("Rods_Title"), Theme.Secondary, "rod", T("Rods_Eyebrow"))
+	local headerCoins = mountHeaderCoinPill(window.TitleBar)
 
-	-- Destaque da vara equipada no topo (com ViewportFrame 3D girando!)
-	local hero = Components.Card(Color3.fromHex("#282348"), Color3.fromHex("#A855F7"))
-	hero.Name = "EquippedHero"
-	hero.Size = UDim2.fromScale(1, 0.24)
+	-- ========================================================================
+	-- COLUNA ESQUERDA: 01 / SEU EQUIPAMENTO (Cartão creme alto)
+	-- ========================================================================
+	local hero = Components.Card(Theme.Cream)
+	hero.Name = "EquippedShowcase"
+	hero.Position = UDim2.fromScale(0, 0)
+	hero.Size = UDim2.fromScale(0.325, 1)
 	hero.Parent = window.Content
 
-	local heroBox = Instance.new("Frame")
-	heroBox.Name = "HeroPortrait"
-	heroBox.AnchorPoint = Vector2.new(0, 0.5)
-	heroBox.Position = UDim2.fromScale(0.025, 0.5)
-	heroBox.Size = UDim2.fromScale(0.82, 0.82)
-	heroBox.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	heroBox.BackgroundColor3 = Theme.PanelDeep
-	heroBox.BorderSizePixel = 0
-	heroBox.ZIndex = 3
-	heroBox.Parent = hero
-	Theme.pixelCorner(heroBox, 2)
-	local heroStroke = Theme.stroke(heroBox, 2.5, Theme.Coins)
+	local heroEyebrow = Components.Label({
+		Name = "Eyebrow",
+		Text = T("Rods_YourGear"),
+		Font = Theme.TextFont,
+		Color = Theme.InkMuted,
+		Size = UDim2.fromScale(0.88, 0.052),
+		Position = UDim2.fromScale(0.06, 0.028),
+		XAlign = Enum.TextXAlignment.Left,
+		MaxSize = 12,
+		Stroke = false,
+		Parent = hero,
+	})
+	heroEyebrow.ZIndex = 3
+
+	local heroWell = Instance.new("Frame")
+	heroWell.Name = "HeroPortrait"
+	heroWell.Position = UDim2.fromScale(0.06, 0.092)
+	heroWell.Size = UDim2.fromScale(0.88, 0.54)
+	heroWell.BackgroundColor3 = Color3.fromHex("#1B4955")
+	heroWell.BorderSizePixel = 0
+	heroWell.ClipsDescendants = true
+	heroWell.ZIndex = 3
+	heroWell.Parent = hero
+	Theme.corner(heroWell, nil, 11)
+	Theme.stroke(heroWell, 2.2, Theme.Stroke)
+
+	local heroViewportHolder = Instance.new("Frame")
+	heroViewportHolder.Name = "ViewportHolder"
+	heroViewportHolder.BackgroundTransparency = 1
+	heroViewportHolder.Size = UDim2.fromScale(1, 1)
+	heroViewportHolder.ZIndex = 3
+	heroViewportHolder.Parent = heroWell
+
+	-- Selo verde menta "EQUIPADA" no topo esquerdo da vitrine (igual ao Figma!)
+	local eqBadge = Instance.new("Frame")
+	eqBadge.Name = "EquippedBadge"
+	eqBadge.Position = UDim2.fromScale(0.05, 0.05)
+	eqBadge.Size = UDim2.fromScale(0.46, 0.125)
+	eqBadge.BackgroundColor3 = Theme.Success
+	eqBadge.BorderSizePixel = 0
+	eqBadge.ZIndex = 6
+	eqBadge.Parent = heroWell
+	Theme.corner(eqBadge, nil, 7)
+	Theme.stroke(eqBadge, 1.8, Theme.Stroke)
+
+	local checkIco = PixelIcons.Create("check")
+	if checkIco then
+		checkIco.AnchorPoint = Vector2.new(0, 0.5)
+		checkIco.Position = UDim2.fromScale(0.08, 0.5)
+		checkIco.Size = UDim2.fromScale(0.62, 0.62)
+		checkIco.ZIndex = 7
+		checkIco.Parent = eqBadge
+	end
+
+	local eqBadgeLbl = Components.Label({
+		Text = string.upper(T("Rods_Equipped")),
+		Font = Theme.TitleFont,
+		Color = Theme.Ink,
+		Size = UDim2.fromScale(0.68, 0.8),
+		Position = UDim2.fromScale(0.28, 0.1),
+		XAlign = Enum.TextXAlignment.Left,
+		MaxSize = 12,
+		Stroke = false,
+		Parent = eqBadge,
+	})
+	eqBadgeLbl.ZIndex = 7
 
 	local currentName = Components.Label({
+		Name = "CurrentName",
 		Text = "",
 		Font = Theme.TitleFont,
-		Color = Theme.Coins,
-		Size = UDim2.fromScale(0.74, 0.36),
-		Position = UDim2.fromScale(0.18, 0.08),
+		Color = Theme.Ink,
+		Size = UDim2.fromScale(0.88, 0.082),
+		Position = UDim2.fromScale(0.06, 0.655),
 		XAlign = Enum.TextXAlignment.Left,
-		MaxSize = 28,
+		MaxSize = 26,
+		Stroke = false,
 		Parent = hero,
 	})
 	currentName.ZIndex = 3
 
-	local luckBadge = Instance.new("Frame")
-	luckBadge.BackgroundColor3 = Theme.Success
-	luckBadge.BorderSizePixel = 0
-	luckBadge.Position = UDim2.fromScale(0.18, 0.46)
-	luckBadge.Size = UDim2.fromScale(0.24, 0.24)
-	luckBadge.ZIndex = 3
-	luckBadge.Parent = hero
-	Theme.pixelCorner(luckBadge, 2)
-	Theme.stroke(luckBadge, 1.5, Theme.Stroke)
-	Theme.pixelBevel(luckBadge, Theme.Success, 2)
-
-	local currentLuck = Components.Label({
-		Text = "",
-		Font = Theme.TitleFont,
-		Color = Theme.Text,
-		Size = UDim2.fromScale(0.92, 0.88),
-		Position = UDim2.fromScale(0.04, 0.06),
-		MaxSize = 18,
-		Parent = luckBadge,
-	})
-	currentLuck.ZIndex = 4
-
 	local trainHint = Components.Label({
-		Text = "",
-		Color = Color3.fromHex("#93C5FD"),
-		Size = UDim2.fromScale(0.78, 0.22),
-		Position = UDim2.fromScale(0.18, 0.74),
+		Name = "TrainHint",
+		Text = T("Rods_TrainHint"),
+		Font = Theme.TextFont,
+		Color = Theme.InkMuted,
+		Size = UDim2.fromScale(0.88, 0.092),
+		Position = UDim2.fromScale(0.06, 0.74),
 		XAlign = Enum.TextXAlignment.Left,
-		MaxSize = 17,
+		YAlign = Enum.TextYAlignment.Top,
+		MaxSize = 13,
+		Stroke = false,
 		Parent = hero,
 	})
 	trainHint.ZIndex = 3
 
-	-- Grade 2 colunas de todas as 16 varas com fotos 3D voxel
-	local scroll = Components.Scroll(window.Content, UDim2.fromScale(1, 0.73), UDim2.fromScale(0, 0.27))
-	local grid = Components.ResponsiveGrid(scroll, 2, 0.34, 8)
+	-- Pílula dourada de Sorte embaixo do cartão esquerdo (Figma Frame 2/4)
+	local luckPill = Instance.new("Frame")
+	luckPill.Name = "LuckPill"
+	luckPill.Position = UDim2.fromScale(0.06, 0.848)
+	luckPill.Size = UDim2.fromScale(0.88, 0.115)
+	luckPill.BackgroundColor3 = Theme.Coins
+	luckPill.BorderSizePixel = 0
+	luckPill.ZIndex = 3
+	luckPill.Parent = hero
+	Theme.corner(luckPill, nil, 9)
+	Theme.stroke(luckPill, 2.2, Theme.Stroke)
+	Theme.pixelBevel(luckPill, Theme.Coins, 3)
+
+	local starIco = PixelIcons.Create("star")
+	if starIco then
+		starIco.AnchorPoint = Vector2.new(0, 0.5)
+		starIco.Position = UDim2.fromScale(0.06, 0.48)
+		starIco.Size = UDim2.fromScale(0.62, 0.62)
+		starIco.ZIndex = 4
+		starIco.Parent = luckPill
+	end
+
+	local currentLuck = Components.Label({
+		Name = "CurrentLuck",
+		Text = "",
+		Font = Theme.TitleFont,
+		Color = Theme.Ink,
+		Size = UDim2.fromScale(0.74, 0.78),
+		Position = UDim2.fromScale(0.22, 0.1),
+		XAlign = Enum.TextXAlignment.Left,
+		MaxSize = 20,
+		Stroke = false,
+		Parent = luckPill,
+	})
+	currentLuck.ZIndex = 4
+
+	-- ========================================================================
+	-- COLUNA DIREITA: 02 / CATÁLOGO (grade 3 colunas de cartões creme)
+	-- ========================================================================
+	local rightCol = Instance.new("Frame")
+	rightCol.Name = "CatalogColumn"
+	rightCol.BackgroundTransparency = 1
+	rightCol.Position = UDim2.fromScale(0.345, 0)
+	rightCol.Size = UDim2.fromScale(0.655, 1)
+	rightCol.Parent = window.Content
+
+	Components.Label({
+		Name = "CatalogEyebrow",
+		Text = T("Rods_Catalog"),
+		Font = Theme.TextFont,
+		Color = Theme.Eyebrow,
+		Size = UDim2.fromScale(0.6, 0.05),
+		Position = UDim2.fromScale(0.005, 0.005),
+		XAlign = Enum.TextXAlignment.Left,
+		MaxSize = 13,
+		Stroke = false,
+		Parent = rightCol,
+	})
+
+	Components.Label({
+		Name = "CatalogCount",
+		Text = T("Rods_Count", { #Rods.List }),
+		Font = Theme.TextFont,
+		Color = Theme.Eyebrow,
+		Size = UDim2.fromScale(0.38, 0.05),
+		Position = UDim2.fromScale(0.615, 0.005),
+		XAlign = Enum.TextXAlignment.Right,
+		MaxSize = 13,
+		Stroke = false,
+		Parent = rightCol,
+	})
+
+	local scroll = Components.Scroll(rightCol, UDim2.fromScale(1, 0.935), UDim2.fromScale(0, 0.065))
+	local grid = Components.ResponsiveGrid(scroll, 3, 1.08, 8)
 	Components.FitCanvas(scroll, grid)
 
-	type Row = { button: TextButton, luck: TextLabel, card: Frame }
+	type Row = { button: TextButton, luck: TextLabel, card: Frame, stroke: UIStroke }
 	local rows: { [string]: Row } = {}
-
-	-- Retratos que giram (igual às frutas da loja de iscas): giro em volta do centro da vara
-	type Spin = { model: Model, base: CFrame, center: Vector3 }
 	local rodModels: { Spin } = {}
-	local function spinEntry(model: Model): Spin
-		local cf = model:GetBoundingBox()
-		return { model = model, base = model:GetPivot(), center = cf.Position }
-	end
-	local function spin(item: Spin, angle: number)
-		local c = item.center
-		item.model:PivotTo(CFrame.new(c) * CFrame.Angles(0, angle, 0) * CFrame.new(-c) * item.base)
-	end
 
 	for _, rod in Rods.List do
-		local accentCol = if rod.Neon then rod.Accent else rod.Color
-		local card = Components.Card(Theme.Panel, accentCol)
+		local card = Components.Card(Theme.Cream)
 		card.Name = rod.Id
 		card.LayoutOrder = rod.Order
 		card.Parent = scroll
+		local cardStroke = card:FindFirstChildOfClass("UIStroke") :: UIStroke
 
-		local portrait = mountRodPortrait(card, rod)
-		if portrait then
-			table.insert(rodModels, spinEntry(portrait))
+		-- Janela escura tingida do modelo 3D no topo do cartão (igual ao Figma Frame 2/4!)
+		local well = Instance.new("Frame")
+		well.Name = "Portrait"
+		well.Position = UDim2.fromScale(0.055, 0.05)
+		well.Size = UDim2.fromScale(0.89, 0.47)
+		well.BackgroundColor3 = rodWellColor(rod)
+		well.BorderSizePixel = 0
+		well.ClipsDescendants = true
+		well.ZIndex = 3
+		well.Parent = card
+		Theme.corner(well, nil, 8)
+		Theme.stroke(well, 2, Theme.Stroke)
+
+		local vp, model = Components.RodViewport(rod.Id, 1.06)
+		if vp and model then
+			vp.ZIndex = 3
+			vp.Parent = well
+			table.insert(rodModels, spinEntry(model))
+		else
+			local fallback = PixelIcons.Rod(rod.Color, rod.Accent, rod.Neon)
+			fallback.AnchorPoint = Vector2.new(0.5, 0.5)
+			fallback.Position = UDim2.fromScale(0.5, 0.5)
+			fallback.Size = UDim2.fromScale(0.76, 0.76)
+			fallback.ZIndex = 3
+			fallback.Parent = well
 		end
 
 		local nameLbl = Components.Label({
+			Name = "RodName",
 			Text = T(rod.NameKey),
 			Font = Theme.TitleFont,
-			Size = UDim2.fromScale(0.62, 0.3),
-			Position = UDim2.fromScale(0.35, 0.08),
+			Color = Theme.Ink,
+			Size = UDim2.fromScale(0.89, 0.13),
+			Position = UDim2.fromScale(0.055, 0.545),
 			XAlign = Enum.TextXAlignment.Left,
-			MaxSize = 22,
+			MaxSize = 18,
+			Stroke = false,
 			Parent = card,
 		})
 		nameLbl.ZIndex = 3
 
+		local miniStar = PixelIcons.Create("star")
+		if miniStar then
+			miniStar.AnchorPoint = Vector2.new(0, 0.5)
+			miniStar.Position = UDim2.fromScale(0.055, 0.715)
+			miniStar.Size = UDim2.fromScale(0.085, 0.085)
+			miniStar.ZIndex = 3
+			miniStar.Parent = card
+		end
+
 		local luckLbl = Components.Label({
+			Name = "Luck",
 			Text = "",
-			Font = Theme.TitleFont,
-			Color = Color3.fromHex("#4ADE80"),
-			Size = UDim2.fromScale(0.62, 0.22),
-			Position = UDim2.fromScale(0.35, 0.38),
+			Font = Theme.TextFont,
+			Color = Theme.InkMuted,
+			Size = UDim2.fromScale(0.76, 0.1),
+			Position = UDim2.fromScale(0.165, 0.665),
 			XAlign = Enum.TextXAlignment.Left,
-			MaxSize = 16,
+			MaxSize = 13,
+			Stroke = false,
 			Parent = card,
 		})
 		luckLbl.ZIndex = 3
 
-		local button = Components.Button("", Theme.Success, function()
+		local button = Components.Button("", Theme.Coins, function()
 			local owned = DataController:Get("OwnedRods") or {}
 			if owned[rod.Id] then
 				Components.Invoke("EquipRod", rod.Id)
@@ -188,41 +348,38 @@ function RodShopWindow.Create(track: (any) -> ()): Components.Window
 				Components.Invoke("BuyRod", rod.Id)
 			end
 		end)
-		button.Size = UDim2.fromScale(0.6, 0.32)
-		button.Position = UDim2.fromScale(0.35, 0.62)
+		button.Size = UDim2.fromScale(0.89, 0.175)
+		button.Position = UDim2.fromScale(0.055, 0.785)
 		button.ZIndex = 3
 		button.Parent = card
 
-		rows[rod.Id] = { button = button, luck = luckLbl, card = card }
+		rows[rod.Id] = { button = button, luck = luckLbl, card = card, stroke = cardStroke }
 	end
 
 	local heroRodId: string? = nil
-	local heroModel: Model? = nil
-	local heroBaseCF: CFrame = CFrame.new()
+	local heroSpin: Spin? = nil
 
 	local function refreshHeroModel(rod: Rods.Rod)
 		if heroRodId == rod.Id then
 			return
 		end
 		heroRodId = rod.Id
-		heroModel = nil
-		heroBox:ClearAllChildren()
-		heroBox.BackgroundColor3 = Theme.darken(rod.Color, 0.72)
-		heroStroke.Color = if rod.Neon then rod.Accent else Theme.Coins
+		heroSpin = nil
+		heroViewportHolder:ClearAllChildren()
+		heroWell.BackgroundColor3 = rodWellColor(rod)
 
-		local vp, model = Components.RodViewport(rod.Id, 1.04)
+		local vp, model = Components.RodViewport(rod.Id, 1.0)
 		if vp and model then
 			vp.ZIndex = 3
-			vp.Parent = heroBox
-			heroModel = model
-			heroBaseCF = model:GetPivot()
+			vp.Parent = heroViewportHolder
+			heroSpin = spinEntry(model)
 		else
 			local fallback = PixelIcons.Rod(rod.Color, rod.Accent, rod.Neon)
 			fallback.AnchorPoint = Vector2.new(0.5, 0.5)
 			fallback.Position = UDim2.fromScale(0.5, 0.5)
-			fallback.Size = UDim2.fromScale(0.84, 0.84)
+			fallback.Size = UDim2.fromScale(0.8, 0.8)
 			fallback.ZIndex = 3
-			fallback.Parent = heroBox
+			fallback.Parent = heroViewportHolder
 		end
 	end
 
@@ -232,9 +389,11 @@ function RodShopWindow.Create(track: (any) -> ()): Components.Window
 			return
 		end
 		local coins = data.Coins or 0
+		headerCoins.Text = Format.short(coins)
+
 		local owned = data.OwnedRods or {}
 		local equipped = Rods.get(data.EquippedRod or "") or Rods.get(Rods.DefaultId) :: Rods.Rod
-		currentName.Text = T("Rods_Current", { T(equipped.NameKey) })
+		currentName.Text = T(equipped.NameKey)
 		currentLuck.Text = T("Rods_Luck", { equipped.Luck })
 		trainHint.Text = T("Rods_TrainHint")
 		refreshHeroModel(equipped)
@@ -243,24 +402,36 @@ function RodShopWindow.Create(track: (any) -> ()): Components.Window
 			local row = rows[rod.Id]
 			row.luck.Text = T("Rods_Luck", { rod.Luck })
 			if rod.Id == equipped.Id then
+				row.card.BackgroundColor3 = Color3.fromHex("#E2FBE8")
+				row.stroke.Color = Theme.Success
+				row.stroke.Thickness = 3.2
+				Theme.pixelBevel(row.card, Color3.fromHex("#E2FBE8"), 3)
 				row.button.Text = T("Rods_Equipped")
-				Components.SetButtonColor(row.button, Theme.Disabled)
+				Components.SetButtonColor(row.button, Theme.Success)
 			elseif owned[rod.Id] then
+				row.card.BackgroundColor3 = Theme.Cream
+				row.stroke.Color = Theme.Stroke
+				row.stroke.Thickness = 2.4
+				Theme.pixelBevel(row.card, Theme.Cream, 3)
 				row.button.Text = T("Rods_Equip")
 				Components.SetButtonColor(row.button, Theme.Secondary)
 			else
+				row.card.BackgroundColor3 = Theme.Cream
+				row.stroke.Color = Theme.Stroke
+				row.stroke.Thickness = 2.4
+				Theme.pixelBevel(row.card, Theme.Cream, 3)
 				row.button.Text = if rod.Price == 0
 					then T("Rods_Free")
 					else T("Rods_Buy", { Format.short(rod.Price) })
 				Components.SetButtonColor(
 					row.button,
-					if coins >= rod.Price then Theme.Success else Theme.Disabled
+					if coins >= rod.Price then Theme.Coins else Theme.Disabled
 				)
 			end
 		end
 	end
 
-	-- Varas girando enquanto a loja está aberta (a do destaque balança devagar)
+	-- Varas girando em volta do próprio centro enquanto a janela está aberta
 	local spinTime = 0
 	track(RunService.RenderStepped:Connect(function(dt: number)
 		if not window.IsOpen then
@@ -268,10 +439,10 @@ function RodShopWindow.Create(track: (any) -> ()): Components.Window
 		end
 		spinTime += dt
 		for _, item in rodModels do
-			spin(item, spinTime * 0.9) -- todas no mesmo ângulo (sincronizadas)
+			spin(item, spinTime * 0.9)
 		end
-		if heroModel then
-			heroModel:PivotTo(heroBaseCF * CFrame.Angles(0, math.sin(spinTime * 1.4) * 0.45, 0))
+		if heroSpin then
+			spin(heroSpin, math.sin(spinTime * 1.4) * 0.45)
 		end
 	end))
 

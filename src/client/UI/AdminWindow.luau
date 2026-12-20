@@ -1,5 +1,6 @@
 --!strict
--- Painel de admin no estilo Dark Pixel-Voxel: comandos chamam AdminAction (servidor valida permissão).
+-- Painel de admin no estilo do Figma ("Componentes da Doca"):
+-- cartão creme de moedas com campo oceânico e grade 2 colunas de ações pastéis.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,23 +14,23 @@ local Theme = require(script.Parent.Theme)
 local AdminWindow = {}
 
 local ACTIONS = {
-	{ id = "unlockAll", key = "Admin_UnlockAll", color = "#DF3838" },
-	{ id = "allBaits", key = "Admin_AllBaits", color = "#EA580C" },
-	{ id = "maxRods", key = "Admin_MaxRods", color = "#2185E8" },
-	{ id = "maxUpgrades", key = "Admin_MaxUpgrades", color = "#0284C7" },
-	{ id = "allPets", key = "Admin_AllPets", color = "#8B5CF6" },
-	{ id = "autoFish", key = "Admin_AutoFish", color = "#0D9488" },
-	{ id = "event", key = "Admin_Event", color = "#D97706" },
-	{ id = "reset", key = "Admin_Reset", color = "#4D5675" },
+	{ id = "unlockAll", key = "Admin_UnlockAll", color = "#F28E82" },
+	{ id = "allBaits", key = "Admin_AllBaits", color = "#F5C77E" },
+	{ id = "maxRods", key = "Admin_MaxRods", color = "#6FE0D3" },
+	{ id = "maxUpgrades", key = "Admin_MaxUpgrades", color = "#8EDDF7" },
+	{ id = "allPets", key = "Admin_AllPets", color = "#C4A5F2" },
+	{ id = "autoFish", key = "Admin_AutoFish", color = "#84DF9B" },
+	{ id = "event", key = "Admin_Event", color = "#F9CF5D" },
+	{ id = "reset", key = "Admin_Reset", color = "#A8BFC8" },
 }
 
 function AdminWindow.Create(_track: (any) -> ()): Components.Window
 	local T = Localization.T
-	local window = Components.Window(T("Admin_Title"), Color3.fromHex("#DF3838"), "admin")
+	local window = Components.Window(T("Admin_Title"), Color3.fromHex("#D1B6F5"), "admin", T("Admin_Eyebrow"))
 	local content = window.Content
 
-	-- Moedas: ícone pixel + campo escuro + botão
-	local coinCard = Components.Card(Theme.Panel, Theme.Coins)
+	-- Cartão creme de moedas
+	local coinCard = Components.Card(Theme.Cream)
 	coinCard.Name = "CoinGrantCard"
 	coinCard.Size = UDim2.fromScale(1, 0.19)
 	coinCard.Parent = content
@@ -37,7 +38,7 @@ function AdminWindow.Create(_track: (any) -> ()): Components.Window
 	local coinArt = PixelIcons.Create("coin")
 	if coinArt then
 		coinArt.AnchorPoint = Vector2.new(0, 0.5)
-		coinArt.Position = UDim2.fromScale(0.025, 0.5)
+		coinArt.Position = UDim2.fromScale(0.028, 0.5)
 		coinArt.Size = UDim2.fromScale(0.58, 0.58)
 		coinArt.ZIndex = 3
 		coinArt.Parent = coinCard
@@ -46,7 +47,7 @@ function AdminWindow.Create(_track: (any) -> ()): Components.Window
 	local box = Instance.new("TextBox")
 	box.Name = "CoinsBox"
 	box.Size = UDim2.fromScale(0.49, 0.64)
-	box.Position = UDim2.fromScale(0.1, 0.18)
+	box.Position = UDim2.fromScale(0.105, 0.18)
 	box.BackgroundColor3 = Theme.PanelDeep
 	box.BorderSizePixel = 0
 	box.TextColor3 = Theme.Coins
@@ -58,8 +59,8 @@ function AdminWindow.Create(_track: (any) -> ()): Components.Window
 	box.ClearTextOnFocus = false
 	box.ZIndex = 3
 	box.Parent = coinCard
-	Theme.pixelCorner(box, 2)
-	Theme.stroke(box, 2, Theme.Coins)
+	Theme.corner(box, nil, 9)
+	Theme.stroke(box, 2.2, Theme.Stroke)
 
 	local coinButton = Components.Button(T("Admin_GiveCoins"), Theme.Success, function()
 		local amount = tonumber((string.gsub(box.Text, "[^%d]", "")))
@@ -67,8 +68,8 @@ function AdminWindow.Create(_track: (any) -> ()): Components.Window
 			Components.Invoke("AdminAction", "coins", amount)
 		end
 	end)
-	coinButton.Size = UDim2.fromScale(0.36, 0.64)
-	coinButton.Position = UDim2.fromScale(0.615, 0.18)
+	coinButton.Size = UDim2.fromScale(0.355, 0.64)
+	coinButton.Position = UDim2.fromScale(0.62, 0.18)
 	coinButton.ZIndex = 3
 	coinButton.Parent = coinCard
 
