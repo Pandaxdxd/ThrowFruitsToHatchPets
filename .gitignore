@@ -12,3 +12,7 @@
 graphify-out/
 __pycache__/
 *.pyc
+
+# Imagens de referência (não vão para o repositório)
+referencia-pets/
+referencia-pets.zip

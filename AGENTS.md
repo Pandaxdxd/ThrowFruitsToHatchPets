@@ -1,16 +1,18 @@
 # AGENTS.md — como as IAs trabalham neste projeto
 
-Este jogo de Roblox (**Throw Fruits to Hatch Pets**) é feito por duas IAs ao mesmo tempo, com o dono do
-projeto aprovando tudo:
+Este jogo de Roblox (**Throw Fruits to Hatch Pets**) é feito por três IAs ao mesmo tempo, com o dono do
+projeto dirigindo e aprovando tudo:
 
 | Quem | Papel | Cuida de |
 |---|---|---|
-| **Antigravity** | Frontend | Animações, modelos (mapa, pets, frutas, varas), efeitos visuais do mundo e a interface (telas, HUD, estilo) |
-| **Claude Code** | Backend | Servidor, dados, regras do jogo, sorte/dados, economia, cinemáticas e a ligação de tudo isso com o que o frontend entrega |
+| **Claude Code** | Backend | Servidor, dados, regras do jogo, sorte/dados, economia, mecânicas, cinemáticas e a integração de tudo o que as outras IAs entregam |
+| **Antigravity** | Interface | Telas, HUD, componentes, ícones e tema da interface, a partir do Figma do dono; experiência do usuário |
+| **Codex** (ChatGPT) | Arte 3D | Modelagem 3D (mapa, pets, frutas, varas, ovos), animações, direção artística do mundo e efeitos visuais |
+| **Dono do projeto** | Direção | Decide o rumo do jogo e aprova cada entrega, commit e merge |
 
-As duas IAs **não conversam diretamente**. O dono do projeto é a ponte: ele avisa uma quando a outra
-terminar algo. Por isso, cada entrega precisa estar **neste repositório, no formato combinado abaixo**, e
-com um resumo do que foi feito (seção 10).
+As IAs **não conversam diretamente**. O dono do projeto é a ponte: ele avisa uma quando outra terminar
+algo. Por isso, cada entrega precisa estar **neste repositório, no formato combinado abaixo**, e com um
+resumo do que foi feito (seção 10).
 
 Leia o `README.md` para entender o jogo atual.
 
@@ -32,35 +34,53 @@ Leia o `README.md` para entender o jogo atual.
 
 ## 2. Quem mexe em quê
 
-### Antigravity (frontend) pode criar e editar
+Nas seções 3 a 10, "frontend" quer dizer quem é dono da pasta em questão: o **Codex** para animações,
+modelos, efeitos e pets (seções 3 a 6) e o **Antigravity** para a interface (seção 7).
+
+### Codex (arte 3D) pode criar e editar
 - `src/shared/Animations/` — animações do personagem do jogador (seção 3).
-- `src/shared/Models/` — modelos por código: frutas, varas, peças do mapa (seção 4).
-- `src/client/Visual/` — efeitos visuais do mundo (mar, espuma, partículas) e o movimento dos pets
-  (seções 5 e 6).
+- `src/shared/Models/` — modelos por código: frutas, varas, ovos, peças do mapa (seção 4).
+- `src/client/Visual/` — efeitos visuais do mundo (mar, espuma, partículas, auras, efeitos do lançamento) e
+  o movimento dos pets (seções 5 e 6).
+- `assets/characters/` e `tools/blender/` — arquivos e scripts de arte (pets voxel, seção 6).
+- **Direção artística do mundo:** paleta, proporções e estilo LEGO/voxel de mapa, pets e efeitos. A
+  paleta deve combinar com a interface do Figma (Antigravity).
+
+### Antigravity (interface) pode criar e editar
 - `src/client/UI/` — telas, componentes visuais, ícones, tema (seção 7).
   - **Exceção:** `src/client/UI/HUD.luau` é compartilhado. Pode mudar o visual, mas não remova as chamadas
     a controllers nem a lista `windows` (seção 7.3).
+- O estilo da interface vem do **Figma do dono**.
+
+### Os dois podem
 - `src/shared/Localization.luau` — **só acrescentar** chaves novas de texto (PT e EN). Não apague nem
   renomeie chaves existentes.
-- `assets/` e `tools/blender/` — arquivos e scripts de arte (pets voxel em `assets/characters`, seção 6).
 
-### Antigravity **não** mexe em
+### Codex e Antigravity **não** mexem em
+- Pastas da outra IA (o Codex não edita `src/client/UI/`; o Antigravity não edita `Animations/`,
+  `Models/`, `Visual/`, `assets/characters/` nem `tools/blender/`).
 - `src/server/` (todo o servidor).
-- `src/client/Controllers/` (lógica do cliente: pescaria, cinemática, luneta, cercado).
+- `src/client/Controllers/` (lógica do cliente: pescaria, cinemática, Mapa do Mar, treino, cercado).
 - `src/shared/` fora de `Animations/`, `Models/` e das chaves novas em `Localization.luau` (`Config`,
-  `Formulas`, `Zones`, `Fruits`, `Rods`, `Dice`, `Characters`, `Remotes`, `Factories`, etc. são do backend).
-- `default.project.json`, `rokit.toml`, `selene.toml`, `stylua.toml`.
+  `Formulas`, `Zones`, `Fruits`, `Rods`, `Dice`, `Characters`, `Training`, `Remotes`, `Factories`, etc. são
+  do backend).
+- `default.project.json`, `rokit.toml`, `selene.toml`, `stylua.toml`, `tools/studio/`.
 
-O mapa (`MapService`), a vara na mão (`FishingService`) e a fruta (`Fruits.luau`) continuam sendo montados
-pelo backend: o frontend entrega o **modelo novo** em `src/shared/Models/` e o backend troca o antigo pelo
-novo.
+O mapa (`MapService`), a vara na mão (`FishingService`), a fruta (`Fruits.luau`) e os ovos e pets
+(`Factories`) continuam sendo montados pelo backend: o Codex entrega o **modelo novo** em
+`src/shared/Models/` (ou o `.glb` em `assets/characters/`) e o backend troca o antigo pelo novo.
 
 Se precisar de algo dessas áreas (um dado novo, um botão que faz algo no servidor, um evento), **não
 implemente**: escreva o pedido no resumo da entrega (seção 10) para o Claude Code fazer.
 
+### Teste das entregas
+O Codex e o Antigravity não se conectam ao Roblox Studio. Entregam os arquivos com uma prévia (HTML 3D ou
+imagem) e, para módulos que o backend ainda não liga, um trecho para a Command Bar. O Claude Code liga e
+testa no Studio.
+
 ### Claude Code (backend)
-Cuida de todo o resto. Usa as animações, modelos, efeitos e telas do frontend sem reescrevê-los; se precisar
-de mudança visual, pede ao frontend pelo dono.
+Cuida de todo o resto. Usa as animações, modelos, efeitos e telas das outras IAs sem reescrevê-los; se
+precisar de mudança visual, pede a quem é dono da pasta, pelo dono do projeto.
 
 ## 3. Contrato das animações (personagem do jogador)
 
@@ -254,9 +274,14 @@ texto.
 
 ## 9. Git
 
-- Cada IA trabalha na **sua branch**: frontend em `frontend/<assunto>`, backend em `backend/<assunto>`.
+- Cada IA trabalha na **sua branch**: interface em `frontend/<assunto>`, arte 3D em `codex/<assunto>`,
+  backend em `backend/<assunto>`.
 - **Commit e merge só com aprovação do dono.** Não faça push para a `main` por conta própria.
-- Não edite o mesmo arquivo que a outra IA está editando. Em caso de dúvida, pergunte ao dono.
+- Não edite o mesmo arquivo que outra IA está editando. Em caso de dúvida, pergunte ao dono.
+- Quem trabalha na mesma pasta do dono (`C:\dev`) não troca de branch ali: use um `git worktree` separado,
+  senão a branch muda para as outras IAs também.
+- Arquivos grandes de arte (`.glb`) vão para `assets/characters/`; imagens de referência de outros jogos
+  **não** vão para o repositório.
 
 ## 10. Resumo de entrega (obrigatório)
 
