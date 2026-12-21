@@ -1,6 +1,7 @@
 --!strict
 -- Desenha os personagens equipados de TODOS os jogadores dentro do cercado de cada um. Eles passeiam
--- devagar pelo cercado (andam até um ponto aleatório, param, escolhem outro).
+-- devagar pelo cercado (andam até um ponto aleatório, param, escolhem outro). O jeito de andar de cada
+-- espécie vem do PetMotion e a aura de raridade do PetAuraVFX (frontend, src/client/Visual).
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -11,11 +12,16 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Characters = require(Shared.Characters)
 local CharacterFactory = require(Shared.Factories.CharacterFactory)
+local PetAuraVFX = require(script.Parent.Parent.Visual.PetAuraVFX)
+local PetMotion = require(script.Parent.Parent.Visual.PetMotion)
 
 local PenController = {}
 
 type Walker = {
 	model: Model,
+	aura: PetAuraVFX.AuraHandle,
+	characterId: string,
+	rarity: string,
 	groundOffset: number,
 	position: Vector3,
 	target: Vector3,
@@ -23,6 +29,7 @@ type Walker = {
 	pause: number,
 	speed: number,
 	phase: number,
+	base: CFrame?,
 }
 type Entry = { key: string, walkers: { Walker }, connections: { RBXScriptConnection } }
 
@@ -78,6 +85,7 @@ end
 
 local function clear(entry: Entry)
 	for _, walker in entry.walkers do
+		walker.aura.Destroy()
 		walker.model:Destroy()
 	end
 	entry.walkers = {}
@@ -106,10 +114,15 @@ local function refresh(player: Player)
 		rootPart.Anchored = true
 		model.Name = player.Name .. "_" .. id
 		local def = Characters.get(id)
+		-- pivô no centro do pet: a altura até o chão é metade da altura dele
+		local size = CharacterFactory.centerPivot(model)
 		local start = randomPoint(floor)
 		local walker: Walker = {
 			model = model,
-			groundOffset = if def and def.Body == "beast" then 1.75 else 1.6,
+			aura = { Destroy = function() end },
+			characterId = id,
+			rarity = if def then def.Rarity else "",
+			groundOffset = size.Y / 2,
 			position = start,
 			target = randomPoint(floor),
 			facing = Vector3.new(0, 0, -1),
@@ -119,6 +132,12 @@ local function refresh(player: Player)
 		}
 		model:PivotTo(CFrame.new(start + Vector3.new(0, walker.groundOffset, 0)))
 		model.Parent = folder()
+		walker.aura = PetAuraVFX.Create({
+			Model = model,
+			CharacterId = id,
+			Rarity = walker.rarity,
+			ZoneId = if def then def.Zone else nil,
+		})
 		table.insert(entry.walkers, walker)
 	end
 end
@@ -197,12 +216,21 @@ function PenController:Init()
 						moving = true
 					end
 				end
-				local hop = if moving then math.abs(math.sin(now * 9 + walker.phase)) * 0.6 else 0
-				local bob = math.sin(now * 2.5 + walker.phase) * 0.15
-				local position = walker.position + Vector3.new(0, walker.groundOffset + 0.3 + hop + bob, 0)
-				local target = CFrame.lookAt(position, position + walker.facing)
-				local current = walker.model:GetPivot()
-				walker.model:PivotTo(current:Lerp(target, math.clamp(dt * 10, 0, 1)))
+				-- suaviza só o caminho no chão; o movimento da espécie entra por cima, sem atraso
+				local ground = walker.position + Vector3.new(0, walker.groundOffset, 0)
+				local targetBase = CFrame.lookAt(ground, ground + walker.facing)
+				walker.base = if walker.base
+					then walker.base:Lerp(targetBase, math.clamp(dt * 10, 0, 1))
+					else targetBase
+				local motion = PetMotion.offset({
+					time = now,
+					moving = moving,
+					speed = walker.speed,
+					phase = walker.phase,
+					rarity = walker.rarity,
+					characterId = walker.characterId,
+				})
+				walker.model:PivotTo((walker.base :: CFrame) * motion)
 			end
 		end
 	end)

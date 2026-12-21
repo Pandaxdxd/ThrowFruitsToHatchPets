@@ -38,6 +38,7 @@ local SoundController = require(script.Parent.SoundController)
 local AnimeCastVFX = require(script.Parent.Parent.Visual.AnimeCastVFX)
 local BaitFlightAndDiceVFX = require(script.Parent.Parent.Visual.BaitFlightAndDiceVFX)
 local HatchRevealVFX = require(script.Parent.Parent.Visual.HatchRevealVFX)
+local PetAuraVFX = require(script.Parent.Parent.Visual.PetAuraVFX)
 
 local CastCinematicController = {}
 
@@ -94,6 +95,14 @@ local worldStuff: { Instance } = {}
 local vfx: AnimeCastVFX.Handle? = nil
 local flightVfx: BaitFlightAndDiceVFX.Handle? = nil
 local hatchVfx: HatchRevealVFX.Handle? = nil
+local petAura: PetAuraVFX.AuraHandle? = nil
+
+local function stopPetAura()
+	if petAura then
+		petAura.Destroy()
+		petAura = nil
+	end
+end
 
 ---------------------------------------------------------------------
 -- Utilidades
@@ -422,6 +431,7 @@ local function stopFlightVfx()
 end
 
 local function stopHatchVfx()
+	stopPetAura()
 	if hatchVfx then
 		hatchVfx:Destroy()
 		hatchVfx = nil
@@ -1091,7 +1101,8 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 				part.CanQuery = false
 			end
 		end
-		local petSize = pet:GetExtentsSize()
+		-- pivô no centro do pet: a revelação e a aura apoiam os pés no palco
+		local petSize = CharacterFactory.centerPivot(pet)
 		local scale = math.clamp(eggHeight * 1.1 / math.max(petSize.Y, 0.5), 1, 6)
 		pet:ScaleTo(scale)
 		local petHeight = pet:GetExtentsSize().Y
@@ -1100,6 +1111,13 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 		pet.Parent = Workspace
 		track(pet)
 		hatchFx:StartPetReveal(pet, tostring(hatch.rarity), fast)
+		stopPetAura()
+		petAura = PetAuraVFX.Create({
+			Model = pet,
+			CharacterId = tostring(hatch.characterId),
+			Rarity = tostring(hatch.rarity),
+			ZoneId = if def then def.Zone else nil,
+		})
 		-- centraliza a câmera no pet (pets pequenos não ficam baixos na tela)
 		local petCenter = target + Vector3.new(0, petHeight * 0.55, 0)
 		local petCam = target - toward * math.max(7, petHeight * 2.5) + Vector3.new(0, petHeight * 0.65, 0)

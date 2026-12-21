@@ -25,8 +25,8 @@ local ITEM_ICONS: { [string]: string } = {
 	AutoThrow = "bolt",
 	ExtraSlots = "home",
 	BigBackpack = "bag",
-	CoinsSmall = "coin",
-	CoinsBig = "coin",
+	CoinsSmall = "coin_bag",
+	CoinsBig = "coin_chest",
 	GoldenApples10 = "golden_apple",
 	CosmicFruits5 = "cosmic_fruit",
 }

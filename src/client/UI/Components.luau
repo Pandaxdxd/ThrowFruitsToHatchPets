@@ -239,8 +239,8 @@ function Components.IconButton(emoji: string, label: string, color: Color3?, onC
 	local pixelArt = PixelIcons.Create(emoji)
 	if pixelArt then
 		pixelArt.AnchorPoint = Vector2.new(0.5, 0)
-		pixelArt.Position = UDim2.fromScale(0.5, 0.11)
-		pixelArt.Size = UDim2.fromScale(0.5, 0.5)
+		pixelArt.Position = UDim2.fromScale(0.5, 0.08)
+		pixelArt.Size = UDim2.fromScale(0.56, 0.56)
 		pixelArt.ZIndex = 3
 		pixelArt.Parent = button
 	else

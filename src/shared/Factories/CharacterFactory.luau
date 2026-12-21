@@ -483,6 +483,17 @@ local function buildFromTemplate(b: Builder, template: Model)
 	clone:Destroy()
 end
 
+-- Move o pivô do modelo para o centro da caixa dele (sem mover as peças) e devolve o tamanho.
+-- As auras (PetAuraVFX) e a revelação contam com o pivô no meio do pet: pés em -Size.Y / 2.
+function CharacterFactory.centerPivot(model: Model): Vector3
+	local box, size = model:GetBoundingBox()
+	local root = model.PrimaryPart
+	if root then
+		root.PivotOffset = CFrame.new(root.CFrame:PointToObjectSpace(box.Position))
+	end
+	return size
+end
+
 function CharacterFactory.hasModel(characterId: string): boolean
 	return templateFor(characterId) ~= nil
 end

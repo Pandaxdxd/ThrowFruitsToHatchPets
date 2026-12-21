@@ -1,5 +1,6 @@
 --!strict
--- Gera os ovos por código: esfera esticada no Y, padrão por zona e BillboardGui com barra de progresso.
+-- Gera os ovos: usa o modelo LEGO/voxel do frontend (Shared.Models.Eggs.<zona>) quando existe; senão monta
+-- o ovo antigo em camadas. Põe na casca ("Shell") a luz, as partículas e o BillboardGui com a barra.
 
 local Format = require(script.Parent.Parent.Util.Format)
 local Zones = require(script.Parent.Parent.Zones)
@@ -115,11 +116,13 @@ function EggFactory.groundOffset(scale: number): number
 	return BASE_SIZE / 2 * STRETCH_Y * scale
 end
 
-local function buildBillboard(shell: BasePart, scale: number, isEvent: boolean): BillboardGui
+-- top = altura do topo do modelo acima do centro (enfeites dos ovos novos passam da casca)
+local function buildBillboard(shell: BasePart, scale: number, isEvent: boolean, top: number): BillboardGui
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Info"
 	gui.Size = UDim2.new(7 * math.min(scale, 1.6), 0, 2.6 * math.min(scale, 1.6), 0)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, EggFactory.radius(scale) + 2.2 * math.min(scale, 1.6), 0)
+	gui.StudsOffsetWorldSpace =
+		Vector3.new(0, math.max(EggFactory.radius(scale), top) + 2.2 * math.min(scale, 1.6), 0)
 	gui.MaxDistance = if isEvent then 900 else 600
 	gui.LightInfluence = 0
 	gui.ResetOnSpawn = false
@@ -228,16 +231,12 @@ local function buildBillboard(shell: BasePart, scale: number, isEvent: boolean):
 	return gui
 end
 
--- Cria o modelo do ovo de uma zona. withGui = false para ViewportFrame.
-function EggFactory.create(zoneId: string, scale: number?, withGui: boolean?): Model
-	local zone = Zones.get(zoneId) or Zones.List[1]
-	local s = scale or 1
-	local isEvent = zone.Id == Zones.Event.Id
+-- Ovo antigo, montado em camadas (reserva quando o frontend não tem o modelo da zona).
+local function buildLegacy(zone: Zones.Zone, s: number): Model
 	local unit = BASE_SIZE * s / CELLS
 	local h = BASE_SIZE * STRETCH_Y * s
 
 	local model = Instance.new("Model")
-	model.Name = "Egg_" .. zone.Id
 
 	-- Casca invisível: caixa de colisão/consulta, ponto do BillboardGui, luz e partículas
 	local shell = Instance.new("Part")
@@ -304,39 +303,14 @@ function EggFactory.create(zoneId: string, scale: number?, withGui: boolean?): M
 				rng:NextNumber(1, 2.2)
 			)
 		end
-		local light = Instance.new("PointLight")
-		light.Color = accent
-		light.Range = 10 * s
-		light.Brightness = 1.5
-		light.Parent = shell
 	elseif pattern == "holo" then
 		for _ = 1, 10 do
 			surfaceBlock(model, layers[rng:NextInteger(2, LAYERS - 1)], unit, rng, Color3.new(1, 1, 1), true)
 		end
-		local light = Instance.new("PointLight")
-		light.Color = base
-		light.Range = 14 * s
-		light.Brightness = 2
-		light.Parent = shell
 	elseif pattern == "celestial" then
 		for _ = 1, 14 do
 			surfaceBlock(model, layers[rng:NextInteger(2, LAYERS - 1)], unit, rng, accent, true)
 		end
-		local light = Instance.new("PointLight")
-		light.Color = accent
-		light.Range = 30
-		light.Brightness = 3
-		light.Parent = shell
-		local sparkle = Instance.new("ParticleEmitter")
-		sparkle.Name = "Sparkle"
-		sparkle.Color = ColorSequence.new(Color3.new(1, 1, 1), zone.EggAccent)
-		sparkle.LightEmission = 1
-		sparkle.Size = NumberSequence.new(0.8, 0)
-		sparkle.Lifetime = NumberRange.new(1, 2)
-		sparkle.Rate = 20
-		sparkle.Speed = NumberRange.new(2, 5)
-		sparkle.SpreadAngle = Vector2.new(180, 180)
-		sparkle.Parent = shell
 	end
 
 	-- Enfeite no topo de cada área
@@ -368,6 +342,82 @@ function EggFactory.create(zoneId: string, scale: number?, withGui: boolean?): M
 		end
 	end
 
+	model.PrimaryPart = shell
+	return model
+end
+
+-- Modelo novo do frontend (Shared.Models.Eggs.<zona>), ou nil se não existir / falhar.
+local function buildFromModule(zone: Zones.Zone, s: number): Model?
+	local folder = script.Parent.Parent:FindFirstChild("Models")
+	local eggs = folder and folder:FindFirstChild("Eggs")
+	local moduleScript = eggs and eggs:FindFirstChild(zone.Id)
+	if not (moduleScript and moduleScript:IsA("ModuleScript")) then
+		return nil
+	end
+	local ok, result = pcall(function()
+		return (require(moduleScript) :: any).build({ Scale = s })
+	end)
+	if not ok or typeof(result) ~= "Instance" or not result:IsA("Model") then
+		warn("[EggFactory] modelo do ovo falhou:", zone.Id, result)
+		return nil
+	end
+	local model = result :: Model
+	local shell = model:FindFirstChild("Shell")
+	if not (shell and shell:IsA("BasePart")) then
+		model:Destroy()
+		return nil
+	end
+	model.PrimaryPart = shell
+	-- Ancorado como o ovo antigo: o servidor, a cinemática e os ViewportFrames só movem por PivotTo
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+		end
+	end
+	shell.Transparency = 1
+	shell.CanQuery = true
+	shell.Color = zone.EggColor
+	model:PivotTo(CFrame.new())
+	return model
+end
+
+-- Luz e partículas da casca (iguais para o ovo novo e o antigo).
+local function addShellEffects(shell: BasePart, zone: Zones.Zone, s: number)
+	local pattern = zone.EggPattern
+	local light: PointLight? = nil
+	if pattern == "cracks" then
+		light = Instance.new("PointLight")
+		light.Color = zone.EggAccent
+		light.Range = 10 * s
+		light.Brightness = 1.5
+	elseif pattern == "holo" then
+		light = Instance.new("PointLight")
+		light.Color = zone.EggColor
+		light.Range = 14 * s
+		light.Brightness = 2
+	elseif pattern == "celestial" then
+		light = Instance.new("PointLight")
+		light.Color = zone.EggAccent
+		light.Range = 30
+		light.Brightness = 3
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Name = "Sparkle"
+		sparkle.Color = ColorSequence.new(Color3.new(1, 1, 1), zone.EggAccent)
+		sparkle.LightEmission = 1
+		sparkle.Size = NumberSequence.new(0.8, 0)
+		sparkle.Lifetime = NumberRange.new(1, 2)
+		sparkle.Rate = 20
+		sparkle.Speed = NumberRange.new(2, 5)
+		sparkle.SpreadAngle = Vector2.new(180, 180)
+		sparkle.Parent = shell
+	end
+	if light then
+		light.Parent = shell
+	end
+
 	-- Emissor de explosão usado na chocagem
 	local burst = Instance.new("ParticleEmitter")
 	burst.Name = "Burst"
@@ -383,12 +433,22 @@ function EggFactory.create(zoneId: string, scale: number?, withGui: boolean?): M
 	burst.SpreadAngle = Vector2.new(180, 180)
 	burst.Drag = 3
 	burst.Parent = shell
+end
 
+-- Cria o modelo do ovo de uma zona. withGui = false para ViewportFrame.
+function EggFactory.create(zoneId: string, scale: number?, withGui: boolean?): Model
+	local zone = Zones.get(zoneId) or Zones.List[1]
+	local s = scale or 1
+	local isEvent = zone.Id == Zones.Event.Id
+
+	local model = buildFromModule(zone, s) or buildLegacy(zone, s)
+	model.Name = "Egg_" .. zone.Id -- antes do BillboardGui (ele lê a zona pelo nome)
+	local shell = model.PrimaryPart :: BasePart
+	addShellEffects(shell, zone, s)
 	if withGui ~= false then
-		buildBillboard(shell, s, isEvent)
+		local box, size = model:GetBoundingBox()
+		buildBillboard(shell, s, isEvent, box.Y + size.Y / 2 - shell.Position.Y)
 	end
-
-	model.PrimaryPart = shell
 	return model
 end
 
