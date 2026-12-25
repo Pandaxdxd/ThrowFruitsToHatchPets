@@ -9,6 +9,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Characters = require(Shared.Characters)
 local Config = require(Shared.Config)
 local Fruits = require(Shared.Fruits)
+local Localization = require(Shared.Localization)
+local Rarities = require(Shared.Rarities)
+local Remotes = require(Shared.Remotes)
 local Rods = require(Shared.Rods)
 local Zones = require(Shared.Zones)
 
@@ -19,7 +22,79 @@ local ShopService = require(script.Parent.ShopService)
 
 local DevCommands = {}
 
-type Handler = (player: Player, args: { string }) -> ()
+-- Devolver true = o próprio comando já avisou o jogador
+type Handler = (player: Player, args: { string }) -> boolean?
+
+local ACCENTS = {
+	["á"] = "a",
+	["â"] = "a",
+	["ã"] = "a",
+	["é"] = "e",
+	["ê"] = "e",
+	["í"] = "i",
+	["ó"] = "o",
+	["ô"] = "o",
+	["ú"] = "u",
+	["ç"] = "c",
+}
+
+local function plain(text: string): string
+	local lower = string.lower(text)
+	for from, to in ACCENTS do
+		lower = string.gsub(lower, from, to)
+	end
+	return lower
+end
+
+-- Mar pelo número (1 a 14), pelo id ("abyss") ou por parte do nome ("abismo", "deep abyss").
+local function findSea(args: { string }): Zones.Zone?
+	local query = plain(table.concat(args, " "))
+	if query == "" then
+		return nil
+	end
+	local byNumber = tonumber(query)
+	if byNumber then
+		return Zones.List[byNumber]
+	end
+	for _, zone in Zones.List do
+		if zone.Id == query then
+			return zone
+		end
+		for _, language in { "pt-br", "en-us" } do
+			if string.find(plain(Localization.TFor(language, zone.NameKey)), query, 1, true) then
+				return zone
+			end
+		end
+	end
+	return nil
+end
+
+-- Traz o Secreto/Divino de um mar: entrega o pet e toca a cinemática de captura dele.
+local function bringSpecial(player: Player, args: { string }, rarityId: string): boolean
+	local zone = findSea(args)
+	if not zone then
+		DataService:Notify(player, "Dev_SeaNotFound", nil, "error")
+		return true
+	end
+	local def = Characters.special(zone.Id, rarityId)
+	if not def then
+		local rarity = Rarities.get(rarityId)
+		DataService:Notify(
+			player,
+			"Dev_NoSpecial",
+			{ { key = rarity.NameKey }, { key = zone.NameKey } },
+			"error"
+		)
+		return true
+	end
+	local payload = HatchService:Give(player, def.Id, zone.Id, true)
+	if payload then
+		Remotes.Events.SpecialCatch:FireClient(player, payload)
+	end
+	return true
+end
+
+local SECOND_ALIAS = { secret = "/secreto", divino = "/divine" }
 
 local COMMANDS: { [string]: Handler } = {
 	coins = function(player, args)
@@ -79,6 +154,13 @@ local COMMANDS: { [string]: Handler } = {
 			DataService:Notify(player, "Err_NotFound", nil, "error")
 		end
 	end,
+	-- /secret <mar> e /divino <mar>: traz o Secreto ou o Divino daquele mar (número ou nome)
+	secret = function(player, args)
+		return bringSpecial(player, args, "Secret")
+	end,
+	divino = function(player, args)
+		return bringSpecial(player, args, "Divine")
+	end,
 	reset = function(player)
 		DataService:Reset(player)
 	end,
@@ -99,6 +181,7 @@ function DevCommands:Start()
 		local command = Instance.new("TextChatCommand")
 		command.Name = "Dev_" .. name
 		command.PrimaryAlias = "/" .. name
+		command.SecondaryAlias = SECOND_ALIAS[name] or ""
 		command.Parent = folder
 		command.Triggered:Connect(function(source: TextSource, text: string)
 			local player = Players:GetPlayerByUserId(source.UserId)
@@ -113,15 +196,17 @@ function DevCommands:Start()
 					table.insert(args, part)
 				end
 			end
-			local ok, err = pcall(handler, player, args)
-			if ok then
+			local ok, result = pcall(handler, player, args)
+			if ok and result ~= true then
 				DataService:Notify(player, "Ok_DevCommand", { "/" .. name }, "info")
-			else
-				warn("[DevCommands] /" .. name .. ": " .. tostring(err))
+			elseif not ok then
+				warn("[DevCommands] /" .. name .. ": " .. tostring(result))
 			end
 		end)
 	end
-	print("[DevCommands] Comandos ativos: /coins /fruit /rod /strength /unlockall /hatch /event /reset")
+	print(
+		"[DevCommands] Comandos ativos: /coins /fruit /rod /strength /unlockall /hatch /secret /divino /reset"
+	)
 end
 
 return DevCommands

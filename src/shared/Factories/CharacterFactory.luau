@@ -369,6 +369,8 @@ local function addAccessories(b: Builder, def: Characters.CharacterDef, a: Ancho
 	end
 end
 
+local MODEL_HEIGHT = 4.7 -- altura padrão dos modelos 3D
+
 local function addEffects(b: Builder, def: Characters.CharacterDef, showName: boolean)
 	local rarity = Rarities.get(def.Rarity)
 	if rarity.Order >= 3 then
@@ -403,7 +405,8 @@ local function addEffects(b: Builder, def: Characters.CharacterDef, showName: bo
 		local gui = Instance.new("BillboardGui")
 		gui.Name = "NameTag"
 		gui.Size = UDim2.new(6, 0, 1, 0)
-		gui.StudsOffsetWorldSpace = Vector3.new(0, 3.9, 0)
+		gui.StudsOffsetWorldSpace =
+			Vector3.new(0, 3.9 + math.max(0, (def.Height or MODEL_HEIGHT) - MODEL_HEIGHT), 0)
 		gui.MaxDistance = 60
 		gui.LightInfluence = 0
 		gui.Parent = b.root
@@ -421,7 +424,6 @@ end
 
 -- Modelos 3D feitos no Blender (ReplicatedStorage.CharacterModels.<id>), já virados para -Z.
 -- Quando existe, substitui o personagem montado por peças; mantém a mesma altura e o pé em y = -1.6.
-local MODEL_HEIGHT = 4.7
 local FEET_Y = -1.6
 
 local function templateFor(characterId: string): Model?
@@ -430,7 +432,7 @@ local function templateFor(characterId: string): Model?
 	return if template and template:IsA("Model") then template else nil
 end
 
-local function buildFromTemplate(b: Builder, template: Model)
+local function buildFromTemplate(b: Builder, template: Model, wanted: number?)
 	local clone = template:Clone()
 	local parts: { BasePart } = {}
 	local minV = Vector3.new(math.huge, math.huge, math.huge)
@@ -439,6 +441,9 @@ local function buildFromTemplate(b: Builder, template: Model)
 	for _, descendant in clone:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			table.insert(parts, descendant)
+			if descendant.Transparency >= 1 then
+				continue -- raiz invisível dos modelos com esqueleto não conta na altura
+			end
 			local half = descendant.Size / 2
 			local cf = pivot:ToObjectSpace(descendant.CFrame)
 			for _, sx in { -1, 1 } do
@@ -458,7 +463,10 @@ local function buildFromTemplate(b: Builder, template: Model)
 	end
 	-- Modelos voxel guardam a própria escala (atributo KeepScale): um sapo fica menor que um grou.
 	local height = math.max(maxV.Y - minV.Y, 0.01)
-	local scale = if template:GetAttribute("KeepScale") then 1 else MODEL_HEIGHT / height
+	local scale = if wanted
+		then wanted / height
+		elseif template:GetAttribute("KeepScale") then 1
+		else MODEL_HEIGHT / height
 	if scale ~= 1 then
 		clone:ScaleTo(clone:GetScale() * scale)
 	end
@@ -467,6 +475,9 @@ local function buildFromTemplate(b: Builder, template: Model)
 	local newPivot = clone:GetPivot()
 	clone:PivotTo(b.root.CFrame * CFrame.new(Vector3.new(0, FEET_Y, 0) - bottomCenter) * newPivot.Rotation)
 	for _, part in parts do
+		if part.Transparency >= 1 then
+			part.Size = Vector3.one * 0.05 -- a raiz do esqueleto fica nos pés: grande, faria o pet flutuar
+		end
 		part.Anchored = false
 		part.CanCollide = false
 		part.CanQuery = false
@@ -520,7 +531,7 @@ function CharacterFactory.create(characterId: string, options: Options?): Model
 	local builder: Builder = { model = model, root = root, parts = {} }
 	local template = templateFor(def.Id)
 	if template then
-		buildFromTemplate(builder, template)
+		buildFromTemplate(builder, template, def.Height)
 	else
 		local isBeast = def.Body == "beast"
 		local anchors = if isBeast then buildBeast(builder, def) else buildChibi(builder, def)

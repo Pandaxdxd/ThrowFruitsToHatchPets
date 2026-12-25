@@ -28,6 +28,9 @@ local List: { Rarity } = {
 		NameKey = "Rarity_Legendary",
 	},
 	{ Id = "Mythic", Order = 6, Weight = 0.1, Color = Color3.fromHex("#FF3B6B"), NameKey = "Rarity_Mythic" },
+	-- Secreto e Divino: peso 0, fora da tabela normal (terão sorteio próprio, antes desta tabela)
+	{ Id = "Secret", Order = 7, Weight = 0, Color = Color3.fromHex("#9B3DFF"), NameKey = "Rarity_Secret" },
+	{ Id = "Divine", Order = 8, Weight = 0, Color = Color3.fromHex("#35E4FF"), NameKey = "Rarity_Divine" },
 }
 
 local ById: { [string]: Rarity } = {}

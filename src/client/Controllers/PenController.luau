@@ -15,7 +15,15 @@ local CharacterFactory = require(Shared.Factories.CharacterFactory)
 local PetAuraVFX = require(script.Parent.Parent.Visual.PetAuraVFX)
 local PetMotion = require(script.Parent.Parent.Visual.PetMotion)
 
+local BoneAnimator = require(script.Parent.Parent.Visual.BoneAnimator)
+
 local PenController = {}
+
+-- Pets com esqueleto: andam com a animação própria (BoneAnimator) em vez do PetMotion
+local BONE_PETS: { [string]: any } = {
+	divine_leviathan = require(Shared.Animations.LeviataDivino),
+}
+local BONE_PET_SPEED = 2.4 -- studs/s: passo pesado
 
 type Walker = {
 	model: Model,
@@ -30,6 +38,8 @@ type Walker = {
 	speed: number,
 	phase: number,
 	base: CFrame?,
+	bones: BoneAnimator.Animator?,
+	stride: number, -- studs/s em que a animação de andar não escorrega
 }
 type Entry = { key: string, walkers: { Walker }, connections: { RBXScriptConnection } }
 
@@ -129,7 +139,15 @@ local function refresh(player: Player)
 			pause = rng:NextNumber(0, 2),
 			speed = rng:NextNumber(3.5, 5.5),
 			phase = i * 0.9,
+			stride = 1,
 		}
+		local boneData = BONE_PETS[id]
+		if boneData and CharacterFactory.hasModel(id) then
+			local scale = (if def and def.Height then def.Height else boneData.Height) / boneData.Height
+			walker.bones = BoneAnimator.new(model, boneData, scale)
+			walker.speed = BONE_PET_SPEED
+			walker.stride = boneData.WalkSpeed * scale
+		end
 		model:PivotTo(CFrame.new(start + Vector3.new(0, walker.groundOffset, 0)))
 		model.Parent = folder()
 		walker.aura = PetAuraVFX.Create({
@@ -222,6 +240,16 @@ function PenController:Init()
 				walker.base = if walker.base
 					then walker.base:Lerp(targetBase, math.clamp(dt * 10, 0, 1))
 					else targetBase
+				local bones = walker.bones
+				if bones then
+					local clip = if moving then "Andar" else "Parado"
+					if bones.Current ~= clip then
+						bones:Play(clip, 0.35)
+					end
+					bones:Step(if moving then dt * walker.speed / walker.stride else dt)
+					walker.model:PivotTo(walker.base :: CFrame)
+					continue
+				end
 				local motion = PetMotion.offset({
 					time = now,
 					moving = moving,

@@ -412,7 +412,8 @@ end
 
 -- Clique parado na doca: prepara (entrada) e mostra o medidor.
 function FishingController:TryCast(fromMouse: boolean?)
-	if not DataController.Ready or state ~= "idle" then
+	-- (IsBusy: uma cinemática que não veio do lançamento, como a prévia do Leviatã, também usa cliques)
+	if not DataController.Ready or state ~= "idle" or CastCinematicController:IsBusy() then
 		return
 	end
 	if

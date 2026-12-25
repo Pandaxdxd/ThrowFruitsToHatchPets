@@ -193,6 +193,8 @@ Antes de commitar: `stylua src` e `selene src`.
 | `/rod <id>` | dá uma vara |
 | `/unlockall` | libera tudo |
 | `/hatch <id>` | choca um animal direto (testa a animação) |
+| `/divino <mar>` | traz o Divino daquele mar, com a cinemática (número ou nome: `/divino abismo`) |
+| `/secret <mar>` | traz o Secreto daquele mar |
 | `/reset` | reseta os dados do jogador |
 
 Há também um **painel de Admin** no HUD para o dono do jogo, para os UserIds em

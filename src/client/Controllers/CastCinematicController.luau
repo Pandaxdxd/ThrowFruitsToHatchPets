@@ -12,6 +12,7 @@
 --
 -- Com "Animações" desligado nas configurações tudo fica curto (sem entrada, dados e voo rápidos).
 
+local GuiService = game:GetService("GuiService")
 local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,12 +32,14 @@ local Formulas = require(Shared.Formulas)
 local Fruits = require(Shared.Fruits)
 local Localization = require(Shared.Localization)
 local Rarities = require(Shared.Rarities)
+local Remotes = require(Shared.Remotes)
 local Zones = require(Shared.Zones)
 
 local DataController = require(script.Parent.DataController)
 local SoundController = require(script.Parent.SoundController)
 local AnimeCastVFX = require(script.Parent.Parent.Visual.AnimeCastVFX)
 local BaitFlightAndDiceVFX = require(script.Parent.Parent.Visual.BaitFlightAndDiceVFX)
+local LeviathanCatch = require(script.Parent.Parent.Visual.LeviathanCatch)
 local HatchRevealVFX = require(script.Parent.Parent.Visual.HatchRevealVFX)
 local PetAuraVFX = require(script.Parent.Parent.Visual.PetAuraVFX)
 
@@ -1149,6 +1152,74 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 	end)
 end
 
+-- Captura de um Secreto/Divino (hoje só o Leviatã, pelo comando /divino). O pet já foi entregue pelo
+-- servidor; aqui é só a cinemática, no meio do mar de onde ele vem.
+function CastCinematicController:PlaySpecial(payload: any)
+	local r = root()
+	local c = character()
+	local def = if type(payload) == "table" then Characters.get(tostring(payload.characterId)) else nil
+	local zone = def and Zones.get(def.Zone)
+	if busy or not r or not c or not def or not zone then
+		return
+	end
+	runId += 1
+	local myId = runId
+	busy = true
+	controls(false)
+	task.spawn(function()
+		-- com a vara na mão, para a cópia do jogador na cena também ter
+		local humanoid = c:FindFirstChildOfClass("Humanoid")
+		local backpack = player:FindFirstChildOfClass("Backpack")
+		local rod = backpack and backpack:FindFirstChild("FishingRod")
+		if humanoid and rod and rod:IsA("Tool") then
+			humanoid:EquipTool(rod)
+			task.wait(0.1)
+		end
+		setFishingGrip(true)
+		letterbox(true)
+		hideHud(true)
+		scriptable()
+		setGatesHidden(true)
+		local maxZone = Formulas.maxZoneOrder(DataController:Get("UnlockedZones"))
+		LeviathanCatch.Play({
+			Target = Zones.seaPoint(0, (zone.MinDistance + zone.MaxDistance) / 2),
+			Toward = Vector3.new(0, 0, 1),
+			Camera = camera(),
+			Character = c,
+			RodPose = function(clone: Model)
+				local id = fishingAnimationId()
+				local cloneHumanoid = clone:FindFirstChildOfClass("Humanoid")
+				local cloneAnimator = cloneHumanoid and cloneHumanoid:FindFirstChildOfClass("Animator")
+				if not id or not cloneAnimator then
+					return
+				end
+				local animation = Instance.new("Animation")
+				animation.AnimationId = id
+				local pose = cloneAnimator:LoadAnimation(animation)
+				pose.Priority = Enum.AnimationPriority.Action4
+				pose:Play(0)
+				pose.TimePosition = READY_TIME
+				pose:AdjustSpeed(0)
+			end,
+			FruitId = DataController:Get("SelectedFruit") or Fruits.DefaultId,
+			Details = Localization.T(
+				"Hatch_Income",
+				{ Format.short(Formulas.characterIncome(def.Id, maxZone)) }
+			),
+			Reduced = not animationsOn() or GuiService.ReducedMotionEnabled,
+			Sound = function(name: string, volume: number?)
+				SoundController:Play(name, volume)
+			end,
+			IsCancelled = function()
+				return runId ~= myId
+			end,
+		})
+		if runId == myId then
+			finishCast(myId, function() end)
+		end
+	end)
+end
+
 -- Cancela tudo (morreu, saiu da doca, guardou a vara) e devolve câmera, controles e HUD.
 function CastCinematicController:Cancel()
 	runId += 1
@@ -1338,6 +1409,9 @@ function CastCinematicController:Init()
 	end)
 	player.CharacterAdded:Connect(function()
 		CastCinematicController:Cancel()
+	end)
+	Remotes.Events.SpecialCatch.OnClientEvent:Connect(function(payload: any)
+		CastCinematicController:PlaySpecial(payload)
 	end)
 end
 

@@ -13,6 +13,7 @@ export type CharacterDef = {
 	Accessory: { string },
 	Body: string, -- "chibi" | "beast"
 	Order: number,
+	Height: number?, -- altura em studs do modelo 3D (sem isso, a altura padrão)
 }
 
 local function c(
@@ -341,8 +342,34 @@ for _, zoneEntry in MORE_ZONES do
 	end
 end
 
+-- Secretos e Divinos: um de cada por ilha. Ficam fora de ByZone, então não mudam as chances normais nem o
+-- progresso do Índice. Renda: Secreto 6× e Divino 36× o Mítico da ilha.
+local SPECIALS: { CharacterDef } = {
+	c(
+		"divine_leviathan",
+		"Leviatã",
+		"Divine",
+		150 * 10 ^ 11 * 36,
+		"abyss",
+		"#1F5FD6",
+		"#FFB727",
+		{ "horns", "wings" },
+		"beast"
+	),
+}
+SPECIALS[1].Height = 7.5
+local SpecialByZone: { [string]: { [string]: CharacterDef } } = {}
+for _, def in SPECIALS do
+	SpecialByZone[def.Zone] = SpecialByZone[def.Zone] or {}
+	SpecialByZone[def.Zone][def.Rarity] = def
+end
+
 local ById: { [string]: CharacterDef } = {}
 local ByZone: { [string]: { CharacterDef } } = {}
+for index, def in SPECIALS do
+	def.Order = 1000 + index
+	ById[def.Id] = def
+end
 for index, def in List do
 	def.Order = index
 	ById[def.Id] = def
@@ -358,6 +385,12 @@ local Characters = {
 
 function Characters.get(id: string): CharacterDef?
 	return ById[id]
+end
+
+-- Secreto ("Secret") ou Divino ("Divine") de uma ilha; nil se ainda não existe.
+function Characters.special(zoneId: string, rarityId: string): CharacterDef?
+	local byRarity = SpecialByZone[zoneId]
+	return byRarity and byRarity[rarityId]
 end
 
 -- Personagem de uma zona com determinada raridade.

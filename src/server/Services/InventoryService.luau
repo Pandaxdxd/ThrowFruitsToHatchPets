@@ -95,15 +95,17 @@ function InventoryService:AddCharacter(
 	if not data then
 		return { uid = nil, autoSold = false, soldFor = 0 }
 	end
-	if #data.Inventory >= InventoryService:GetCapacity(player) then
+	-- Secreto e Divino entram mesmo com a mochila cheia e já nascem travados
+	local def = Characters.get(characterId)
+	local special = def ~= nil and Rarities.order(def.Rarity) >= Rarities.order("Secret")
+	if not special and #data.Inventory >= InventoryService:GetCapacity(player) then
 		local value = Formulas.autoSellValue(characterId, maxZone(data))
 		DataService:AddCoins(player, value)
-		local def = Characters.get(characterId)
 		DataService:Notify(player, "Ok_AutoSold", { if def then def.Name else characterId, value }, "info")
 		return { uid = nil, autoSold = true, soldFor = value }
 	end
 	local uid = HttpService:GenerateGUID(false)
-	table.insert(data.Inventory, { uid = uid, id = characterId, locked = false })
+	table.insert(data.Inventory, { uid = uid, id = characterId, locked = special })
 	DataService:Replicate(player, "Inventory")
 	return { uid = uid, autoSold = false, soldFor = 0 }
 end
@@ -205,6 +207,10 @@ local function sell(player: Player, uid: any)
 	end
 	if entry.locked then
 		return { ok = false, err = "Err_Locked" }
+	end
+	local def = Characters.get(entry.id)
+	if def and def.Rarity == "Divine" then
+		return { ok = false, err = "Err_DivineSell" }
 	end
 	local wasEquipped = removeEquipped(data, uid)
 	removeEntry(data, uid)

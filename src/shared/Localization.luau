@@ -200,6 +200,14 @@ Strings["pt-br"] = {
 	Dice_cosmic = "Dado Cósmico",
 	Hatch_Odds = "[1 em {1}]",
 	Hatch_Income = "+{1}/s",
+	Rarity_Secret = "Secreto",
+	Rarity_Divine = "Divino",
+	Err_DivineSell = "Um Divino não pode ser vendido.",
+	Dev_SeaNotFound = "Mar não encontrado. Use o número (1 a 14) ou o nome, ex.: /divino abismo",
+	Dev_NoSpecial = "{1} de {2} ainda não existe. Por enquanto só temos: /divino abismo",
+	Divine_Leviathan = "LEVIATÃ",
+	Divine_Pull = "PUXE!",
+	Divine_Roar = "GRAAAAH!",
 	Hatch_Continue = "CLIQUE PARA CONTINUAR",
 	Scope_Title = "LUNETA",
 	Scope_Distance = "{1} studs",
@@ -582,6 +590,14 @@ Strings["en-us"] = {
 	Dice_cosmic = "Cosmic Die",
 	Hatch_Odds = "[1 in {1}]",
 	Hatch_Income = "+{1}/s",
+	Rarity_Secret = "Secret",
+	Rarity_Divine = "Divine",
+	Err_DivineSell = "A Divine pet can't be sold.",
+	Dev_SeaNotFound = "Sea not found. Use its number (1 to 14) or name, e.g. /divino abyss",
+	Dev_NoSpecial = "{1} of {2} does not exist yet. For now we only have: /divino abyss",
+	Divine_Leviathan = "LEVIATHAN",
+	Divine_Pull = "PULL!",
+	Divine_Roar = "GRAAAAH!",
 	Hatch_Continue = "CLICK TO CONTINUE",
 	Scope_Title = "SPYGLASS",
 	Scope_Distance = "{1} studs",
@@ -783,6 +799,12 @@ end
 
 function Localization.setLanguage(setting: string?)
 	Localization.Current = Localization.resolve(setting)
+end
+
+-- Texto de uma chave num idioma específico (busca por nome em qualquer idioma).
+function Localization.TFor(language: string, key: string): string
+	local lang = Strings[language]
+	return lang and lang[key] or key
 end
 
 -- Argumentos podem ser strings/números ou { key = "..." } para traduzir uma chave.

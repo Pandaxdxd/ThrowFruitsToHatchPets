@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local EVENT_NAMES = {
 	"FishingState", -- S→C (todos) player, state ("cast"/"hooked"/"ended"), { fruitId, origin, target, flightTime }
 	"HatchResult", -- S→C { characterId, uid, rarity, isNew, autoSold, soldFor, eggZoneId }
+	"SpecialCatch", -- S→C resultado de HatchService:Give: toca a cinemática do Secreto/Divino
 	"DataUpdated", -- S→C path, value (ou dados completos no join)
 	"Notify", -- S→C { key, args, kind }
 	"ServerAnnounce", -- S→C (todos) { key, args, rarity? }
