@@ -69,8 +69,20 @@ local function findSea(args: { string }): Zones.Zone?
 	return nil
 end
 
--- Traz o Secreto/Divino de um mar: entrega o pet e toca a cinemática de captura dele.
+local NEXT_NAMES = { divine = "Divine", divino = "Divine", secret = "Secret", secreto = "Secret" }
+
+-- Garante um Secreto/Divino na próxima pesca.
+local function forceNext(player: Player, rarityId: string): boolean
+	HatchService:ForceNext(player, rarityId)
+	DataService:Notify(player, "Dev_Next", { { key = Rarities.get(rarityId).NameKey } }, "success")
+	return true
+end
+
+-- Sem mar: vale para a próxima pesca. Com mar: traz na hora. Entrega o pet e toca a cinemática de captura dele.
 local function bringSpecial(player: Player, args: { string }, rarityId: string): boolean
+	if #args == 0 then
+		return forceNext(player, rarityId)
+	end
 	local zone = findSea(args)
 	if not zone then
 		DataService:Notify(player, "Dev_SeaNotFound", nil, "error")
@@ -154,7 +166,16 @@ local COMMANDS: { [string]: Handler } = {
 			DataService:Notify(player, "Err_NotFound", nil, "error")
 		end
 	end,
-	-- /secret <mar> e /divino <mar>: traz o Secreto ou o Divino daquele mar (número ou nome)
+	-- /next divine (ou secret): a próxima pesca traz essa raridade
+	next = function(player, args)
+		local rarityId = NEXT_NAMES[plain(args[1] or "")]
+		if not rarityId then
+			DataService:Notify(player, "Dev_NextUsage", nil, "error")
+			return true
+		end
+		return forceNext(player, rarityId)
+	end,
+	-- /secret e /divino: igual ao /next; com um mar (número ou nome), traz na hora sem pescar
 	secret = function(player, args)
 		return bringSpecial(player, args, "Secret")
 	end,
@@ -205,7 +226,7 @@ function DevCommands:Start()
 		end)
 	end
 	print(
-		"[DevCommands] Comandos ativos: /coins /fruit /rod /strength /unlockall /hatch /secret /divino /reset"
+		"[DevCommands] Comandos ativos: /coins /fruit /rod /strength /unlockall /hatch /next /secret /divino /reset"
 	)
 end
 

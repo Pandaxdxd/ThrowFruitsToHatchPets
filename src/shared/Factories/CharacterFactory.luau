@@ -543,6 +543,9 @@ function CharacterFactory.create(characterId: string, options: Options?): Model
 		for _, part in builder.parts do
 			part.Color = Color3.new(0, 0, 0)
 			part.Material = Enum.Material.SmoothPlastic
+			if part:IsA("MeshPart") then
+				part.TextureID = ""
+			end
 		end
 	elseif not opts.noEffects then
 		addEffects(builder, def, opts.showName ~= false)

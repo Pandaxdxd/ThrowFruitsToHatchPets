@@ -30,6 +30,13 @@ return {
 	-- Dados da Sorte: a sorte bruta (dados × força × upgrades × passes) entra numa curva logarítmica,
 	-- para multiplicadores enormes não tornarem o Mítico comum. sorteEfetiva = 1 + fator × log10(bruta).
 	LuckLogFactor = 0.5,
+	-- Secreto e Divino: sorteio próprio, antes da tabela normal, só nas ilhas que já têm um.
+	-- A sorte multiplica a chance até MaxLuck (o teto chega com sorte bruta de 10^SpecialLuckTop).
+	SpecialOdds = {
+		Divine = { Odds = 250000, MaxLuck = 2 },
+		Secret = { Odds = 50000, MaxLuck = 5 },
+	},
+	SpecialLuckTop = 6,
 
 	-- Economia
 	IncomeTickSeconds = 1,

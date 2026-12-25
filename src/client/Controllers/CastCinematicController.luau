@@ -817,6 +817,48 @@ local function finishCast(myId: number, onDone: () -> ())
 	onDone()
 end
 
+-- Capturas com cinemática própria (hoje só o Leviatã)
+local CAPTURES: { [string]: (LeviathanCatch.Params) -> boolean } = {
+	divine_leviathan = LeviathanCatch.Play,
+}
+
+-- Toca a captura de um Secreto/Divino em volta de target e espera terminar. O pet já foi entregue pelo
+-- servidor. A câmera e as barras de cinema já devem estar ligadas.
+local function playCapture(def: Characters.CharacterDef, target: Vector3, myId: number)
+	local maxZone = Formulas.maxZoneOrder(DataController:Get("UnlockedZones"))
+	CAPTURES[def.Id]({
+		-- longe das margens: o corpo dele ocupa quase o canal todo
+		Target = Vector3.new(math.clamp(target.X, -14, 14), target.Y, target.Z),
+		Toward = Vector3.new(0, 0, 1),
+		Camera = camera(),
+		Character = character(),
+		RodPose = function(clone: Model)
+			local id = fishingAnimationId()
+			local humanoid = clone:FindFirstChildOfClass("Humanoid")
+			local cloneAnimator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+			if not id or not cloneAnimator then
+				return
+			end
+			local animation = Instance.new("Animation")
+			animation.AnimationId = id
+			local pose = cloneAnimator:LoadAnimation(animation)
+			pose.Priority = Enum.AnimationPriority.Action4
+			pose:Play(0)
+			pose.TimePosition = READY_TIME
+			pose:AdjustSpeed(0)
+		end,
+		FruitId = DataController:Get("SelectedFruit") or Fruits.DefaultId,
+		Details = Localization.T("Hatch_Income", { Format.short(Formulas.characterIncome(def.Id, maxZone)) }),
+		Reduced = not animationsOn() or GuiService.ReducedMotionEnabled,
+		Sound = function(name: string, volume: number?)
+			SoundController:Play(name, volume)
+		end,
+		IsCancelled = function()
+			return runId ~= myId
+		end,
+	})
+end
+
 -- Toca a cinemática do lançamento com o resultado do servidor. auto = Pesca Automática (versão curta).
 function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> ())
 	runId += 1
@@ -1010,6 +1052,13 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 		-- 4) Ovo sai da água e cresce quicando enquanto a chance sobe
 		local hatch = result.hatch
 		local def = Characters.get(tostring(hatch.characterId))
+		if def and CAPTURES[def.Id] then
+			-- Divino: não tem ovo, ele mesmo vem buscar a fruta
+			cleanupWorld()
+			playCapture(def, target, myId)
+			finishCast(myId, onDone)
+			return
+		end
 		local rarity = Rarities.get(tostring(hatch.rarity))
 		local egg = EggFactory.create(zone.Id, zone.EggScale, false)
 		for _, part in egg:GetDescendants() do
@@ -1040,6 +1089,7 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 			FacePosition = camPos,
 		})
 		hatchVfx = hatchFx
+		oddsLabel.Text = ""
 		oddsLabel.Visible = true
 
 		local ladder = Formulas.baseOdds(zone.Id)
@@ -1152,14 +1202,12 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 	end)
 end
 
--- Captura de um Secreto/Divino (hoje só o Leviatã, pelo comando /divino). O pet já foi entregue pelo
--- servidor; aqui é só a cinemática, no meio do mar de onde ele vem.
+-- Captura sem pescar (comandos /divino <mar> e /secret <mar>), no meio do mar do pet.
 function CastCinematicController:PlaySpecial(payload: any)
-	local r = root()
 	local c = character()
 	local def = if type(payload) == "table" then Characters.get(tostring(payload.characterId)) else nil
 	local zone = def and Zones.get(def.Zone)
-	if busy or not r or not c or not def or not zone then
+	if busy or not root() or not c or not def or not zone or not CAPTURES[def.Id] then
 		return
 	end
 	runId += 1
@@ -1180,43 +1228,8 @@ function CastCinematicController:PlaySpecial(payload: any)
 		hideHud(true)
 		scriptable()
 		setGatesHidden(true)
-		local maxZone = Formulas.maxZoneOrder(DataController:Get("UnlockedZones"))
-		LeviathanCatch.Play({
-			Target = Zones.seaPoint(0, (zone.MinDistance + zone.MaxDistance) / 2),
-			Toward = Vector3.new(0, 0, 1),
-			Camera = camera(),
-			Character = c,
-			RodPose = function(clone: Model)
-				local id = fishingAnimationId()
-				local cloneHumanoid = clone:FindFirstChildOfClass("Humanoid")
-				local cloneAnimator = cloneHumanoid and cloneHumanoid:FindFirstChildOfClass("Animator")
-				if not id or not cloneAnimator then
-					return
-				end
-				local animation = Instance.new("Animation")
-				animation.AnimationId = id
-				local pose = cloneAnimator:LoadAnimation(animation)
-				pose.Priority = Enum.AnimationPriority.Action4
-				pose:Play(0)
-				pose.TimePosition = READY_TIME
-				pose:AdjustSpeed(0)
-			end,
-			FruitId = DataController:Get("SelectedFruit") or Fruits.DefaultId,
-			Details = Localization.T(
-				"Hatch_Income",
-				{ Format.short(Formulas.characterIncome(def.Id, maxZone)) }
-			),
-			Reduced = not animationsOn() or GuiService.ReducedMotionEnabled,
-			Sound = function(name: string, volume: number?)
-				SoundController:Play(name, volume)
-			end,
-			IsCancelled = function()
-				return runId ~= myId
-			end,
-		})
-		if runId == myId then
-			finishCast(myId, function() end)
-		end
+		playCapture(def, Zones.seaPoint(0, (zone.MinDistance + zone.MaxDistance) / 2), myId)
+		finishCast(myId, function() end)
 	end)
 end
 

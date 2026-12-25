@@ -37,6 +37,12 @@ export type HatchPayload = {
 }
 
 local rng = Random.new()
+local forcedNext: { [Player]: string } = {} -- comando /next: raridade garantida na próxima pesca
+
+-- (dev) A próxima pesca num mar que tenha essa raridade ("Secret" ou "Divine") traz ela.
+function HatchService:ForceNext(player: Player, rarityId: string)
+	forcedNext[player] = rarityId
+end
 
 -- Entrega um personagem específico (usado pela rolagem e pelo comando /hatch). Com defer, não dispara
 -- HatchResult e devolve o resultado (a cinemática do lançamento mostra o ovo rachando).
@@ -125,9 +131,33 @@ function HatchService:Roll(
 		data.Upgrades.Luck or 0,
 		MonetizationService:HasPass(player, "DoubleLuck")
 	)
+	-- Divino e Secreto primeiro; só depois a tabela normal
+	local specialId = Formulas.rollSpecial(poolZoneId, luck, rng)
+	local forced = forcedNext[player]
+	if forced then
+		if Characters.special(poolZoneId, forced) then
+			forcedNext[player] = nil
+			specialId = forced
+		else
+			DataService:Notify(
+				player,
+				"Dev_NextWaiting",
+				{ { key = "Zone_" .. poolZoneId }, { key = Rarities.get(forced).NameKey } },
+				"info"
+			)
+		end
+	end
+	local special = specialId and Characters.special(poolZoneId, specialId)
+	if special then
+		return HatchService:Give(player, special.Id, poolZoneId, opts.defer)
+	end
 	local rarityId = Formulas.rollRarity(Formulas.effectiveLuck(luck), rarityIds, rng)
 	local def = Characters.findInZone(poolZoneId, rarityId) or pool[1]
 	return HatchService:Give(player, def.Id, poolZoneId, opts.defer)
 end
+
+Players.PlayerRemoving:Connect(function(player)
+	forcedNext[player] = nil
+end)
 
 return HatchService

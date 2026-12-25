@@ -54,6 +54,29 @@ function Formulas.rollRarity(luck: number, rarityIds: { string }?, rng: Random?)
 	return if picked then picked.Id else "Common"
 end
 
+-- Chance (0..1) do Secreto ou do Divino num lançamento, com a sorte bruta (cresce em log, com teto).
+function Formulas.specialChance(rarityId: string, rawLuck: number): number
+	local rule = Config.SpecialOdds[rarityId]
+	if not rule then
+		return 0
+	end
+	local alpha = math.clamp(math.log10(math.max(rawLuck, 1)) / Config.SpecialLuckTop, 0, 1)
+	return (1 + (rule.MaxLuck - 1) * alpha) / rule.Odds
+end
+
+-- Sorteia primeiro o Divino e depois o Secreto da ilha. nil = segue para a tabela normal.
+function Formulas.rollSpecial(zoneId: string, rawLuck: number, rng: Random): string?
+	for _, rarityId in { "Divine", "Secret" } do
+		if
+			Characters.special(zoneId, rarityId)
+			and rng:NextNumber() < Formulas.specialChance(rarityId, rawLuck)
+		then
+			return rarityId
+		end
+	end
+	return nil
+end
+
 -- Chance base (sem sorte) de cada raridade do pool de uma área, em ordem crescente de raridade.
 -- odds = N em "1/N".
 function Formulas.baseOdds(zoneId: string): { { rarityId: string, odds: number } }

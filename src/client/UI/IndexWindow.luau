@@ -117,27 +117,46 @@ function IndexWindow.Create(track: (any) -> ()): Components.Window
 		end
 
 		local maxZone = Formulas.maxZoneOrder(DataController:Get("UnlockedZones"))
-		for order, def in Characters.ByZone[currentZone] or {} do
-			local discovered = index[def.Id] == true
-			local rarity = Rarities.get(def.Rarity)
-			local cardColor = if discovered
-				then Theme.Cream:Lerp(rarity.Color, 0.14)
+		-- Os seis da ilha e, no fim, o Secreto e o Divino (não contam no progresso nem no bônus)
+		local slots: { { def: Characters.CharacterDef?, rarityId: string, special: boolean } } = {}
+		for _, def in Characters.ByZone[currentZone] or {} do
+			table.insert(slots, { def = def, rarityId = def.Rarity, special = false })
+		end
+		for _, rarityId in { "Secret", "Divine" } do
+			table.insert(
+				slots,
+				{ def = Characters.special(currentZone, rarityId), rarityId = rarityId, special = true }
+			)
+		end
+		for order, slot in slots do
+			local def = slot.def
+			local discovered = def ~= nil and index[def.Id] == true
+			local rarity = Rarities.get(slot.rarityId)
+			local cardColor = if slot.special
+				then Theme.Cream:Lerp(rarity.Color, 0.32)
+				elseif discovered then Theme.Cream:Lerp(rarity.Color, 0.14)
 				else Color3.fromHex("#DCEAD6")
 
 			local card = Components.Card(cardColor)
-			card.Name = def.Id
+			card.Name = if def then def.Id else slot.rarityId
 			card.LayoutOrder = order
 			card.ClipsDescendants = true
 			card.Parent = scroll
 
 			local stroke = card:FindFirstChildOfClass("UIStroke")
 			if stroke then
-				stroke.Color = if discovered then Theme.Stroke else Color3.fromHex("#5A7269")
+				stroke.Color = if slot.special
+					then rarity.Color
+					elseif discovered then Theme.Stroke
+					else Color3.fromHex("#5A7269")
 			end
 
 			local holder = Instance.new("Frame")
 			holder.Name = "Portrait"
-			holder.BackgroundColor3 = if discovered then Theme.Panel else Color3.fromHex("#C8DBC4")
+			holder.BackgroundColor3 = if slot.special and not discovered
+				then Theme.Cream:Lerp(rarity.Color, 0.5)
+				elseif discovered then Theme.Panel
+				else Color3.fromHex("#C8DBC4")
 			holder.BackgroundTransparency = if discovered then 0.05 else 0.35
 			holder.BorderSizePixel = 0
 			holder.Position = UDim2.fromScale(0.06, 0.07)
@@ -147,16 +166,32 @@ function IndexWindow.Create(track: (any) -> ()): Components.Window
 			Theme.corner(holder, nil, 8)
 			Theme.stroke(holder, 1.6, Theme.Stroke)
 
-			local model = CharacterFactory.create(
-				def.Id,
-				{ showName = false, silhouette = not discovered, noEffects = not discovered }
-			)
-			local viewport = Components.ModelViewport(model, 0.72)
-			viewport.ZIndex = 3
-			viewport.Parent = holder
+			if def then
+				local model = CharacterFactory.create(
+					def.Id,
+					{ showName = false, silhouette = not discovered, noEffects = not discovered }
+				)
+				local viewport = Components.ModelViewport(model, 0.72)
+				viewport.ZIndex = 3
+				viewport.Parent = holder
+				if not discovered then
+					viewport.Ambient = Color3.new(0, 0, 0)
+					viewport.LightColor = Color3.new(0, 0, 0)
+				end
+			else
+				local unknown = Components.Label({
+					Text = "?",
+					Font = Theme.TitleFont,
+					Color = Theme.Ink,
+					Size = UDim2.fromScale(0.8, 0.8),
+					Position = UDim2.fromScale(0.1, 0.1),
+					MaxSize = 60,
+					Stroke = false,
+					Parent = holder,
+				})
+				unknown.ZIndex = 4
+			end
 			if not discovered then
-				viewport.Ambient = Color3.new(0, 0, 0)
-				viewport.LightColor = Color3.new(0, 0, 0)
 				local lockIco = PixelIcons.Create("lock")
 				if lockIco then
 					lockIco.AnchorPoint = Vector2.new(1, 0)
@@ -168,7 +203,7 @@ function IndexWindow.Create(track: (any) -> ()): Components.Window
 			end
 
 			local petName = Components.Label({
-				Text = if discovered then def.Name else T("Index_Unknown"),
+				Text = if def and discovered then def.Name else T("Index_Unknown"),
 				Font = Theme.TitleFont,
 				Color = Theme.Ink,
 				Size = UDim2.fromScale(0.9, 0.17),
@@ -190,9 +225,14 @@ function IndexWindow.Create(track: (any) -> ()): Components.Window
 			Theme.stroke(rarityPill, 1.3, Theme.Stroke)
 
 			local subLbl = Components.Label({
-				Text = T(rarity.NameKey) .. (if discovered
-					then " • " .. Format.short(Formulas.characterIncome(def.Id, maxZone)) .. "/s"
-					else ""),
+				Text = if slot.special and not discovered
+					then T("Index_Odds", {
+						T(rarity.NameKey),
+						Format.short(Config.SpecialOdds[slot.rarityId].Odds),
+					})
+					else T(rarity.NameKey) .. (if def and discovered
+						then " • " .. Format.short(Formulas.characterIncome(def.Id, maxZone)) .. "/s"
+						else ""),
 				Color = if Theme.isLight(rarity.Color) then Theme.Ink else Theme.Text,
 				Size = UDim2.fromScale(0.92, 0.84),
 				Position = UDim2.fromScale(0.04, 0.08),

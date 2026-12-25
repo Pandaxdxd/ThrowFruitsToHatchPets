@@ -193,8 +193,9 @@ Antes de commitar: `stylua src` e `selene src`.
 | `/rod <id>` | dá uma vara |
 | `/unlockall` | libera tudo |
 | `/hatch <id>` | choca um animal direto (testa a animação) |
-| `/divino <mar>` | traz o Divino daquele mar, com a cinemática (número ou nome: `/divino abismo`) |
-| `/secret <mar>` | traz o Secreto daquele mar |
+| `/next divine` ou `/divino` | a próxima pesca traz o Divino do mar onde a isca cair |
+| `/next secret` ou `/secret` | o mesmo com o Secreto |
+| `/divino <mar>`, `/secret <mar>` | traz na hora, sem pescar (número ou nome: `/divino abismo`) |
 | `/reset` | reseta os dados do jogador |
 
 Há também um **painel de Admin** no HUD para o dono do jogo, para os UserIds em
