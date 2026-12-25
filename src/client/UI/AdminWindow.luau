@@ -20,7 +20,6 @@ local ACTIONS = {
 	{ id = "maxUpgrades", key = "Admin_MaxUpgrades", color = "#8EDDF7" },
 	{ id = "allPets", key = "Admin_AllPets", color = "#C4A5F2" },
 	{ id = "autoFish", key = "Admin_AutoFish", color = "#84DF9B" },
-	{ id = "event", key = "Admin_Event", color = "#F9CF5D" },
 	{ id = "reset", key = "Admin_Reset", color = "#A8BFC8" },
 }
 

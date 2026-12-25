@@ -20,7 +20,7 @@ end
 function ZoneService:Discover(player: Player, zoneId: string)
 	local data = DataService:Get(player)
 	local zone = Zones.get(zoneId)
-	if not data or not zone or zone.Id == Zones.Event.Id or data.UnlockedZones[zone.Id] then
+	if not data or not zone or data.UnlockedZones[zone.Id] then
 		return
 	end
 	data.UnlockedZones[zone.Id] = true

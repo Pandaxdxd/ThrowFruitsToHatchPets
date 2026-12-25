@@ -13,7 +13,6 @@ local Rods = require(Shared.Rods)
 local Zones = require(Shared.Zones)
 
 local DataService = require(script.Parent.DataService)
-local EventEggService = require(script.Parent.EventEggService)
 local HatchService = require(script.Parent.HatchService)
 local InventoryService = require(script.Parent.InventoryService)
 local ShopService = require(script.Parent.ShopService)
@@ -79,9 +78,6 @@ local COMMANDS: { [string]: Handler } = {
 		else
 			DataService:Notify(player, "Err_NotFound", nil, "error")
 		end
-	end,
-	event = function()
-		EventEggService:Force()
 	end,
 	reset = function(player)
 		DataService:Reset(player)

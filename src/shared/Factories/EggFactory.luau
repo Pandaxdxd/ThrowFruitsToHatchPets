@@ -117,13 +117,13 @@ function EggFactory.groundOffset(scale: number): number
 end
 
 -- top = altura do topo do modelo acima do centro (enfeites dos ovos novos passam da casca)
-local function buildBillboard(shell: BasePart, scale: number, isEvent: boolean, top: number): BillboardGui
+local function buildBillboard(shell: BasePart, scale: number, top: number): BillboardGui
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Info"
 	gui.Size = UDim2.new(7 * math.min(scale, 1.6), 0, 2.6 * math.min(scale, 1.6), 0)
 	gui.StudsOffsetWorldSpace =
 		Vector3.new(0, math.max(EggFactory.radius(scale), top) + 2.2 * math.min(scale, 1.6), 0)
-	gui.MaxDistance = if isEvent then 900 else 600
+	gui.MaxDistance = 600
 	gui.LightInfluence = 0
 	gui.ResetOnSpawn = false
 	gui.Parent = shell
@@ -177,56 +177,23 @@ local function buildBillboard(shell: BasePart, scale: number, isEvent: boolean, 
 	count.ZIndex = 2
 	count.Parent = bar
 
-	if not isEvent then
-		-- Ovos normais são pescados: em vez da barra, mostra a dificuldade em estrelas
-		bar.Visible = false
-		local zoneId = shell.Parent and shell.Parent.Name or ""
-		local zone = Zones.get((string.gsub(zoneId, "^Egg_", "")))
-		local stars = if zone then zone.Order else 1
-		local starLabel = Instance.new("TextLabel")
-		starLabel.Name = "Stars"
-		starLabel.BackgroundTransparency = 1
-		starLabel.AnchorPoint = Vector2.new(0.5, 0)
-		starLabel.Position = UDim2.fromScale(0.5, 0.5)
-		starLabel.Size = UDim2.fromScale(0.8, 0.38)
-		starLabel.Font = Enum.Font.GothamBold
-		starLabel.TextScaled = true
-		starLabel.TextColor3 = Color3.fromHex("#FFD54F")
-		starLabel.TextStrokeTransparency = 0.3
-		starLabel.Text = "★ " .. stars
-		starLabel.Parent = gui
-	end
-
-	if isEvent then
-		-- Ranking ao vivo (top 3) e cronômetro acima do nome
-		local top = Instance.new("BillboardGui")
-		top.Name = "Top"
-		top.Size = UDim2.new(10, 0, 4.5, 0)
-		top.StudsOffsetWorldSpace = gui.StudsOffsetWorldSpace + Vector3.new(0, 4.2, 0)
-		top.MaxDistance = 400
-		top.LightInfluence = 0
-		top.Parent = shell
-
-		local list = Instance.new("TextLabel")
-		list.Name = "List"
-		list.BackgroundColor3 = Color3.fromRGB(30, 27, 46)
-		list.BackgroundTransparency = 0.25
-		list.Size = UDim2.fromScale(1, 1)
-		list.Font = Enum.Font.GothamBold
-		list.TextScaled = true
-		list.TextColor3 = Color3.fromHex("#FFD54F")
-		list.Text = ""
-		list.Parent = top
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0.15, 0)
-		corner.Parent = list
-		local padding = Instance.new("UIPadding")
-		padding.PaddingTop = UDim.new(0.06, 0)
-		padding.PaddingBottom = UDim.new(0.06, 0)
-		padding.PaddingLeft = UDim.new(0.04, 0)
-		padding.PaddingRight = UDim.new(0.04, 0)
-		padding.Parent = list
-	end
+	-- Ovos normais são pescados: em vez da barra, mostra a dificuldade em estrelas
+	bar.Visible = false
+	local zoneId = shell.Parent and shell.Parent.Name or ""
+	local zone = Zones.get((string.gsub(zoneId, "^Egg_", "")))
+	local stars = if zone then zone.Order else 1
+	local starLabel = Instance.new("TextLabel")
+	starLabel.Name = "Stars"
+	starLabel.BackgroundTransparency = 1
+	starLabel.AnchorPoint = Vector2.new(0.5, 0)
+	starLabel.Position = UDim2.fromScale(0.5, 0.5)
+	starLabel.Size = UDim2.fromScale(0.8, 0.38)
+	starLabel.Font = Enum.Font.GothamBold
+	starLabel.TextScaled = true
+	starLabel.TextColor3 = Color3.fromHex("#FFD54F")
+	starLabel.TextStrokeTransparency = 0.3
+	starLabel.Text = "★ " .. stars
+	starLabel.Parent = gui
 
 	return gui
 end
@@ -439,7 +406,6 @@ end
 function EggFactory.create(zoneId: string, scale: number?, withGui: boolean?): Model
 	local zone = Zones.get(zoneId) or Zones.List[1]
 	local s = scale or 1
-	local isEvent = zone.Id == Zones.Event.Id
 
 	local model = buildFromModule(zone, s) or buildLegacy(zone, s)
 	model.Name = "Egg_" .. zone.Id -- antes do BillboardGui (ele lê a zona pelo nome)
@@ -447,7 +413,7 @@ function EggFactory.create(zoneId: string, scale: number?, withGui: boolean?): M
 	addShellEffects(shell, zone, s)
 	if withGui ~= false then
 		local box, size = model:GetBoundingBox()
-		buildBillboard(shell, s, isEvent, box.Y + size.Y / 2 - shell.Position.Y)
+		buildBillboard(shell, s, box.Y + size.Y / 2 - shell.Position.Y)
 	end
 	return model
 end
@@ -477,15 +443,6 @@ function EggFactory.setName(model: Model, text: string)
 	local shell = model.PrimaryPart
 	local gui = shell and shell:FindFirstChild("Info")
 	local label = gui and gui:FindFirstChild("EggName") :: TextLabel?
-	if label then
-		label.Text = text
-	end
-end
-
-function EggFactory.setTopList(model: Model, text: string)
-	local shell = model.PrimaryPart
-	local top = shell and shell:FindFirstChild("Top")
-	local label = top and top:FindFirstChild("List") :: TextLabel?
 	if label then
 		label.Text = text
 	end

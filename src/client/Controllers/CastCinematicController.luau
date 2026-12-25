@@ -997,17 +997,9 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 		end
 		stopFlightVfx()
 
-		-- Ovo Celestial: só o splash e o aviso
-		if result.event or type(result.hatch) ~= "table" then
+		-- Sem ovo no resultado: só o splash
+		if type(result.hatch) ~= "table" then
 			tweenCamera(CFrame.lookAt(target - direction * 16 + Vector3.new(0, 6, 0), target), 0.5)
-			if result.event then
-				bigLuck.Text = Localization.T("Fish_EventHit")
-				bigLuck.TextColor3 = Color3.fromHex("#FFD54F")
-				bigLuck.Position = UDim2.fromScale(0.5, 0.42)
-				bigScale.Scale = 0.6
-				bigLuck.Visible = true
-				wait(1.2, myId)
-			end
 			finishCast(myId, onDone)
 			return
 		end

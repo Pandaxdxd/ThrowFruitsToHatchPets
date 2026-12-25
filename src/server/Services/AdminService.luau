@@ -17,7 +17,6 @@ local Upgrades = require(Shared.Upgrades)
 local Zones = require(Shared.Zones)
 
 local DataService = require(script.Parent.DataService)
-local EventEggService = require(script.Parent.EventEggService)
 local InventoryService = require(script.Parent.InventoryService)
 local MapService = require(script.Parent.MapService)
 local RateLimiter = require(script.Parent.RateLimiter)
@@ -114,9 +113,6 @@ local ACTIONS: { [string]: (player: Player, data: any, arg: any) -> () } = {
 		if amount and amount == amount and amount > 0 then
 			DataService:AddCoins(player, math.min(math.floor(amount), MAX_COINS))
 		end
-	end,
-	event = function()
-		EventEggService:Force()
 	end,
 	-- Liga/desliga a pesca automática (lança e puxa sozinho). Ao ligar, leva o admin para a ponta da doca.
 	autoFish = function(player, data)

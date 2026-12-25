@@ -110,12 +110,6 @@ Custo de cada nível: `custoBase × crescimento ^ nível` (valores em `src/share
 - Inventário cheio: o animal chocado é vendido automaticamente.
 - **Índice**: completar todos os animais de uma fase dá +10% de renda.
 
-### Ovo Celestial (evento)
-
-A cada 10 minutos o Ovo Celestial aparece perto das docas. Todos os jogadores pescam nele ao mesmo tempo;
-o top 3 garante um animal Épico ou melhor, e quem participou com pelo menos 1% ganha uma rolagem com sorte
-×3. Se ninguém completar em 3 minutos, ele vai embora.
-
 ### Rebirth
 
 Custa `1.000.000 × 3 ^ rebirths`. Reseta moedas, iscas, varas e o upgrade de Sorte; mantém animais,
@@ -163,8 +157,8 @@ Gerado por `MapService` em estilo **LEGO / voxel**: peças com pinos, cores fort
     │   ├── Factories/          CharacterFactory, EggFactory
     │   └── Util/               Format, Signal, WeightedRandom
     ├── server/                 → ServerScriptService.Server
-    │   └── Services/           Data, Map, Fishing, Egg, Hatch, Inventory, Income, Pen, Shop,
-    │                           Zone, Rebirth, EventEgg, Monetization, Leaderboard, Admin,
+    │   └── Services/           Data, Map, Fishing, Hatch, Inventory, Income, Pen, Shop,
+    │                           Zone, Rebirth, Monetization, Leaderboard, Admin,
     │                           RateLimiter, DevCommands
     └── client/                 → StarterPlayer.StarterPlayerScripts.Client
         ├── Controllers/        Fishing, Bait, Pen, World, HatchAnimation, Data, Sound, Notification
@@ -199,7 +193,6 @@ Antes de commitar: `stylua src` e `selene src`.
 | `/rod <id>` | dá uma vara |
 | `/unlockall` | libera tudo |
 | `/hatch <id>` | choca um animal direto (testa a animação) |
-| `/event` | chama o Ovo Celestial agora |
 | `/reset` | reseta os dados do jogador |
 
 Há também um **painel de Admin** no HUD para o dono do jogo, para os UserIds em

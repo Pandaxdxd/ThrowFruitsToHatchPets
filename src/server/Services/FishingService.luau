@@ -3,7 +3,7 @@
 -- (0..20). O servidor calcula o valor pelo relógio do servidor, a distância (força da vara * valor/20) e a
 -- área do mar onde a isca cai, rola os Dados da Sorte da fruta e já resolve o resultado: o animal chocado
 -- vai para o inventário na hora e volta na resposta para o cliente mostrar a cinemática (dados, câmera
--- seguindo a fruta e o ovo rachando). Se a isca cair perto do Ovo Celestial, conta como captura do evento.
+-- seguindo a fruta e o ovo rachando).
 -- A vara e o Mapa do Mar são ferramentas na mochila (hotbar 1 e 2); trocar de vara troca a ferramenta.
 
 local Players = game:GetService("Players")
@@ -19,8 +19,6 @@ local Rods = require(Shared.Rods)
 local Zones = require(Shared.Zones)
 
 local DataService = require(script.Parent.DataService)
-local EggService = require(script.Parent.EggService)
-local EventEggService = require(script.Parent.EventEggService)
 local HatchService = require(script.Parent.HatchService)
 local RateLimiter = require(script.Parent.RateLimiter)
 local ZoneService = require(script.Parent.ZoneService)
@@ -44,10 +42,6 @@ local function getRoot(player: Player): BasePart?
 		return nil
 	end
 	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-end
-
-local function horizontalDistance(a: Vector3, b: Vector3): number
-	return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
 end
 
 -- Direção do lançamento: mira enviada pelo cliente (ângulo da câmera) ou para onde o personagem olha,
@@ -132,7 +126,7 @@ local function castBait(player: Player, clickTime: any, aim: any)
 	target = Vector3.new(math.clamp(target.X, -lateralMax, lateralMax), Zones.WaterLevel, target.Z)
 	local seaDistance = Zones.seaDistance(target)
 	local zone = Zones.forDistance(seaDistance)
-	-- Sorte bruta do lançamento: Dados da Sorte × força (upgrades, passes e evento entram na chocagem)
+	-- Sorte bruta do lançamento: Dados da Sorte × força (upgrades e passes entram na chocagem)
 	local meterLuck = Formulas.throwLuck(meter)
 	local rodLuck = Formulas.rodLuck(data) -- a vara só dá sorte (o alcance vem da Força)
 	local luck = diceLuck * meterLuck * rodLuck
@@ -141,28 +135,8 @@ local function castBait(player: Player, clickTime: any, aim: any)
 	local origin = root.Position + Vector3.new(0, 3, 0)
 	local flightTime = Formulas.baitFlightTime((target - origin).Magnitude)
 
-	-- Ovo Celestial: isca perto dele conta 1 captura do evento (depois da cinemática)
-	local eventEgg = EventEggService:GetActiveEgg()
-	local hitEvent = false
-	if eventEgg and eventEgg.Active then
-		local reach = eventEgg.HorizontalRadius + Config.EventHookRadius
-		hitEvent = horizontalDistance(target, eventEgg.Center) <= reach
-	end
-
-	local hatch = nil
-	if hitEvent and eventEgg then
-		local eggId = eventEgg.Id
-		task.delay(flightTime + 2, function()
-			local egg = EggService:GetEgg(eggId)
-			if player.Parent and egg and egg.Active then
-				EggService:Feed(eggId, player, 1, luck)
-				DataService:Notify(player, "Fish_EventCatch", nil, "success")
-			end
-		end)
-	else
-		ZoneService:Discover(player, zone.Id)
-		hatch = HatchService:Roll(player, zone.Id, luck, { defer = true })
-	end
+	ZoneService:Discover(player, zone.Id)
+	local hatch = HatchService:Roll(player, zone.Id, luck, { defer = true })
 
 	-- Os outros jogadores veem a isca voando (o próprio jogador vê a cinemática)
 	broadcast(
@@ -187,7 +161,6 @@ local function castBait(player: Player, clickTime: any, aim: any)
 		target = target,
 		flightTime = flightTime,
 		hatch = hatch,
-		event = hitEvent,
 	}
 end
 
@@ -440,7 +413,7 @@ local function selectTargetZone(player: Player, zoneId: any)
 	end
 	if zoneId ~= "" then
 		local zone = Zones.get(zoneId)
-		if not zone or Zones.List[zone.Order] ~= zone then -- só as áreas do mar (não o evento)
+		if not zone or Zones.List[zone.Order] ~= zone then
 			return { ok = false, err = "Err_NotFound" }
 		end
 		if Formulas.playerPower(data) <= zone.MinDistance then

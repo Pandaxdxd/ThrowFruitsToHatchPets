@@ -4087,10 +4087,6 @@ function MapService:GetPens(): { Model }
 	return penFolders
 end
 
-function MapService:GetEventPosition(): Vector3
-	return Zones.seaPoint(0, Zones.EventDistance)
-end
-
 function MapService:GetLeaderboardGui(): SurfaceGui?
 	return leaderboardGui
 end

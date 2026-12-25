@@ -126,36 +126,16 @@ for i, entry in MORE do
 	})
 end
 
-local Event: Zone = {
-	Id = "event",
-	Order = 99,
-	NameKey = "Zone_event",
-	EggNameKey = "Egg_event",
-	MinDistance = 30,
-	MaxDistance = 100,
-	Difficulty = 1.6,
-	WaterColor = Color3.fromHex("#80DEEA"),
-	WaterNeon = false,
-	EggColor = Color3.fromHex("#FFFFFF"),
-	EggAccent = Color3.fromHex("#FFC400"),
-	EggPattern = "celestial",
-	EggScale = 3,
-	ThemeColor = Color3.fromHex("#FFD54F"),
-	IncomeScale = 1,
-}
-
 local ById: { [string]: Zone } = {}
 for _, zone in List do
 	ById[zone.Id] = zone
 end
-ById[Event.Id] = Event
 
 local DOCK_XS = { -105, -63, -21, 21, 63, 105 }
 
 local Zones = {
 	List = List,
 	ById = ById,
-	Event = Event,
 	FirstId = "sakura",
 
 	-- Geometria do litoral (usada pelo MapService, FishingService e cliente)
@@ -171,7 +151,6 @@ local Zones = {
 	EggHalfWidth = 40, -- ovos boiam nesta faixa de X (meio do canal)
 	CastLineZ = -86, -- linha amarela da doca: só lança quem passou dela (Z menor)
 	SeaEndDistance = 3520, -- fim do mar (depois da última zona, a Galáxia)
-	EventDistance = 65, -- Ovo Celestial: distância da ponta das docas, em X = 0
 }
 
 function Zones.get(id: string): Zone?

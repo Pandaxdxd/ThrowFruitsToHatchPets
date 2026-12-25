@@ -153,17 +153,9 @@ function Formulas.effectiveLuck(rawLuck: number): number
 	return 1 + Config.LuckLogFactor * math.log10(math.max(rawLuck, 1))
 end
 
--- Sorte bruta = dados × força do lançamento * (1 + 0.05 * nívelLuck) * (2x Sorte ? 2 : 1) * (evento ? 3 : 1)
-function Formulas.luckMultiplier(
-	fruitLuck: number,
-	luckLevel: number,
-	doubleLuck: boolean,
-	isEvent: boolean
-): number
-	return fruitLuck
-		* (1 + Upgrades.LuckPerLevel * luckLevel)
-		* (if doubleLuck then 2 else 1)
-		* (if isEvent then Config.EventEggLuckMultiplier else 1)
+-- Sorte bruta = dados × força do lançamento * (1 + 0.05 * nívelLuck) * (2x Sorte ? 2 : 1)
+function Formulas.luckMultiplier(fruitLuck: number, luckLevel: number, doubleLuck: boolean): number
+	return fruitLuck * (1 + Upgrades.LuckPerLevel * luckLevel) * (if doubleLuck then 2 else 1)
 end
 
 function Formulas.teamSlots(data: any, passes: Passes?): number
@@ -189,20 +181,11 @@ function Formulas.maxZoneOrder(unlockedZones: { [string]: boolean }?): number
 	return best
 end
 
--- Renda do evento escala com a maior zona liberada: renda * 10^(maiorZona - 1) / 1000, mínimo tabela / 100.
-function Formulas.eventIncome(baseIncome: number, maxZoneOrder: number): number
-	local scaled = baseIncome * 10 ^ (maxZoneOrder - 1) / 1000
-	return math.max(scaled, baseIncome / 100)
-end
-
--- Renda base (sem multiplicadores) de um personagem para um jogador.
-function Formulas.characterIncome(characterId: string, maxZoneOrder: number): number
+-- Renda base (sem multiplicadores) de um personagem.
+function Formulas.characterIncome(characterId: string, _maxZoneOrder: number): number
 	local def = Characters.get(characterId)
 	if not def then
 		return 0
-	end
-	if def.Zone == "event" then
-		return Formulas.eventIncome(def.Income, maxZoneOrder)
 	end
 	return def.Income
 end
@@ -215,13 +198,12 @@ function Formulas.autoSellValue(characterId: string, maxZoneOrder: number): numb
 	return math.floor(Formulas.characterIncome(characterId, maxZoneOrder) * Config.AutoSellOnFullSeconds)
 end
 
--- Lista de abas do índice (zonas + evento).
+-- Lista de abas do índice (uma por zona).
 function Formulas.indexZoneIds(): { string }
 	local ids = {}
 	for _, zone in Zones.List do
 		table.insert(ids, zone.Id)
 	end
-	table.insert(ids, Zones.Event.Id)
 	return ids
 end
 

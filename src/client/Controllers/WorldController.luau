@@ -48,7 +48,7 @@ local function localizeEgg(egg: Instance)
 	local label = info and info:FindFirstChild("EggName") :: TextLabel?
 	if label and typeof(key) == "string" then
 		local zone = Zones.get(tostring(egg:GetAttribute("ZoneId")))
-		local need = if zone and not egg:GetAttribute("IsEvent") then Training.required(zone) else 0
+		local need = if zone then Training.required(zone) else 0
 		local tooFar = need > strength()
 		label.Text = (if tooFar then T("Egg_NeedPower", { Format.short(need) }) .. " " else "") .. T(key)
 	end

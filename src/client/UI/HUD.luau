@@ -1,7 +1,6 @@
 --!strict
 -- HUD principal no estilo do Figma ("Componentes da Doca"):
 -- topo-esquerdo com pílulas azul-petróleo de Moedas (+/s) e Força (bíceps pixel),
--- topo-centro com banner roxo do Evento Celestial (ovo + troféu pixel),
 -- esquerda com "MENU DA DOCA" + grade 3x3 de quadrados pastéis,
 -- direita com cartão creme "PRÓXIMA FASE" + barra de progresso + botão Auto integrado,
 -- e embaixo a Hotbar personalizada ([1] Vara em 3D + [2] Mapa pixel).
@@ -12,7 +11,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
-local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared.Util.Format)
@@ -658,94 +656,6 @@ local function buildThrowButton(root: ScreenGui)
 	updateVisibility()
 end
 
--- Banner roxo do Evento Celestial no topo-centro com ovo + troféu pixel (Figma Frame 1/4)
-local function buildEventBanner(root: ScreenGui)
-	local T = Localization.T
-	local banner = Instance.new("Frame")
-	banner.Name = "EventBanner"
-	banner.AnchorPoint = Vector2.new(0.5, 0)
-	banner.Position = UDim2.fromScale(0.5, 0.018)
-	banner.Size = UDim2.fromScale(0.54, 0.072)
-	banner.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	banner.BackgroundColor3 = Theme.EventPurple
-	banner.BorderSizePixel = 0
-	banner.Parent = root
-	Theme.corner(banner, nil, 14)
-	Theme.stroke(banner, 2.5, Theme.Stroke)
-	Theme.gradient(banner, Theme.lighten(Theme.EventPurple, 0.14), Theme.darken(Theme.EventPurple, 0.14))
-	Theme.pixelBevel(banner, Theme.EventPurple, 4)
-
-	local eggIco = PixelIcons.Create("egg")
-	if eggIco then
-		eggIco.AnchorPoint = Vector2.new(0, 0.5)
-		eggIco.Position = UDim2.fromScale(0.035, 0.48)
-		eggIco.Size = UDim2.fromScale(0.68, 0.68)
-		eggIco.ZIndex = 3
-		eggIco.Parent = banner
-	end
-
-	local trophyIco = PixelIcons.Create("trophy")
-	if trophyIco then
-		trophyIco.AnchorPoint = Vector2.new(1, 0.5)
-		trophyIco.Position = UDim2.fromScale(0.965, 0.48)
-		trophyIco.Size = UDim2.fromScale(0.58, 0.58)
-		trophyIco.ZIndex = 3
-		trophyIco.Parent = banner
-	end
-
-	local eyebrow = Components.Label({
-		Name = "Eyebrow",
-		Text = T("HUD_EventEyebrow"),
-		Font = Theme.TextFont,
-		Color = Color3.fromHex("#DCCBFF"),
-		Size = UDim2.fromScale(0.68, 0.3),
-		Position = UDim2.fromScale(0.16, 0.1),
-		XAlign = Enum.TextXAlignment.Left,
-		MaxSize = 11,
-		Stroke = false,
-		Parent = banner,
-	})
-	eyebrow.ZIndex = 3
-
-	local label = Components.Label({
-		Name = "Timer",
-		Text = "",
-		Font = Theme.TitleFont,
-		Color = Theme.Text,
-		Size = UDim2.fromScale(0.68, 0.52),
-		Position = UDim2.fromScale(0.16, 0.38),
-		XAlign = Enum.TextXAlignment.Left,
-		MaxSize = 22,
-		Stroke = true,
-		Parent = banner,
-	})
-	label.ZIndex = 3
-
-	local running = true
-	track({
-		Disconnect = function()
-			running = false
-		end,
-	})
-	task.spawn(function()
-		while running and banner.Parent do
-			local now = Workspace:GetServerTimeNow()
-			local activeUntil = tonumber(Workspace:GetAttribute("EventEggActiveUntil")) or 0
-			local nextAt = tonumber(Workspace:GetAttribute("EventEggAt")) or 0
-			if activeUntil > now then
-				label.Text = T("Event_Active", { Format.time(activeUntil - now) })
-				banner.Visible = true
-			elseif nextAt > now then
-				label.Text = T("Event_Banner", { Format.time(nextAt - now) })
-				banner.Visible = true
-			else
-				banner.Visible = false
-			end
-			task.wait(0.5)
-		end
-	end)
-end
-
 -- Hotbar Figma embaixo: [1] Vara (creme dourado + 3D ao vivo) e [2] Mapa (creme menta + pixel map)
 local function buildHotbar(root: ScreenGui)
 	local T = Localization.T
@@ -973,7 +883,6 @@ local function build()
 	buildNextZoneAndAuto(root)
 	buildMenu(root)
 	buildThrowButton(root)
-	buildEventBanner(root)
 	buildDockHint(root)
 	buildHotbar(root)
 

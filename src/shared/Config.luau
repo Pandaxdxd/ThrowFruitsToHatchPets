@@ -17,7 +17,6 @@ return {
 	MinCastDistance = 8, -- studs
 	DockRadius = 10, -- distância máxima da marca de lançamento na ponta da doca
 	MaxCastAngle = 35, -- graus para os lados que o jogador pode mirar
-	EventHookRadius = 30, -- isca a esta distância do Ovo Celestial fisga o evento
 
 	-- Cinemática do lançamento (cliente): entrada com a vara, dados, câmera seguindo a fruta e o ovo rachando.
 	-- Animação "ArremessoPesca" (shared/Animations): pega a vara, isca no anzol, impulso e arremesso.
@@ -27,18 +26,6 @@ return {
 	-- Animação "PuxarPeixe" (treino de Força no lago). Vazio = id temporário no Studio; publicar e colar aqui.
 	TrainingAnimationId = "",
 	HatchAnnounceDelay = 7, -- s: anúncio de Lendário/Mítico para os outros jogadores espera um pouco (sem spoiler)
-
-	-- Ovos
-	MinContributionShare = 0.10, -- (ovo de evento) parte mínima para rolagens extras
-
-	-- Ovo de evento
-	EventEggIntervalSeconds = 600,
-	EventEggWarningSeconds = 30,
-	EventCatchesPerPlayer = 6, -- capturas necessárias por jogador no servidor
-	EventEggDurationSeconds = 180,
-	EventEggLuckMultiplier = 3,
-	EventEggTopGuaranteedCount = 3, -- top 3 garantem Épico ou melhor
-	EventEggMinShare = 0.01, -- 1% para ganhar a rolagem normal do evento
 
 	-- Dados da Sorte: a sorte bruta (dados × força × upgrades × passes) entra numa curva logarítmica,
 	-- para multiplicadores enormes não tornarem o Mítico comum. sorteEfetiva = 1 + fator × log10(bruta).

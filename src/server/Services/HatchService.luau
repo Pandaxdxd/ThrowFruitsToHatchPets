@@ -21,8 +21,6 @@ local HatchService = {
 }
 
 export type RollOptions = {
-	isEvent: boolean?,
-	guaranteedEpic: boolean?,
 	-- defer: não dispara HatchResult; devolve o resultado para a cinemática do lançamento mostrar
 	-- (o anúncio de Lendário/Mítico espera Config.HatchAnnounceDelay)
 	defer: boolean?,
@@ -97,7 +95,7 @@ function HatchService:Give(
 	return payload
 end
 
--- Rola um personagem do pool de uma zona. fruitLuck = sorte bruta (dados × força, ou média no evento).
+-- Rola um personagem do pool de uma zona. fruitLuck = sorte bruta (dados × força).
 function HatchService:Roll(
 	player: Player,
 	poolZoneId: string,
@@ -119,17 +117,13 @@ function HatchService:Roll(
 
 	local rarityIds = {}
 	for _, def in pool do
-		local order = Rarities.order(def.Rarity)
-		if not opts.guaranteedEpic or order >= 4 then
-			table.insert(rarityIds, def.Rarity)
-		end
+		table.insert(rarityIds, def.Rarity)
 	end
 
 	local luck = Formulas.luckMultiplier(
 		if fruitLuck == fruitLuck and fruitLuck > 0 then fruitLuck else 1,
 		data.Upgrades.Luck or 0,
-		MonetizationService:HasPass(player, "DoubleLuck"),
-		opts.isEvent == true
+		MonetizationService:HasPass(player, "DoubleLuck")
 	)
 	local rarityId = Formulas.rollRarity(Formulas.effectiveLuck(luck), rarityIds, rng)
 	local def = Characters.findInZone(poolZoneId, rarityId) or pool[1]

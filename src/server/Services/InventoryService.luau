@@ -58,6 +58,14 @@ function InventoryService:Sanitize(player: Player)
 	if not data then
 		return
 	end
+	-- Remove entradas de personagens que não existem mais (antes dos equipados, para não prenderem vagas)
+	local inventory = {}
+	for _, entry in data.Inventory do
+		if type(entry) == "table" and Characters.get(entry.id) then
+			table.insert(inventory, entry)
+		end
+	end
+	data.Inventory = inventory
 	local slots = InventoryService:GetSlots(player)
 	local seen = {}
 	local clean = {}
@@ -72,14 +80,6 @@ function InventoryService:Sanitize(player: Player)
 			table.insert(clean, uid)
 		end
 	end
-	-- Remove entradas de personagens que não existem mais
-	local inventory = {}
-	for _, entry in data.Inventory do
-		if type(entry) == "table" and Characters.get(entry.id) then
-			table.insert(inventory, entry)
-		end
-	end
-	data.Inventory = inventory
 	data.Equipped = clean
 	DataService:Replicate(player, "Inventory")
 	DataService:Replicate(player, "Equipped")

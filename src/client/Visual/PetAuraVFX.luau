@@ -146,7 +146,6 @@ local SPECIAL_SUBTLE_IDS: { [string]: boolean } = {
 	crystal_ametista = true,
 	cosmic_lua = true,
 	cosmic_orbita = true,
-	event_tenshi = true,
 }
 
 type AuraInstance = {

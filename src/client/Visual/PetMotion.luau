@@ -2,7 +2,7 @@
 -- Movimento procedural visual dos pets no cercado, na chocagem e em exibição (AGENTS.md seção 6).
 -- Suporta tanto o movimento de corpo inteiro (PetMotion.offset / PetMotion.scale) quanto a animação
 -- articulada das juntas Motor6D (PetMotion.animateRig): pernas, patas, asas, caudas, nadadeiras,
--- pinças e tentáculos sincronizados a 60 fps para todos os 88 pets sem precisar publicar AnimationIds.
+-- pinças e tentáculos sincronizados a 60 fps para todos os 84 pets sem precisar publicar AnimationIds.
 
 export type MotionState = {
 	time: number,
@@ -170,12 +170,6 @@ local GAIT_BY_ID: { [string]: GaitType } = {
 	cosmic_nebulosa = "quadruped_proud",
 	cosmic_leao_solar = "quadruped_proud",
 	cosmic_galactica = "whale_swim",
-
-	-- Evento: Ovo Celestial
-	event_tenshi = "quadruped_winged",
-	event_lantern = "quadruped_fast",
-	event_thunder = "quadruped_proud",
-	event_moon = "dragon_stride",
 }
 
 local HOVER_IDLE_GAITS: { [GaitType]: boolean } = {
