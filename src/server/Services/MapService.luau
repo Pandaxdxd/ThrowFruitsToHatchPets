@@ -12,6 +12,7 @@ local Rods = require(Shared.Rods)
 local Training = require(Shared.Training)
 local Zones = require(Shared.Zones)
 
+local LagoBuilder = require(script.Parent.Parent.Map.LagoBuilder)
 local VilaBuilder = require(script.Parent.Parent.Map.VilaBuilder)
 
 local MapService = {}
@@ -3923,6 +3924,9 @@ local function placeholderPond(level: number): Model
 	return model
 end
 
+-- Lagos em malhas (Map/LagoBuilder); nil = ainda não conferiu se as malhas estão no lugar.
+local newPonds: boolean? = nil
+
 local function buildPond(index: number, level: number)
 	local origin = pondOrigins[index]
 	local parent = pondsFolder
@@ -3933,7 +3937,10 @@ local function buildPond(index: number, level: number)
 	if old then
 		old:Destroy()
 	end
-	local model = mapModel("TrainingPond", { Level = level })
+	if newPonds == nil then
+		newPonds = LagoBuilder.available()
+	end
+	local model = if newPonds then LagoBuilder.build(level) else mapModel("TrainingPond", { Level = level })
 	local valid = model ~= nil
 		and model:FindFirstChild("TrainPad", true) ~= nil
 		and model:FindFirstChild("FishPoint", true) ~= nil

@@ -86,7 +86,8 @@ local pullAt = -10
 local nextSplash = 0
 local nextScan = 0
 
-local SWIM_RADIUS = 1.5
+local SWIM_X = 2.3 -- volta comprida ao longo do lago, para os peixes grandes não passarem da borda
+local SWIM_Z = 0.8
 local SWIM_SPEED = 0.55
 
 -- Lago do jogador (o servidor marca o dono no atributo OwnerId).
@@ -266,12 +267,8 @@ local function updateFish(dt: number)
 	-- nadando livre: círculo calmo pelo lago, virado para onde nada
 	local angle = t * SWIM_SPEED
 	local swimPos = center
-		+ Vector3.new(
-			math.cos(angle) * SWIM_RADIUS,
-			math.sin(t * 2.1) * 0.08,
-			math.sin(angle) * SWIM_RADIUS * 0.7
-		)
-	local heading = Vector3.new(-math.sin(angle), 0, math.cos(angle) * 0.7)
+		+ Vector3.new(math.cos(angle) * SWIM_X, math.sin(t * 2.1) * 0.08, math.sin(angle) * SWIM_Z)
+	local heading = Vector3.new(-math.sin(angle) * SWIM_X, 0, math.cos(angle) * SWIM_Z)
 	local swimCF = CFrame.lookAt(swimPos, swimPos + heading)
 
 	-- fisgado: debate-se perto do centro, puxando para longe da vara, com tranco nos puxões

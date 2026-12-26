@@ -47,6 +47,17 @@ SIZE = 1024
 INDEX = {k: i for i, k in enumerate(SLOTS)}
 
 
+def extend(colors, glow=()):
+    """Cores a mais (lagos e peixes). Chame antes da primeira malha: o atlas passa a ter quadradinhos menores."""
+    global SLOTS, INDEX, COLS, CELL
+    PALETTE.update(colors)
+    GLOW.update(glow)
+    COLS, CELL = 32, 32
+    SLOTS = [(n, i) for n, tones in PALETTE.items() for i in range(len(tones))]
+    INDEX = {k: i for i, k in enumerate(SLOTS)}
+    assert len(SLOTS) * 2 <= COLS * COLS, len(SLOTS)
+
+
 def rgb(h):
     return np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])
 
@@ -67,10 +78,11 @@ def atlas():
                 tile = np.ones((CELL, CELL, 3)) * c
             elif k == 0:  # lateral: escuro embaixo, filete claro em cima
                 tile = np.ones((CELL, CELL, 3)) * c * (.78 + .24 * v)
-                tile[-7:] = np.minimum(1, c * 1.13)
+                tile[-round(CELL * .146):] = np.minimum(1, c * 1.13)
             else:  # topo: liso, com borda um pouco mais clara
                 tile = np.ones((CELL, CELL, 3)) * c * 1.03
-                for s in (slice(0, 6), slice(-6, None)):
+                e = CELL // 8
+                for s in (slice(0, e), slice(-e, None)):
                     tile[s] = c * 1.12
                     tile[:, s] = c * 1.12
             a[y:y + CELL, x:x + CELL, :3] = np.clip(tile, 0, 1)

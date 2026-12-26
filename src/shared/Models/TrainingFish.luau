@@ -8,6 +8,14 @@
 --   • `Body:GetAttribute("TailPivotZ")` (Z local da junta da cauda) e atributo `TailGroup = true` nas peças da cauda.
 --   • Atributo `SpinRing = true` no anel cósmico (Nv. 13) e no halo celestial (Nv. 14), se o backend quiser girá-los.
 
+--
+-- Os peixes novos são malhas em ReplicatedStorage.FishModels (dados em TrainingFishData, modelos em
+-- tools/blender/train_fish.py). Os de blocos, aqui embaixo, ficam de reserva se as malhas não existirem.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local TrainingFishData = require(script.Parent.TrainingFishData)
+
 local TrainingFish = {}
 
 type FishSpec = {
@@ -228,9 +236,58 @@ local function makePart(
 	return part
 end
 
+-- Peixe em malhas: o Body é um bloco invisível no meio do corpo, com a boca e a junta da cauda.
+local function buildFromMeshes(level: number): Model?
+	local folder = ReplicatedStorage:FindFirstChild("FishModels")
+	local info = TrainingFishData.Fish[level]
+	if not folder or not info then
+		return nil
+	end
+	local model = Instance.new("Model")
+	model.Name = "TrainingFish"
+	model:SetAttribute("Level", level)
+	local body = Instance.new("Part")
+	body.Name = "Body"
+	body.Size = Vector3.new(1, 1, info.Length * 0.5)
+	body.Transparency = 1
+	body:SetAttribute("TailPivotZ", info.Tail)
+	body.Parent = model
+	model.PrimaryPart = body
+	local mouth = Instance.new("Attachment")
+	mouth.Name = "MouthAttachment"
+	mouth.Position = Vector3.new(info.Mouth[1], info.Mouth[2], info.Mouth[3])
+	mouth.Parent = body
+	local ring = CFrame.new(info.Ring[1], info.Ring[2], info.Ring[3])
+		* CFrame.Angles(math.rad(info.Tilt[1]), math.rad(info.Tilt[2]), math.rad(info.Tilt[3]))
+	for _, name in info.Parts do
+		local source = folder:FindFirstChild(name)
+		if not source or not source:IsA("BasePart") then
+			model:Destroy()
+			return nil
+		end
+		local part = source:Clone()
+		local glow = TrainingFishData.Glow[string.match(name, "__(.+)$") or ""]
+		if glow then
+			part.Color = Color3.fromHex(glow)
+		end
+		if string.find(name, "_cauda", 1, true) then
+			part:SetAttribute("TailGroup", true)
+		elseif string.find(name, "_anel", 1, true) then
+			part.CFrame = ring * part.CFrame.Rotation -- gira em volta do próprio centro
+			part:SetAttribute("SpinRing", true)
+		end
+		part.Parent = model
+	end
+	return model
+end
+
 function TrainingFish.build(params: { [string]: any }?): Model
 	local opts = params or {}
 	local level = math.clamp(math.floor(tonumber(opts.Level) or 1), 1, #FISHES)
+	local meshes = buildFromMeshes(level)
+	if meshes then
+		return meshes
+	end
 	local f = FISHES[level]
 	local s = f.size
 

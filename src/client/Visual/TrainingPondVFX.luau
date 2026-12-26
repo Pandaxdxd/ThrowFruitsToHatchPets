@@ -8,8 +8,11 @@
 --
 -- Contrato AGENTS.md §5:
 --   - Não roda sozinho: o backend (WorldController) chama TrainingPondVFX.Create() e guarda o handle com Destroy().
---   - Atualiza a até 30 Hz com um único workspace:BulkMoveTo por passo (~120–170 peças nos 12 lagos juntos).
+--   - Atualiza a até 30 Hz com um único workspace:BulkMoveTo por passo, só nos lagos perto da câmera.
 --   - Nunca troca cor a cada quadro e acompanha upgrades dinâmicos (ChildAdded / ChildRemoved em Map.Ponds).
+
+-- Lagos em malhas (servidor: Map/LagoBuilder): cada peça que se mexe traz os atributos Anim (movimento),
+-- AnimIdx, AnimPivot (centro do movimento, em relação ao lago) e AnimAnchor. Os lagos antigos vão pelo nome.
 
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -17,10 +20,12 @@ local Workspace = game:GetService("Workspace")
 local TrainingPondVFX = {}
 
 local UPDATE_INTERVAL = 1 / 30 -- 30 Hz (orçamento mobile AGENTS.md §5)
+local MAX_DISTANCE = 170 -- lago mais longe que isso da câmera fica parado
 
 type AnimEntry = {
 	part: BasePart,
 	base: CFrame,
+	rel: CFrame?, -- lugar da peça em relação ao centro do movimento (base)
 	kind: string,
 	idx: number,
 	anchor: Vector3?,
@@ -30,6 +35,8 @@ type PondState = {
 	model: Model,
 	phase: number,
 	entries: { AnimEntry },
+	position: Vector3,
+	added: RBXScriptConnection?,
 }
 
 local function collectPond(pond: Model): PondState
@@ -62,8 +69,28 @@ local function collectPond(pond: Model): PondState
 	local lolHead = pond:FindFirstChild("LollipopHead")
 	local lolCenter = if lolHead and lolHead:IsA("BasePart") then lolHead.Position else Vector3.zero
 
+	local origin = pond:GetPivot()
+	local function addMesh(child: Instance): boolean
+		local kind = child:GetAttribute("Anim")
+		local pivot = child:GetAttribute("AnimPivot")
+		if not child:IsA("BasePart") or type(kind) ~= "string" or typeof(pivot) ~= "CFrame" then
+			return false
+		end
+		local anchor = child:GetAttribute("AnimAnchor")
+		local base = origin * pivot
+		table.insert(entries, {
+			part = child,
+			base = base,
+			rel = base:ToObjectSpace(child.CFrame),
+			kind = kind,
+			idx = tonumber(child:GetAttribute("AnimIdx")) or 1,
+			anchor = if typeof(anchor) == "Vector3" then origin * anchor else nil,
+		})
+		return true
+	end
+
 	for _, child in pond:GetChildren() do
-		if not child:IsA("BasePart") then
+		if not child:IsA("BasePart") or addMesh(child) then
 			continue
 		end
 		local name = child.Name
@@ -158,6 +185,9 @@ local function collectPond(pond: Model): PondState
 		model = pond,
 		phase = index * 0.73,
 		entries = entries,
+		position = origin.Position,
+		-- peça que chega depois do lago (o servidor manda aos poucos)
+		added = pond.ChildAdded:Connect(addMesh),
 	}
 end
 
@@ -258,7 +288,52 @@ local function evaluateCFrame(e: AnimEntry, t: number): CFrame
 		local dy = math.sin(t * 2.1) * 0.45
 		return CFrame.new(c + Vector3.new(0, dy, 0)) * CFrame.Angles(math.rad(18), t * 1.05, math.rad(14))
 	elseif k == "cloudBob" then
-		return b + Vector3.new(math.sin(t * 0.9) * 0.25, math.sin(t * 1.6) * 0.26, 0)
+		return b + Vector3.new(math.sin(t * 0.9 + idx) * 0.25, math.sin(t * 1.6 + idx) * 0.26, 0)
+	-- movimentos dos lagos em malhas
+	elseif k == "wheel" then
+		return b * CFrame.Angles(t * 0.9, 0, 0)
+	elseif k == "bob" then
+		return (b + Vector3.new(0, math.sin(t * 2.2 + idx) * 0.09, 0))
+			* CFrame.Angles(math.sin(t * 1.5) * 0.08, t * 0.12, math.sin(t * 1.9) * 0.08)
+	elseif k == "tip" then
+		-- balancim de bambu: enche devagar, vira de uma vez e volta
+		local u = (t / 4) % 1
+		local a = if u < 0.72
+			then 0.22 - u * 0.1
+			elseif u < 0.8 then 0.15 - (u - 0.72) / 0.08 * 0.55
+			elseif u < 0.92 then -0.4
+			else -0.4 + (u - 0.92) / 0.08 * 0.62
+		return b * CFrame.Angles(0, 0, -a)
+	elseif k == "lollipop" then
+		return b * CFrame.Angles(0, 0, t * 0.9 * (if idx % 2 == 0 then -1 else 1))
+	elseif k == "yaw" then
+		return b * CFrame.Angles(0, t * 0.9, 0)
+	elseif k == "firefly" then
+		return b
+			+ Vector3.new(
+				math.sin(t * 0.8 + idx * 2) * 1.6,
+				math.sin(t * 1.3 + idx) * 0.7,
+				math.cos(t * 0.6 + idx * 3) * 1.1
+			)
+	elseif k == "orbit" or k == "orbitWide" then
+		local c = e.anchor or b.Position
+		local wide = k == "orbitWide"
+		local radius = if wide then 3.7 else 1.75
+		local ang = t * (if wide then 0.8 else 1.9) + idx * (if wide then math.pi else math.pi * 2 / 3)
+		local rise = if wide then math.sin(ang) * 0.9 else math.sin(t * 2.4 + idx * 2) * 0.8
+		return CFrame.new(c + Vector3.new(math.cos(ang) * radius, rise, math.sin(ang) * radius * 0.85))
+			* CFrame.Angles(0, t, 0)
+	elseif k == "trident" then
+		return (b + Vector3.new(0, math.sin(t * 1.6) * 0.3, 0)) * CFrame.Angles(0, t * 0.8, 0)
+	elseif k == "jelly" then
+		return (b + Vector3.new(math.sin(t * 0.7 + idx) * 0.5, math.sin(t * 1.5 + idx * 2) * 0.55, 0))
+			* CFrame.Angles(math.sin(t * 1.1 + idx) * 0.12, t * 0.3, 0)
+	elseif k == "planet" then
+		return (b + Vector3.new(0, math.sin(t * 1.4) * 0.25, 0))
+			* CFrame.Angles(math.rad(18), 0, math.rad(12))
+			* CFrame.Angles(0, t * 0.6, 0)
+	elseif k == "halo" then
+		return (b + Vector3.new(0, math.sin(t * 1.5) * 0.2, 0)) * CFrame.Angles(0, 0, t * 0.5)
 	end
 
 	return b
@@ -276,8 +351,12 @@ function TrainingPondVFX.Create(_params: { [string]: any }?): { Destroy: () -> (
 	end
 
 	local function unregisterPond(inst: Instance)
-		if inst:IsA("Model") then
-			pondsByModel[inst] = nil
+		local state = if inst:IsA("Model") then pondsByModel[inst] else nil
+		if state then
+			if state.added then
+				state.added:Disconnect()
+			end
+			pondsByModel[inst :: Model] = nil
 		end
 	end
 
@@ -320,16 +399,22 @@ function TrainingPondVFX.Create(_params: { [string]: any }?): { Destroy: () -> (
 			table.clear(moveParts)
 			table.clear(moveCFs)
 
+			local camera = Workspace.CurrentCamera
+			local eye = if camera then camera.CFrame.Position else Vector3.zero
 			for model, state in pondsByModel do
 				if not model.Parent then
-					pondsByModel[model] = nil
+					unregisterPond(model)
+					continue
+				end
+				if (state.position - eye).Magnitude > MAX_DISTANCE then
 					continue
 				end
 				local t = now + state.phase
 				for _, entry in state.entries do
 					if entry.part.Parent then
 						table.insert(moveParts, entry.part)
-						table.insert(moveCFs, evaluateCFrame(entry, t))
+						local cf = evaluateCFrame(entry, t)
+						table.insert(moveCFs, if entry.rel then cf * entry.rel else cf)
 					end
 				end
 			end
@@ -347,7 +432,9 @@ function TrainingPondVFX.Create(_params: { [string]: any }?): { Destroy: () -> (
 				conn:Disconnect()
 			end
 			table.clear(connections)
-			table.clear(pondsByModel)
+			for model in pondsByModel do
+				unregisterPond(model)
+			end
 		end,
 	}
 end

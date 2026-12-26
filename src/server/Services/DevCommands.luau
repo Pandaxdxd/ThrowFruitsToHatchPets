@@ -13,6 +13,7 @@ local Localization = require(Shared.Localization)
 local Rarities = require(Shared.Rarities)
 local Remotes = require(Shared.Remotes)
 local Rods = require(Shared.Rods)
+local Training = require(Shared.Training)
 local Zones = require(Shared.Zones)
 
 local DataService = require(script.Parent.DataService)
@@ -148,6 +149,15 @@ local COMMANDS: { [string]: Handler } = {
 			ShopService:PublishPower(player)
 		end
 	end,
+	-- /lago 7: põe o lago de treino no nível (1 a 14); o TrainingService refaz o lago no próximo segundo
+	lago = function(player, args)
+		local data = DataService:Get(player)
+		local level = tonumber(args[1])
+		if data and level then
+			data.TrainingLevel = math.clamp(math.floor(level), 1, Training.MaxLevel)
+			DataService:Replicate(player, "TrainingLevel")
+		end
+	end,
 	unlockall = function(player)
 		local data = DataService:Get(player)
 		if data then
@@ -226,7 +236,7 @@ function DevCommands:Start()
 		end)
 	end
 	print(
-		"[DevCommands] Comandos ativos: /coins /fruit /rod /strength /unlockall /hatch /next /secret /divino /reset"
+		"[DevCommands] Comandos ativos: /coins /fruit /rod /strength /lago /unlockall /hatch /next /secret /divino /reset"
 	)
 end
 
