@@ -32,6 +32,7 @@ export type Params = {
 	Details: string?, -- linha extra no título (renda)
 	FruitId: string,
 	Reduced: boolean,
+	Landed: boolean?, -- a isca acabou de cair na água de verdade: a cena não repete a queda
 	Sound: (name: string, volume: number?) -> (),
 	LoopSound: (name: string, volume: number?) -> (),
 	FadeSound: (name: string, seconds: number) -> (), -- para um som (ou loop) antes do fim

@@ -358,7 +358,7 @@ local SPECIALS: { CharacterDef } = {
 	),
 	c(
 		"divine_fox",
-		"Raposa de Nove Caudas",
+		"Amaterasu",
 		"Divine",
 		150 * 36,
 		"sakura",

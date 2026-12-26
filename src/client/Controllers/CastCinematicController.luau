@@ -823,15 +823,10 @@ local CAPTURES: { [string]: (LeviathanCatch.Params) -> boolean } = {
 	divine_leviathan = LeviathanCatch.Play,
 	divine_fox = FoxCatch.Play,
 }
--- Estes pegam a isca no ar: a cinemática começa no alto do voo, antes de a fruta cair na água.
-local CATCH_IN_AIR: { [string]: boolean } = {
-	divine_fox = true,
-}
-local AIR_CATCH_AT = 0.55 -- fração do voo
 
 -- Toca a captura de um Secreto/Divino em volta de target e espera terminar. O pet já foi entregue pelo
 -- servidor. A câmera e as barras de cinema já devem estar ligadas.
-local function playCapture(def: Characters.CharacterDef, target: Vector3, myId: number)
+local function playCapture(def: Characters.CharacterDef, target: Vector3, myId: number, landed: boolean?)
 	local maxZone = Formulas.maxZoneOrder(DataController:Get("UnlockedZones"))
 	SoundController:HoldMusic(true) -- só os sons da cena
 	CAPTURES[def.Id]({
@@ -857,6 +852,7 @@ local function playCapture(def: Characters.CharacterDef, target: Vector3, myId: 
 		end,
 		FruitId = DataController:Get("SelectedFruit") or Fruits.DefaultId,
 		Details = Localization.T("Hatch_Income", { Format.short(Formulas.characterIncome(def.Id, maxZone)) }),
+		Landed = landed,
 		Reduced = not animationsOn() or GuiService.ReducedMotionEnabled,
 		Sound = function(name: string, volume: number?)
 			SoundController:Play(name, volume)
@@ -1029,11 +1025,6 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 
 		-- 3) Voo estilo cometa pelo mar até o splash (câmera seguindo a fruta)
 		local flight = math.clamp((tonumber(result.flightTime) or 1.5) * (if fast then 0.5 else 1.3), 0.5, 4)
-		local special = if type(result.hatch) == "table"
-			then Characters.get(tostring(result.hatch.characterId))
-			else nil
-		local airCatch = special ~= nil and CATCH_IN_AIR[special.Id] == true
-		local caught = false
 		zoneBadge.Visible = true
 		flightFx:PlayFlight(target, flight, fast, {
 			OnLaunch = function()
@@ -1044,8 +1035,7 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 					SoundController:Play("Throw")
 				end
 			end,
-			OnProgress = function(alpha: number, _position: Vector3, here: any)
-				caught = airCatch and alpha >= AIR_CATCH_AT
+			OnProgress = function(_alpha: number, _position: Vector3, here: any)
 				zoneBadge.Text = Localization.T(here.NameKey)
 				zoneBadge.TextColor3 = here.ThemeColor
 			end,
@@ -1056,9 +1046,7 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 				zoneBadge.Visible = false
 				banner.Visible = false
 			end,
-			IsCancelled = function()
-				return caught or cancelled()
-			end,
+			IsCancelled = cancelled,
 		})
 		if runId ~= myId then
 			return
@@ -1078,12 +1066,7 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 		if def and CAPTURES[def.Id] then
 			-- Divino: não tem ovo, ele mesmo vem buscar a fruta
 			cleanupWorld()
-			zoneBadge.Visible = false
-			banner.Visible = false
-			if caught then
-				flash(0.9, 0.35) -- esconde o corte do dia para a noite
-			end
-			playCapture(def, target, myId)
+			playCapture(def, target, myId, true)
 			finishCast(myId, onDone)
 			return
 		end
