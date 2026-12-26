@@ -22,6 +22,7 @@ local PenController = {}
 -- Pets com esqueleto: andam com a animação própria (BoneAnimator) em vez do PetMotion
 local BONE_PETS: { [string]: any } = {
 	divine_leviathan = require(Shared.Animations.LeviataDivino),
+	divine_fox = require(Shared.Animations.RaposaDivina),
 }
 local BONE_PET_SPEED = 2.4 -- studs/s: passo pesado
 

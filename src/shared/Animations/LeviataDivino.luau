@@ -1,5 +1,5 @@
 --!nonstrict
--- GERADO por tools/studio/gen_leviata_anim.py (não edite à mão).
+-- GERADO por tools/studio/gen_divine_anim.py (não edite à mão).
 -- Animações do Leviatã Divino para BoneAnimator: por quadro, o giro de cada osso (x, y, z do
 -- quaternion × 10000) na ordem de Bones e o deslocamento (× 1000) dos ossos em Moved.
 return {

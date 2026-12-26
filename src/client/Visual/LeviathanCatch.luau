@@ -33,6 +33,8 @@ export type Params = {
 	FruitId: string,
 	Reduced: boolean,
 	Sound: (name: string, volume: number?) -> (),
+	LoopSound: (name: string, volume: number?) -> (),
+	FadeSound: (name: string, seconds: number) -> (), -- para um som (ou loop) antes do fim
 	IsCancelled: () -> boolean,
 }
 
@@ -397,7 +399,11 @@ function LeviathanCatch.Play(params: Params): boolean
 	local right = toward:Cross(Vector3.yAxis).Unit
 	local up = Vector3.yAxis
 	local rng = Random.new()
-	local sound = params.Sound
+	local played: { [string]: boolean } = {} -- para calar tudo se a cena for cancelada
+	local function sound(name: string, volume: number?)
+		played[name] = true
+		params.Sound(name, volume)
+	end
 
 	local folder = Instance.new("Folder")
 	folder.Name = "LeviathanCatch"
@@ -725,6 +731,7 @@ function LeviathanCatch.Play(params: Params): boolean
 		timeScale = 0
 		shakeLeft = 0
 		kick = 0
+		sound("ImpactoAnime", 0.8)
 		if params.Reduced then
 			flash(1, 0.4)
 			local fine = run(0.35)
@@ -757,7 +764,7 @@ function LeviathanCatch.Play(params: Params): boolean
 		local tint, contrast, saturation, bright =
 			grade.TintColor, grade.Contrast, grade.Saturation, grade.Brightness
 		local fine = true
-		for _, frame in frames do
+		for index, frame in frames do
 			local isFlat = frame.mode == "flat"
 			local base = if frame.shot and shots[frame.shot] then shots[frame.shot] else beforeView
 			view = base * CFrame.Angles(0, 0, math.rad(frame.roll or 0))
@@ -840,7 +847,9 @@ function LeviathanCatch.Play(params: Params): boolean
 			end
 			local normal = lens
 			lens = shotLens
-			sound("Hit", if isFlat then 0.5 else 0.25)
+			if index == #frames and index > 3 then
+				sound("ImpactoAnime", 0.5) -- sequência longa: um segundo golpe fecha o último quadro
+			end
 			fine = run(frame.hold)
 			lens = normal
 			if not fine then
@@ -897,7 +906,7 @@ function LeviathanCatch.Play(params: Params): boolean
 			TintColor = Color3.fromHex("#DCE4FF"),
 			Contrast = 0.1,
 		}):Play()
-		sound("EggSuspense")
+		sound("LeviataSombra", 0.8)
 		lens = 60
 		local start = math.atan2(toward.Z, toward.X) + 1.2
 		local bob = function(t: number)
@@ -927,6 +936,8 @@ function LeviathanCatch.Play(params: Params): boolean
 		shadow.Destroy()
 
 		-- 2) O olho abre no escuro
+		params.FadeSound("LeviataSombra", 0.25)
+		sound("LeviataOlho", 0.9) -- a pálpebra abre em 1,15 s, junto com a cena
 		flash(1, 0.3, BLACK)
 		local eyeFolder = Instance.new("Folder")
 		eyeFolder.Name = "Eye"
@@ -958,7 +969,6 @@ function LeviathanCatch.Play(params: Params): boolean
 				flash(0.8, 0.3, GOLD)
 				shuffleLines(BLACK)
 				shake(0.7, 0.5)
-				sound("Hit")
 			elseif opened and t > 1.42 then
 				lines.Visible = false
 			end
@@ -973,6 +983,7 @@ function LeviathanCatch.Play(params: Params): boolean
 		end
 
 		-- 3) Explode para fora do mar
+		sound("LeviataEmerge", 1) -- 0,7 s de água fervendo e depois a explosão
 		flash(1, 0.25, BLACK)
 		lens = 64
 		local surface = Vector3.new(home.X, Zones.WaterLevel + 0.5, home.Z)
@@ -998,8 +1009,6 @@ function LeviathanCatch.Play(params: Params): boolean
 		if not ok then
 			return false
 		end
-		sound("WaterSplash", 1)
-		sound("Throw")
 		burst(eruption, 120, 34, 62, 2.4)
 		ring(CFrame.new(surface + up), 5, 22, 1, FOAM, 0.6)
 		local rise = function(t: number)
@@ -1024,7 +1033,6 @@ function LeviathanCatch.Play(params: Params): boolean
 			return false
 		end
 		shake(1, 0.8)
-		sound("Legendary")
 		ok = run(1.35, function(_, t)
 			rise(t + 0.55)
 		end)
@@ -1035,6 +1043,7 @@ function LeviathanCatch.Play(params: Params): boolean
 
 		-- 4) Mordida
 		anim:Play("Morder", 0.2)
+		sound("LeviataInspira", 0.8)
 		lens = 62
 		local sideSpot = target + right * 25 + toward * 5 + up * 8
 		local sideLook = target - toward * 9 + up * 12
@@ -1052,7 +1061,7 @@ function LeviathanCatch.Play(params: Params): boolean
 		anim.Time = BITE_TIME
 		step(0)
 		fruit.Parent = nil
-		sound("Hit", 1)
+		sound("LeviataMordida", 1)
 		if not impact(IMPACT_BITE, mouth(), closeShots(1)) then
 			return false
 		end
@@ -1075,6 +1084,7 @@ function LeviathanCatch.Play(params: Params): boolean
 
 		-- 5) Puxão: câmera atrás do jogador
 		tugging = true
+		params.LoopSound("LeviataLinha", 0.4)
 		anim.Time = TUG_FROM
 		lens = 34 -- teleobjetiva: o dragão fica enorme atrás do jogador
 		local backSpot = stageAt + up * 3.4 + toward * 15 + right * -5 + up * 3.5
@@ -1122,7 +1132,7 @@ function LeviathanCatch.Play(params: Params): boolean
 				pulls += 1
 				punch = 0.5
 				kick = 6
-				sound("Hit")
+				sound("LeviataPuxao", 1)
 				flash(0.35, 0.2)
 				shake(0.6, 0.35)
 				position += toward * 2.5
@@ -1132,12 +1142,13 @@ function LeviathanCatch.Play(params: Params): boolean
 		input:Disconnect()
 		prompt:Destroy()
 		tugging = false
+		params.FadeSound("LeviataLinha", 0.2)
 		if not ok then
 			return false
 		end
 		if afk then
 			-- Ninguém puxou: ele mergulha e vem em disparada até a doca, levantando uma parede de água
-			sound("EggSuspense")
+			sound("LeviataInvestida", 1)
 			anim:Play("Emergir", 0.3)
 			local wakeAt = 0
 			local begin = position
@@ -1168,8 +1179,7 @@ function LeviathanCatch.Play(params: Params): boolean
 		-- 6) Salto para fora do mar, contra a lua
 		lineTo = nil
 		flash(1, 0.3)
-		sound("Throw", 1)
-		sound("WaterSplash", 1)
+		sound("LeviataSalto", 1)
 		lens = 66
 		local from = position
 		local land = home + toward * 8
@@ -1225,6 +1235,7 @@ function LeviathanCatch.Play(params: Params): boolean
 		-- 7) Rugido de frente para a câmera
 		stage:Destroy()
 		anim:Play("Grito", 0.25)
+		sound("LeviataInspira", 0.8)
 		lens = 60
 		local roarAt = LeviataDivino.Clips.Grito.Markers.Rugido
 		local headHome = land + toward * 8 + up * 23
@@ -1235,7 +1246,7 @@ function LeviathanCatch.Play(params: Params): boolean
 		if not ok then
 			return false
 		end
-		sound("Legendary", 1)
+		sound("LeviataRugido", 1)
 		if not impact(IMPACT_ROAR, mouth(), closeShots(-1)) then
 			return false
 		end
@@ -1291,7 +1302,7 @@ function LeviathanCatch.Play(params: Params): boolean
 		end
 		rank.Visible, name.Visible = true, true
 		flash(0.5, 0.4, CYAN)
-		sound("Hatch")
+		sound("LeviataTitulo", 0.8)
 		local size = name.Size
 		return run(3, function(_, t)
 			if
@@ -1310,6 +1321,12 @@ function LeviathanCatch.Play(params: Params): boolean
 	local ok, result = pcall(sequence)
 	if not ok then
 		warn("[LeviathanCatch]", result)
+	end
+	if not (ok and result) then
+		params.FadeSound("LeviataLinha", 0.2)
+		for name in played do
+			params.FadeSound(name, 0.2)
+		end
 	end
 	folder:Destroy()
 	gui:Destroy()

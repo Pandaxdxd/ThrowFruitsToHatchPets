@@ -4,6 +4,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -128,6 +129,27 @@ function SoundController:StopLoop(name: string)
 	end
 end
 
+-- Baixa o volume e para um som (efeito ou loop) antes do fim.
+function SoundController:FadeOut(name: string, seconds: number)
+	local players = pools[name] or {}
+	pools[name] = nil
+	if loops[name] then
+		table.insert(players, loops[name])
+		loops[name] = nil
+	end
+	for _, player in players do
+		local tween = TweenService:Create(player, TweenInfo.new(seconds), { Volume = 0 })
+		tween.Completed:Once(function()
+			player:Destroy()
+		end)
+		tween:Play()
+	end
+	poolFor(name) -- deixa outro já carregado para a próxima vez
+end
+
+local MUSIC_VOLUME = 0.3
+local musicHeld = false -- cinemática de captura tocando: a música fica parada
+
 local function updateMusic()
 	local settings = DataController:Get("Settings")
 	local wanted = settings == nil or settings.Music ~= false
@@ -136,13 +158,36 @@ local function updateMusic()
 		return
 	end
 	if wanted and not musicPlayer then
-		musicPlayer = makePlayer(asset, true, 0.3)
-		if musicPlayer then
+		musicPlayer = makePlayer(asset, true, MUSIC_VOLUME)
+		if musicPlayer and not musicHeld then
 			musicPlayer:Play()
 		end
 	elseif not wanted and musicPlayer then
 		musicPlayer:Destroy()
 		musicPlayer = nil
+	end
+end
+
+-- Para a música (held = true) e depois continua de onde parou, sempre com o volume deslizando.
+function SoundController:HoldMusic(held: boolean)
+	musicHeld = held
+	local music = musicPlayer
+	if not music then
+		return
+	end
+	if held then
+		local tween = TweenService:Create(music, TweenInfo.new(0.35), { Volume = 0 })
+		tween.Completed:Once(function(state)
+			if state == Enum.PlaybackState.Completed and musicHeld then
+				music:Stop()
+			end
+		end)
+		tween:Play()
+	else
+		if not music.IsPlaying then
+			music:Play()
+		end
+		TweenService:Create(music, TweenInfo.new(1.2), { Volume = MUSIC_VOLUME }):Play()
 	end
 end
 

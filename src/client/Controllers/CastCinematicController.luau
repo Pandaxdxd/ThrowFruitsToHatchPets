@@ -39,6 +39,7 @@ local DataController = require(script.Parent.DataController)
 local SoundController = require(script.Parent.SoundController)
 local AnimeCastVFX = require(script.Parent.Parent.Visual.AnimeCastVFX)
 local BaitFlightAndDiceVFX = require(script.Parent.Parent.Visual.BaitFlightAndDiceVFX)
+local FoxCatch = require(script.Parent.Parent.Visual.FoxCatch)
 local LeviathanCatch = require(script.Parent.Parent.Visual.LeviathanCatch)
 local HatchRevealVFX = require(script.Parent.Parent.Visual.HatchRevealVFX)
 local PetAuraVFX = require(script.Parent.Parent.Visual.PetAuraVFX)
@@ -817,15 +818,22 @@ local function finishCast(myId: number, onDone: () -> ())
 	onDone()
 end
 
--- Capturas com cinemática própria (hoje só o Leviatã)
+-- Capturas com cinemática própria
 local CAPTURES: { [string]: (LeviathanCatch.Params) -> boolean } = {
 	divine_leviathan = LeviathanCatch.Play,
+	divine_fox = FoxCatch.Play,
 }
+-- Estes pegam a isca no ar: a cinemática começa no alto do voo, antes de a fruta cair na água.
+local CATCH_IN_AIR: { [string]: boolean } = {
+	divine_fox = true,
+}
+local AIR_CATCH_AT = 0.55 -- fração do voo
 
 -- Toca a captura de um Secreto/Divino em volta de target e espera terminar. O pet já foi entregue pelo
 -- servidor. A câmera e as barras de cinema já devem estar ligadas.
 local function playCapture(def: Characters.CharacterDef, target: Vector3, myId: number)
 	local maxZone = Formulas.maxZoneOrder(DataController:Get("UnlockedZones"))
+	SoundController:HoldMusic(true) -- só os sons da cena
 	CAPTURES[def.Id]({
 		-- longe das margens: o corpo dele ocupa quase o canal todo
 		Target = Vector3.new(math.clamp(target.X, -14, 14), target.Y, target.Z),
@@ -853,10 +861,17 @@ local function playCapture(def: Characters.CharacterDef, target: Vector3, myId: 
 		Sound = function(name: string, volume: number?)
 			SoundController:Play(name, volume)
 		end,
+		LoopSound = function(name: string, volume: number?)
+			SoundController:StartLoop(name, volume)
+		end,
+		FadeSound = function(name: string, seconds: number)
+			SoundController:FadeOut(name, seconds)
+		end,
 		IsCancelled = function()
 			return runId ~= myId
 		end,
 	})
+	SoundController:HoldMusic(false)
 end
 
 -- Toca a cinemática do lançamento com o resultado do servidor. auto = Pesca Automática (versão curta).
@@ -1014,6 +1029,11 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 
 		-- 3) Voo estilo cometa pelo mar até o splash (câmera seguindo a fruta)
 		local flight = math.clamp((tonumber(result.flightTime) or 1.5) * (if fast then 0.5 else 1.3), 0.5, 4)
+		local special = if type(result.hatch) == "table"
+			then Characters.get(tostring(result.hatch.characterId))
+			else nil
+		local airCatch = special ~= nil and CATCH_IN_AIR[special.Id] == true
+		local caught = false
 		zoneBadge.Visible = true
 		flightFx:PlayFlight(target, flight, fast, {
 			OnLaunch = function()
@@ -1024,7 +1044,8 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 					SoundController:Play("Throw")
 				end
 			end,
-			OnProgress = function(_alpha: number, _position: Vector3, here: any)
+			OnProgress = function(alpha: number, _position: Vector3, here: any)
+				caught = airCatch and alpha >= AIR_CATCH_AT
 				zoneBadge.Text = Localization.T(here.NameKey)
 				zoneBadge.TextColor3 = here.ThemeColor
 			end,
@@ -1035,7 +1056,9 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 				zoneBadge.Visible = false
 				banner.Visible = false
 			end,
-			IsCancelled = cancelled,
+			IsCancelled = function()
+				return caught or cancelled()
+			end,
 		})
 		if runId ~= myId then
 			return
@@ -1055,6 +1078,11 @@ function CastCinematicController:Cast(result: any, auto: boolean, onDone: () -> 
 		if def and CAPTURES[def.Id] then
 			-- Divino: não tem ovo, ele mesmo vem buscar a fruta
 			cleanupWorld()
+			zoneBadge.Visible = false
+			banner.Visible = false
+			if caught then
+				flash(0.9, 0.35) -- esconde o corte do dia para a noite
+			end
 			playCapture(def, target, myId)
 			finishCast(myId, onDone)
 			return

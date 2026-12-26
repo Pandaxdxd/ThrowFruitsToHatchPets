@@ -434,6 +434,13 @@ end
 
 local function buildFromTemplate(b: Builder, template: Model, wanted: number?)
 	local clone = template:Clone()
+	-- Modelos com esqueleto: a junta diz onde cada malha fica. Se o modelo foi salvo com as malhas fora do
+	-- lugar, a solda abaixo brigaria com a junta e o pet apareceria longe do cercado, teleportando.
+	for _, joint in clone:GetDescendants() do
+		if joint:IsA("Motor6D") and joint.Part0 and joint.Part1 then
+			joint.Part1.CFrame = joint.Part0.CFrame * joint.C0 * joint.C1:Inverse()
+		end
+	end
 	local parts: { BasePart } = {}
 	local minV = Vector3.new(math.huge, math.huge, math.huge)
 	local maxV = -minV

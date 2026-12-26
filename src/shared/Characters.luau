@@ -356,8 +356,20 @@ local SPECIALS: { CharacterDef } = {
 		{ "horns", "wings" },
 		"beast"
 	),
+	c(
+		"divine_fox",
+		"Raposa de Nove Caudas",
+		"Divine",
+		150 * 36,
+		"sakura",
+		"#A98CF2",
+		"#FF8AC4",
+		{ "ears", "tails" },
+		"beast"
+	),
 }
 SPECIALS[1].Height = 7.5
+SPECIALS[2].Height = 7.5
 local SpecialByZone: { [string]: { [string]: CharacterDef } } = {}
 for _, def in SPECIALS do
 	SpecialByZone[def.Zone] = SpecialByZone[def.Zone] or {}

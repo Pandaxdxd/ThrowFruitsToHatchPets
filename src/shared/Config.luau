@@ -76,5 +76,18 @@ return {
 		TrainGain = "rbxassetid://119291535652369",
 		TrainUpgrade = "rbxassetid://100660378973827",
 		TrainExit = "rbxassetid://99283849738770",
+		-- captura do Leviatã Divino (arquivos em assets/sounds/leviata)
+		ImpactoAnime = "rbxassetid://118937574235306",
+		LeviataSombra = "rbxassetid://107057772376990",
+		LeviataOlho = "rbxassetid://101178194456946",
+		LeviataEmerge = "rbxassetid://78339580811928",
+		LeviataInspira = "rbxassetid://136384519619748",
+		LeviataMordida = "rbxassetid://107644115811531",
+		LeviataLinha = "rbxassetid://75413341945086",
+		LeviataPuxao = "rbxassetid://96458170114284",
+		LeviataInvestida = "rbxassetid://112037378104815",
+		LeviataSalto = "rbxassetid://114081138782540",
+		LeviataRugido = "rbxassetid://130999804088685",
+		LeviataTitulo = "rbxassetid://122934837236789",
 	},
 }
