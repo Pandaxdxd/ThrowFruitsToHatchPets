@@ -12,6 +12,8 @@ local Rods = require(Shared.Rods)
 local Training = require(Shared.Training)
 local Zones = require(Shared.Zones)
 
+local VilaBuilder = require(script.Parent.Parent.Map.VilaBuilder)
+
 local MapService = {}
 
 local castSpots: { Vector3 } = {}
@@ -2656,6 +2658,37 @@ do
 	end
 end
 
+-- Santuário dos pets (peças da vila): as malhas são o visual; Floor e PenSign são as peças do jogo.
+local function buildSanctuary(index: number, x: number, z: number): Model
+	local model = VilaBuilder.sanctuary(index)
+	model.Name = "Pen_" .. index
+	model:SetAttribute("PenIndex", index)
+	local floor = make({
+		Name = "Floor", -- área livre onde os pets andam (o PenController usa o tamanho deste bloco)
+		Size = Vector3.new(42, 0.4, 25),
+		CFrame = CFrame.new(0, 0.35, -3.5),
+		Transparency = 1,
+		CanQuery = true,
+		Parent = model,
+	})
+	local sign = make({
+		Name = "PenSign",
+		Size = Vector3.new(12, 4.4, 0.6),
+		CFrame = CFrame.new(0, 11.75, -17.45),
+		Color = Color3.fromHex("#3B3566"),
+		Material = Enum.Material.SmoothPlastic,
+		CanQuery = true,
+		Parent = model,
+	})
+	floor.PivotOffset = CFrame.new(0, -0.35, 3.5) -- o pivô do cercado continua no centro da base
+	model.PrimaryPart = floor
+	model:PivotTo(CFrame.new(x, GROUND_Y, z))
+	penSignExtras(sign)
+	return model
+end
+
+local useVila = false -- as peças da vila existem neste lugar
+
 local function buildPens(map: Instance)
 	local pens = folder("Pens", map)
 	local index = 0
@@ -2665,7 +2698,10 @@ local function buildPens(map: Instance)
 			if index > PEN_COUNT then
 				break
 			end
-			local built = if penModel then buildModelPen(penModel, index, x, z) else nil
+			local built = if useVila
+				then buildSanctuary(index, x, z)
+				elseif penModel then buildModelPen(penModel, index, x, z)
+				else nil
 			if built then
 				built.Parent = pens
 				table.insert(penFolders, built)
@@ -3549,9 +3585,10 @@ end
 
 local function buildLighting()
 	Lighting.ClockTime = 15
-	Lighting.Brightness = 2.6
-	Lighting.OutdoorAmbient = Color3.fromRGB(150, 145, 170)
-	Lighting.Ambient = Color3.fromRGB(90, 85, 110)
+	Lighting.Brightness = 2.5
+	Lighting.ColorShift_Top = Color3.fromRGB(56, 34, 8) -- sol quente
+	Lighting.OutdoorAmbient = Color3.fromRGB(146, 142, 156)
+	Lighting.Ambient = Color3.fromRGB(92, 88, 104)
 	Lighting.EnvironmentDiffuseScale = 0.5
 	Lighting.EnvironmentSpecularScale = 0.6
 	for _, child in Lighting:GetChildren() do
@@ -3573,9 +3610,9 @@ local function buildLighting()
 	bloom.Threshold = 1.6
 	bloom.Parent = Lighting
 	local color = Instance.new("ColorCorrectionEffect")
-	color.Saturation = 0.18
-	color.Contrast = 0.05
-	color.TintColor = Color3.fromRGB(255, 250, 252)
+	color.Saturation = 0.03
+	color.Contrast = 0.06
+	color.TintColor = Color3.fromRGB(255, 249, 238)
 	color.Parent = Lighting
 end
 
@@ -3940,16 +3977,131 @@ local function buildPonds(map: Instance)
 	end
 end
 
+---------------------------------------------------------------------
+-- Vila inicial em malhas (Map/VilaBuilder; cena em tools/blender/map_vila.py)
+---------------------------------------------------------------------
+
+-- Peça do jogo presa a um modelo da vila, em coordenadas do próprio modelo.
+local function vilaPart(model: Model, name: string, size: Vector3, position: Vector3, color: Color3?): Part
+	return make({
+		Name = name,
+		Size = size,
+		CFrame = model:GetPivot() * CFrame.new(position),
+		Color = color or Color3.new(1, 1, 1),
+		Material = Enum.Material.SmoothPlastic,
+		Transparency = if color then 0 else 1,
+		CanCollide = false,
+		CanQuery = false,
+		Parent = model,
+	})
+end
+
+local function vilaStand(model: Model, role: string, color: Color3)
+	model.Name = role
+	local counter = vilaPart(model, "Counter", Vector3.new(13, 3.4, 2.8), Vector3.new(0, 1.7, -2.55))
+	local sign = vilaPart(model, "StandSign", Vector3.new(8.6, 2.1, 0.2), Vector3.new(0, 9.75, -6.12), color)
+	standExtras(counter, sign, if role == "RodStand" then "Varas" else "Iscas", role .. "Prompt")
+end
+
+-- Chão que segura o jogador, encostas até a margem do canal e barreiras nas bordas.
+local function vilaTerrain(parent: Instance)
+	local grass, dirt = Color3.fromHex("#4F9C38"), Color3.fromHex("#8C8274")
+	local sand = Color3.fromHex("#E3CB92")
+	local function slab(
+		x0: number,
+		x1: number,
+		z0: number,
+		z1: number,
+		top: number,
+		bottom: number,
+		color: Color3?
+	)
+		make({
+			Transparency = if color then nil else 1,
+			Name = "VilaGround",
+			Size = Vector3.new(math.abs(x1 - x0), top - bottom, math.abs(z1 - z0)),
+			CFrame = CFrame.new((x0 + x1) / 2, (top + bottom) / 2, (z0 + z1) / 2),
+			Color = color,
+			Material = Enum.Material.SmoothPlastic,
+			CanQuery = false,
+			Parent = parent,
+		})
+	end
+	-- embaixo do chão em malha; o que segura o jogador é invisível, na altura do caminho de pedra
+	slab(-200, 200, -37, 176, 0.2, -4, grass)
+	slab(-80, 80, -62, -37, 0.2, -11, sand)
+	slab(-200, 200, -44, 176, 0.47, -1, nil)
+	slab(-80, 80, -62, -44, 0.3, -1, nil)
+	for _, s in { -1, 1 } do
+		-- mesmo perfil da margem Sakura em Z = -92: areia, patamar e morros
+		slab(s * 60, s * 74, -92, -50, 1.5, -11, sand)
+		slab(s * 74, s * 172, -92, -54, 4.7, -11, dirt)
+		slab(s * 73.5, s * 172.5, -92, -54, 5.9, 4.7, grass)
+		for i, hill in { { 172, 192, 22.9 }, { 192, 213, 39.9 }, { 213, 238, 58.9 } } do
+			slab(s * hill[1], s * hill[2], -92, -56 + i, hill[3] - 1.4, -11, dirt)
+			slab(s * (hill[1] - 0.5), s * (hill[2] + 0.5), -92, -56 + i, hill[3], hill[3] - 1.4, grass)
+		end
+		invisibleWall(parent, Vector3.new(4, 120, 118), Vector3.new(s * 101, 60, -4))
+		invisibleWall(parent, Vector3.new(100, 120, 4), Vector3.new(s * 149, 60, 49))
+		invisibleWall(parent, Vector3.new(4, 120, 130), Vector3.new(s * 197, 60, 112))
+		invisibleWall(parent, Vector3.new(42, 120, 4), Vector3.new(s * 82, 60, -52.5))
+	end
+	invisibleWall(parent, Vector3.new(400, 120, 4), Vector3.new(0, 60, 169))
+end
+
+local function buildVila(map: Instance)
+	local plaza, island = folder("Plaza", map), folder("Island", map)
+	vilaTerrain(island)
+	VilaBuilder.build(island, function(name, model)
+		if name == "BarracaFrutas" then
+			vilaStand(model, "FruitStand", Color3.fromHex("#D8443C"))
+			model.Parent = plaza
+		elseif name == "BarracaVaras" then
+			vilaStand(model, "RodStand", Color3.fromHex("#22609E"))
+			model.Parent = plaza
+		elseif name == "Placar" then
+			local board = vilaPart(
+				model,
+				"LeaderboardBoard",
+				Vector3.new(16, 18, 1),
+				Vector3.new(0, 12.2, -0.5),
+				Color3.fromHex("#153341")
+			)
+			leaderboardSurface(board)
+			model.Parent = plaza
+		elseif name == "Doca" then
+			local width = Zones.CanalHalfWidth * 2
+			local deck = vilaPart(model, "Deck", Vector3.new(width, 1, 40), Vector3.new(0, 1, 0))
+			deck.CanCollide = true
+			local line = vilaPart(
+				model,
+				"CastLine",
+				Vector3.new(width - 3, 0.12, 1.4),
+				Vector3.new(0, 1.6, -14),
+				Color3.fromHex("#FFC93C")
+			)
+			line.Material = Enum.Material.Neon
+			model.Parent = folder("Docks", map)
+		end
+	end)
+	makeSpawn(plaza, CFrame.new(0, 0, 10), true)
+end
+
 local function buildLayoutMap(map: Instance, layout: any): boolean
-	if not buildLayoutIsland(map, layout) then
+	useVila = VilaBuilder.available()
+	if useVila then
+		buildVila(map)
+	elseif not buildLayoutIsland(map, layout) then
 		return false
 	end
 	buildPens(map)
 	buildPonds(map)
-	local docks = folder("Docks", map)
-	local dock = mapModel("Dock", { Width = Zones.CanalHalfWidth * 2 })
-	if dock then
-		placeModel(dock, CFrame.new(0, Zones.WaterLevel, (Zones.DockStartZ + Zones.DockTipZ) / 2), docks)
+	if not useVila then
+		local docks = folder("Docks", map)
+		local dock = mapModel("Dock", { Width = Zones.CanalHalfWidth * 2 })
+		if dock then
+			placeModel(dock, CFrame.new(0, Zones.WaterLevel, (Zones.DockStartZ + Zones.DockTipZ) / 2), docks)
+		end
 	end
 	buildLayoutCanal(map, layout)
 	map:SetAttribute("VoxelSea", true) -- o cliente liga o mar voxel (Visual/VoxelSea)

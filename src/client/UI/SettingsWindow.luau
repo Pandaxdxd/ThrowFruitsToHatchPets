@@ -17,8 +17,17 @@ local ROW_ACCENTS: { [number]: Color3 } = {
 	[1] = Theme.Secondary,
 	[2] = Theme.Lime,
 	[3] = Theme.Lavender,
-	[4] = Theme.Coins,
+	[4] = Theme.Accent,
+	[5] = Theme.Coins,
 }
+
+-- Tudo começa ligado, menos o modo desempenho
+local function isOn(settings: any, key: string): boolean
+	if key == "Performance" then
+		return settings[key] == true
+	end
+	return settings[key] ~= false
+end
 
 function SettingsWindow.Create(track: (any) -> ()): Components.Window
 	local T = Localization.T
@@ -29,8 +38,8 @@ function SettingsWindow.Create(track: (any) -> ()): Components.Window
 	local function row(order: number, labelText: string): Frame
 		local card = Components.Card(Theme.Cream, ROW_ACCENTS[order] or Theme.Secondary)
 		card.Name = "SettingRow_" .. order
-		card.Size = UDim2.fromScale(1, 0.22)
-		card.Position = UDim2.fromScale(0, (order - 1) * 0.255)
+		card.Size = UDim2.fromScale(1, 0.18)
+		card.Position = UDim2.fromScale(0, (order - 1) * 0.204)
 		card.ClipsDescendants = true
 		card.Parent = content
 		local label = Components.Label({
@@ -49,11 +58,11 @@ function SettingsWindow.Create(track: (any) -> ()): Components.Window
 	end
 
 	local toggles: { [string]: TextButton } = {}
-	for order, key in { "Music", "SFX", "Animations" } do
+	for order, key in { "Music", "SFX", "Animations", "Performance" } do
 		local card = row(order, T("Settings_" .. key))
 		local button = Components.Button("", Theme.Success, function()
 			local settings = DataController:Get("Settings") or {}
-			Components.Invoke("SetSetting", key, not (settings[key] ~= false))
+			Components.Invoke("SetSetting", key, not isOn(settings, key))
 		end)
 		button.Size = UDim2.fromScale(0.29, 0.68)
 		button.Position = UDim2.fromScale(0.68, 0.16)
@@ -62,7 +71,7 @@ function SettingsWindow.Create(track: (any) -> ()): Components.Window
 		toggles[key] = button
 	end
 
-	local languageCard = row(4, T("Settings_Language"))
+	local languageCard = row(5, T("Settings_Language"))
 	local languageButtons: { [string]: TextButton } = {}
 	local options = {
 		{ id = "auto", key = "Lang_auto" },
@@ -83,7 +92,7 @@ function SettingsWindow.Create(track: (any) -> ()): Components.Window
 	local function refresh()
 		local settings = DataController:Get("Settings") or {}
 		for key, button in toggles do
-			local on = settings[key] ~= false
+			local on = isOn(settings, key)
 			button.Text = if on then T("Settings_On") else T("Settings_Off")
 			Components.SetButtonColor(button, if on then Theme.Success else Theme.Error)
 		end

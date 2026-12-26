@@ -188,17 +188,32 @@ local function connectPrompt(stand: Instance, promptName: string, signal: any)
 	end)
 end
 
+-- Mar voxel. light = modo desempenho: menos blocos e menos atualizações por segundo.
+local sea: any = nil
+function WorldController:SetLightSea(light: boolean)
+	local ok, result = pcall(function()
+		local VoxelSea = require(script.Parent.Parent.Visual.VoxelSea) :: any
+		return VoxelSea.Create({
+			CanalHalfWidth = Zones.CanalHalfWidth,
+			UpdateRate = if light then 10 else nil,
+			RowCount = if light then 26 else nil,
+		})
+	end)
+	if not ok then
+		warn("[WorldController] VoxelSea falhou:", result)
+		return
+	end
+	if sea then
+		sea.Destroy()
+	end
+	sea = result
+end
+
 function WorldController:Start()
 	local map = Workspace:WaitForChild("Map")
 	-- Mar voxel do frontend: só no mapa novo (lá a água do Terrain fica invisível, só para a física)
 	if map:GetAttribute("VoxelSea") then
-		local ok, err = pcall(function()
-			local VoxelSea = require(script.Parent.Parent.Visual.VoxelSea) :: any
-			VoxelSea.Create({ CanalHalfWidth = Zones.CanalHalfWidth })
-		end)
-		if not ok then
-			warn("[WorldController] VoxelSea falhou:", err)
-		end
+		WorldController:SetLightSea(false)
 	end
 	-- Água e monumentos animados dos lagos de treino (efeito do frontend; acompanha os upgrades sozinho)
 	task.spawn(function()

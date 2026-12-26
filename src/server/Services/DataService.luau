@@ -34,7 +34,14 @@ local TEMPLATE = {
 	Inventory = {}, -- lista de { uid, id, locked }
 	Equipped = {}, -- lista de uids
 	Index = {}, -- { [characterId] = true }
-	Settings = { Music = true, SFX = true, Animations = true, Language = "auto", AutoThrow = false },
+	Settings = {
+		Music = true,
+		SFX = true,
+		Animations = true,
+		Language = "auto",
+		AutoThrow = false,
+		Performance = false,
+	},
 	ProcessedReceipts = {}, -- { [purchaseId] = os.time() }, só os últimos 50
 	FirstJoin = 0,
 }

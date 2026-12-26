@@ -15,6 +15,7 @@ local ORDER = {
 	Controllers:WaitForChild("SeaMapController"),
 	Controllers:WaitForChild("PenController"),
 	Controllers:WaitForChild("WorldController"),
+	Controllers:WaitForChild("PerformanceController"),
 	Controllers:WaitForChild("HatchAnimationController"),
 	UI:WaitForChild("HUD"),
 }

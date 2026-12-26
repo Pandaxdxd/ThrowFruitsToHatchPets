@@ -137,6 +137,15 @@ Gerado por `MapService` em estilo **LEGO / voxel**: peças com pinos, cores fort
 
 ---
 
+### Vila inicial (praça, santuários dos pets e doca)
+
+- A cena é `tools/blender/map_vila.py` (peças em `map_pieces.py`). `-- exporta` grava `assets/map/vila.glb` e
+  `vila.json`; `tools/studio/gen_vila.py` gera `src/server/Map/VilaData.luau`, e o `VilaBuilder` monta no jogo.
+- As malhas ficam **no lugar do Studio**, em `ServerStorage.MapModels` (não vão para o git): suba o `.glb`, insira
+  como `vila_import` e rode `tools/studio/ImportVila.lua` na Command Bar. Sem elas, o jogo usa o mapa anterior.
+- **Modo desempenho** (Config): esconde o que tem a tag `MapDetail`, tira as sombras, simplifica o mar e só mantém as
+  margens próximas (`PerformanceController`).
+
 ## Estrutura do projeto
 
 ```
